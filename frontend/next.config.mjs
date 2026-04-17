@@ -6,7 +6,7 @@ const nextConfig = {
     unoptimized: true,    // Required for static export
   },
   env: {
-    NEXT_PUBLIC_API_URL: "https://resumeforge-api.onrender.com",
+    NEXT_PUBLIC_API_URL: "https://resumeforge-api.onrender.com","https://resumeforge-api-gzj0.onrender.com"
   },
 };
 
