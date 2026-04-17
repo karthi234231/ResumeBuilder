@@ -14,15 +14,11 @@ app = FastAPI(
     version="3.0.0",
 )
 
-FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:3000")
-
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
-
         "https://resumeforge-kj.netlify.app",
         "http://localhost:3000",
-
     ],
     allow_credentials=True,
     allow_methods=["*"],
