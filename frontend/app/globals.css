@@ -1,77 +1,193 @@
-@import url('https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700&family=Geist+Mono:wght@400;500&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 :root {
-  --font-geist-sans: 'Geist', system-ui, sans-serif;
-  --font-geist-mono: 'Geist Mono', monospace;
+  --font-sans: 'Inter', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
 }
 
-* {
-  box-sizing: border-box;
-}
+* { box-sizing: border-box; }
 
-html {
-  scroll-behavior: smooth;
-}
+html { scroll-behavior: smooth; }
 
 body {
-  font-family: var(--font-geist-sans);
-  background-color: #f8fafc;
+  font-family: var(--font-sans);
+  background-color: #f1f5f9;
   color: #0f172a;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
-/* Custom scrollbar */
-::-webkit-scrollbar { width: 6px; }
-::-webkit-scrollbar-track { background: #f1f5f9; }
-::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 99px; }
 ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
 
 @layer components {
+
+  /* ── Inputs ── */
   .input-base {
-    @apply w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900
-           placeholder:text-slate-400 transition-all duration-150
-           focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500
+    @apply w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900
+           placeholder:text-slate-400 transition-all duration-150 outline-none
+           focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500
            hover:border-slate-300;
+  }
+
+  .input-error {
+    @apply border-red-400 focus:ring-red-400/30 focus:border-red-400;
   }
 
   .label-base {
     @apply block text-sm font-medium text-slate-700 mb-1.5;
   }
 
+  .field-error {
+    @apply mt-1 text-xs text-red-500 flex items-center gap-1;
+  }
+
+  /* ── Buttons ── */
   .btn-primary {
-    @apply inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-semibold
-           text-white shadow-sm transition-all duration-150
-           hover:bg-indigo-700 active:scale-[0.98]
-           disabled:opacity-50 disabled:cursor-not-allowed;
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5
+           text-sm font-semibold text-white shadow-sm shadow-indigo-600/20
+           transition-all duration-150 hover:bg-indigo-700 hover:shadow-md hover:shadow-indigo-600/25
+           active:scale-[0.97] disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100;
   }
 
   .btn-secondary {
-    @apply inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-5 py-2.5
-           text-sm font-semibold text-slate-700 shadow-sm transition-all duration-150
-           hover:bg-slate-50 hover:border-slate-300 active:scale-[0.98];
+    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white
+           px-5 py-2.5 text-sm font-semibold text-slate-700 shadow-sm
+           transition-all duration-150 hover:bg-slate-50 hover:border-slate-300
+           hover:shadow active:scale-[0.97];
   }
 
   .btn-ghost {
-    @apply inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium
+    @apply inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium
            text-slate-500 transition-all duration-150
-           hover:bg-slate-100 hover:text-slate-700;
+           hover:bg-slate-100 hover:text-slate-700 active:scale-[0.97];
   }
 
   .btn-danger {
-    @apply inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium
+    @apply inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium
            text-red-500 transition-all duration-150
-           hover:bg-red-50 hover:text-red-600;
+           hover:bg-red-50 hover:text-red-600 active:scale-[0.97];
   }
 
+  .btn-success {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5
+           text-sm font-semibold text-white shadow-sm shadow-emerald-600/20
+           transition-all duration-150 hover:bg-emerald-700
+           active:scale-[0.97] disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+
+  /* ── Cards ── */
   .card {
-    @apply bg-white rounded-xl border border-slate-200 shadow-sm;
+    @apply bg-white rounded-2xl border border-slate-200/80 shadow-sm;
   }
 
-  .section-title {
-    @apply text-base font-semibold text-slate-900;
+  .card-hover {
+    @apply card transition-all duration-200 hover:shadow-md hover:border-slate-300;
   }
+
+  /* ── Section title ── */
+  .section-title {
+    @apply text-lg font-semibold text-slate-900;
+  }
+
+  /* ── Badge ── */
+  .badge {
+    @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium;
+  }
+
+  /* ── Pill tag ── */
+  .tag-pill {
+    @apply inline-flex items-center gap-1 bg-indigo-50 text-indigo-700 text-xs font-medium
+           px-2.5 py-1 rounded-full border border-indigo-100;
+  }
+
+  /* ── Empty state ── */
+  .empty-state {
+    @apply text-center py-12 border-2 border-dashed border-slate-200 rounded-2xl text-slate-400 text-sm;
+  }
+
+  /* ── Info box ── */
+  .info-box {
+    @apply p-4 rounded-xl bg-indigo-50 border border-indigo-100;
+  }
+
+  .warn-box {
+    @apply p-4 rounded-xl bg-amber-50 border border-amber-100;
+  }
+
+  .success-box {
+    @apply p-4 rounded-xl bg-emerald-50 border border-emerald-100;
+  }
+
+  .error-box {
+    @apply p-4 rounded-xl bg-red-50 border border-red-100;
+  }
+}
+
+/* ── Animations ── */
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes slideDown {
+  from { opacity: 0; transform: translateY(-8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes pulse-soft {
+  0%, 100% { opacity: 1; }
+  50%       { opacity: 0.6; }
+}
+
+.animate-fade-in   { animation: fadeIn   0.25s ease both; }
+.animate-slide-down { animation: slideDown 0.2s ease both; }
+.animate-pulse-soft { animation: pulse-soft 2s ease infinite; }
+
+/* ── Resume preview print styles ── */
+.resume-preview {
+  font-family: 'Inter', sans-serif;
+  line-height: 1.5;
+}
+
+/* ── Mobile improvements ── */
+@media (max-width: 640px) {
+  /* Larger tap targets on mobile */
+  .input-base {
+    @apply py-3 text-base; /* prevent iOS zoom on focus */
+  }
+
+  .btn-primary, .btn-secondary {
+    @apply py-3 min-h-[44px];
+  }
+
+  .btn-ghost {
+    @apply py-2.5 min-h-[40px];
+  }
+
+  .btn-danger {
+    @apply py-2 min-h-[36px];
+  }
+}
+
+/* ── Prevent iOS text zoom on input focus ── */
+@media screen and (max-width: 768px) {
+  input[type="text"],
+  input[type="email"],
+  input[type="tel"],
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
+}
+
+/* ── Safe area for notched phones ── */
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0);
 }

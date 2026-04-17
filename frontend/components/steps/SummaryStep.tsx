@@ -1,38 +1,66 @@
 "use client";
 import { useResumeStore } from "@/store/resumeStore";
 
-const EXAMPLE =
-  "Backend engineer skilled in designing scalable RESTful services using Spring Boot, with a strong focus on performance and system reliability. Experienced in Agile teams and cloud deployments.";
+const MIN = 100;
+const MAX = 600;
 
 export default function SummaryStep() {
   const { resume, setSummary } = useResumeStore();
+  const len = resume.summary.length;
+
+  const color =
+    len === 0     ? "text-slate-400" :
+    len < MIN     ? "text-amber-500" :
+    len <= MAX    ? "text-emerald-600" :
+                    "text-red-500";
+
+  const barPct = Math.min((len / MAX) * 100, 100);
+  const barColor =
+    len < MIN  ? "bg-amber-400" :
+    len <= MAX ? "bg-emerald-500" : "bg-red-500";
 
   return (
-    <div>
+    <div className="animate-fade-in">
       <h2 className="section-title mb-1">Professional Summary</h2>
       <p className="text-sm text-slate-500 mb-6">
-        2–4 sentences. Focus on your role, key strengths, and what you bring to the table.
+        2–4 sentences. Focus on your role, key strengths, and impact.
       </p>
 
       <label className="label-base">Summary</label>
       <textarea
-        rows={5}
+        rows={6}
         className="input-base resize-none leading-relaxed"
-        placeholder={EXAMPLE}
+        placeholder="Full Stack Developer with 2+ years of experience building scalable web applications using Spring Boot and React. Strong focus on performance, clean architecture, and delivering production-ready features in Agile teams."
         value={resume.summary}
         onChange={(e) => setSummary(e.target.value)}
       />
-      <p className="mt-2 text-xs text-slate-400">
-        {resume.summary.length} characters · Recommended: 300–600
+
+      {/* Progress bar + count */}
+      <div className="mt-2 flex items-center gap-3">
+        <div className="flex-1 h-1.5 bg-slate-100 rounded-full overflow-hidden">
+          <div
+            className={`h-full rounded-full transition-all duration-300 ${barColor}`}
+            style={{ width: `${barPct}%` }}
+          />
+        </div>
+        <span className={`text-xs font-medium tabular-nums ${color}`}>
+          {len} / {MAX}
+        </span>
+      </div>
+      <p className="mt-1 text-xs text-slate-400">
+        {len === 0    ? "Start writing your summary above" :
+         len < MIN    ? `Add ${MIN - len} more characters for a good summary` :
+         len <= MAX   ? "Great length ✓" :
+                        `${len - MAX} characters over recommended limit`}
       </p>
 
-      <div className="mt-4 p-4 rounded-lg bg-indigo-50 border border-indigo-100">
-        <p className="text-xs font-medium text-indigo-700 mb-1">💡 Tips for a strong summary</p>
+      <div className="mt-5 info-box">
+        <p className="text-xs font-medium text-indigo-700 mb-1.5">💡 Strong summary formula</p>
         <ul className="text-xs text-indigo-600 space-y-1 list-disc list-inside">
-          <li>Mention your job title and years of experience</li>
-          <li>Include 2–3 key technical strengths</li>
-          <li>Avoid "I" — write in third person implicitly</li>
-          <li>Skip objectives — focus on what you offer</li>
+          <li><strong>Who you are</strong> — job title + years of experience</li>
+          <li><strong>What you do</strong> — 2–3 core technical skills</li>
+          <li><strong>Your impact</strong> — what you bring to a team</li>
+          <li>Avoid "I" — write in implicit third person</li>
         </ul>
       </div>
     </div>

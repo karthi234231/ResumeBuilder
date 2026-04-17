@@ -1,47 +1,107 @@
 "use client";
+import { useState } from "react";
 import { useResumeStore } from "@/store/resumeStore";
+import { AlertCircle } from "lucide-react";
+
+interface FieldError { name?: string; email?: string; }
+
+function validateEmail(e: string) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
+}
 
 export default function PersonalStep() {
   const { resume, setPersonal } = useResumeStore();
   const p = resume.personal;
+  const [errors, setErrors] = useState<FieldError>({});
+
+  const validate = (key: string, value: string) => {
+    if (key === "name" && !value.trim()) {
+      setErrors((e) => ({ ...e, name: "Full name is required" }));
+    } else if (key === "name") {
+      setErrors((e) => ({ ...e, name: undefined }));
+    }
+    if (key === "email" && value && !validateEmail(value)) {
+      setErrors((e) => ({ ...e, email: "Enter a valid email address" }));
+    } else if (key === "email") {
+      setErrors((e) => ({ ...e, email: undefined }));
+    }
+  };
+
+  const normalizeUrl = (val: string, prefix: string) => {
+    let v = val.trim();
+    v = v.replace(/^https?:\/\//i, "").replace(/^www\./i, "");
+    if (v && !v.startsWith(prefix) && !v.includes("/")) {
+      v = prefix + v;
+    }
+    return v;
+  };
 
   const field = (
     label: string,
     key: keyof typeof p,
     placeholder: string,
-    hint?: string,
-    required?: boolean
-  ) => (
-    <div>
-      <label className="label-base">
-        {label} {required && <span className="text-red-400">*</span>}
-      </label>
-      <input
-        type="text"
-        className="input-base"
-        placeholder={placeholder}
-        value={p[key]}
-        onChange={(e) => setPersonal({ [key]: e.target.value })}
-      />
-      {hint && <p className="mt-1 text-xs text-slate-400">{hint}</p>}
-    </div>
-  );
+    opts?: { hint?: string; required?: boolean; type?: string; urlPrefix?: string }
+  ) => {
+    const err = (key === "name" || key === "email") ? errors[key] : undefined;
+    return (
+      <div>
+        <label className="label-base">
+          {label}
+          {opts?.required && <span className="text-red-400 ml-0.5">*</span>}
+        </label>
+        <input
+          type={opts?.type || "text"}
+          className={`input-base ${err ? "input-error" : ""}`}
+          placeholder={placeholder}
+          value={p[key]}
+          onChange={(e) => {
+            let val = e.target.value;
+            setPersonal({ [key]: val });
+          }}
+          onBlur={(e) => {
+            let val = e.target.value;
+            if (opts?.urlPrefix) val = normalizeUrl(val, opts.urlPrefix);
+            setPersonal({ [key]: val });
+            validate(key, val);
+          }}
+        />
+        {err && (
+          <p className="field-error">
+            <AlertCircle className="w-3 h-3" />{err}
+          </p>
+        )}
+        {opts?.hint && !err && <p className="mt-1 text-xs text-slate-400">{opts.hint}</p>}
+      </div>
+    );
+  };
 
   return (
-    <div>
+    <div className="animate-fade-in">
       <h2 className="section-title mb-1">Personal Information</h2>
-      <p className="text-sm text-slate-500 mb-6">This appears at the top of your resume.</p>
+      <p className="text-sm text-slate-500 mb-6">This appears at the top of your resume. Name and email are required.</p>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        {field("Full Name",    "name",      "Karthik Jogi",                "", true)}
-        {field("Email",        "email",     "karthik@email.com",            "", true)}
-        {field("Phone",        "phone",     "+91 99999 99999")}
-        {field("Location",     "location",  "Hyderabad, India")}
-        {field("LinkedIn",     "linkedin",  "linkedin.com/in/karthikjogi",
-          "Paste the full URL or just the path")}
-        {field("GitHub",       "github",    "github.com/karthi234231",
-          "Paste the full URL or just the path")}
-        {field("Portfolio",    "portfolio", "karthik.dev", "Optional")}
+        {field("Full Name",  "name",      "Karthik Jogi",               { required: true })}
+        {field("Email",      "email",     "karthik@email.com",           { required: true, type: "email" })}
+        {field("Phone",      "phone",     "+91 99999 99999")}
+        {field("Location",   "location",  "Hyderabad, Telangana, India")}
+        {field("LinkedIn",   "linkedin",  "linkedin.com/in/yourname",    {
+          hint: "We'll auto-clean the URL — paste anything",
+          urlPrefix: "linkedin.com/in/",
+        })}
+        {field("GitHub",     "github",    "github.com/yourusername",     {
+          hint: "Paste full URL or just your username",
+          urlPrefix: "github.com/",
+        })}
+        {field("Portfolio",  "portfolio", "yoursite.dev",                { hint: "Optional" })}
+      </div>
+
+      <div className="mt-5 info-box">
+        <p className="text-xs font-medium text-indigo-700 mb-1">💡 Tips</p>
+        <ul className="text-xs text-indigo-600 space-y-0.5 list-disc list-inside">
+          <li>Use a professional email — avoid nicknames</li>
+          <li>LinkedIn and GitHub links open directly from PDF</li>
+        </ul>
       </div>
     </div>
   );

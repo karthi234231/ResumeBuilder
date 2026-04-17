@@ -79,22 +79,22 @@ export const TEMPLATES: Template[] = [
   {
     id: "minimal",
     name: "Minimal",
-    description: "Pure black & white. Maximum ATS compatibility.",
-    tags: ["ATS-Friendly", "Clean", "Single Column"],
+    description: "Pure black & white. Clean typography, maximum ATS compatibility.",
+    tags: ["ATS-Friendly", "Clean", "Black & White"],
     accent: "#111111",
   },
   {
     id: "modern",
     name: "Modern",
-    description: "Indigo accents with a contemporary layout.",
+    description: "Indigo accents with a bold contemporary layout.",
     tags: ["ATS-Friendly", "Colorful", "Professional"],
     accent: "#4f46e5",
   },
   {
     id: "classic",
     name: "Classic",
-    description: "Traditional corporate style with small-caps headings.",
-    tags: ["ATS-Friendly", "Conservative", "Academic"],
+    description: "Traditional corporate style with elegant small-caps headings.",
+    tags: ["ATS-Friendly", "Corporate", "Academic"],
     accent: "#1e293b",
   },
 ];
@@ -108,4 +108,7 @@ export const STEPS = [
   { id: 6, label: "Projects"       },
   { id: 7, label: "Certifications" },
   { id: 8, label: "Template"       },
+  { id: 9, label: "Preview"        },
 ];
+
+export const TOTAL_STEPS = 9;
