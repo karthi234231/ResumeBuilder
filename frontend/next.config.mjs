@@ -1,12 +1,12 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  output: "export",       // Static export — works perfectly on Netlify
-  trailingSlash: true,    // Netlify needs this for clean URLs
+  output: "export",
+  trailingSlash: true,
   images: {
-    unoptimized: true,    // Required for static export
+    unoptimized: true,
   },
   env: {
-    NEXT_PUBLIC_API_URL: "https://resumeforge-api.onrender.com","https://resumeforge-api-gzj0.onrender.com"
+    NEXT_PUBLIC_API_URL: "https://resumeforge-api-gzj0.onrender.com",
   },
 };
 
