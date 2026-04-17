@@ -117,14 +117,19 @@ function RuleRow({ rule }: { rule: RuleResult }) {
 
 // ── JD Keyword match — client-side, zero API cost ──
 function JDMatchPanel({ resume }: { resume: ReturnType<typeof useResumeStore.getState>["resume"] }) {
-  const [jd, setJd] = useState("");
-  const [result, setResult] = useState<JDMatchResult | null>(null);
+ const [jd, setJd] = useState("");
+const [result, setResult] = useState<JDMatchResult | null>(null);
+const [error, setError] = useState("");;
 
-  const analyze = useCallback(() => {
-    if (!jd.trim() || jd.length < 20) return;
-    const r = matchJD(jd, resume);
-    setResult(r);
-  }, [jd, resume]);
+ const analyze = useCallback(() => {
+  if (!jd.trim() || jd.length < 20) {
+    setError("Paste at least 20 characters from the job description.");
+    return;
+  }
+  setError("");
+  const r = matchJD(jd, resume);
+  setResult(r);
+}, [jd, resume]);
 
   const critical  = result?.keywords.filter((k) => k.importance === "critical") ?? [];
   const important = result?.keywords.filter((k) => k.importance === "important") ?? [];
