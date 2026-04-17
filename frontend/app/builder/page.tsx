@@ -116,7 +116,7 @@ export default function BuilderPage() {
     currentStep, resume, template, isGenerating, error,
     setGenerating, setError, loadFromParsed,
     sessionRestored, dismissSessionRestore, resetAll,
-  } = store;
+  } = useResumeStore();
 
   // Rehydrate from localStorage on client mount (skipHydration prevents SSR mismatch)
   useEffect(() => {
