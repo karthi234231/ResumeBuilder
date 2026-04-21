@@ -1,0 +1,127 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[top=0.65in, bottom=0.65in, left=0.7in, right=0.7in]{geometry}
+\usepackage{helvet}
+\renewcommand\familydefault{\sfdefault}
+\usepackage{microtype}
+\usepackage[hidelinks]{hyperref}
+\usepackage{xcolor}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage{parskip}
+
+\definecolor{darkbg}{RGB}{26, 26, 26}
+\definecolor{bodycolor}{RGB}{26, 26, 26}
+\definecolor{muted}{RGB}{85, 85, 85}
+\definecolor{white}{RGB}{255, 255, 255}
+\definecolor{lightgray}{RGB}{240, 240, 240}
+
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0pt}
+\color{bodycolor}
+
+\titleformat{\section}{\bfseries\large\color{bodycolor}}{}{0em}{}[{\vspace{1pt}\color{bodycolor}\titlerule[0.8pt]}]
+\titlespacing{\section}{0pt}{10pt}{5pt}
+
+\setlist[itemize]{leftmargin=1.2em, noitemsep, topsep=3pt, parsep=0pt, partopsep=0pt}
+
+\begin{document}
+
+\noindent\colorbox{darkbg}{\parbox{\dimexpr\textwidth-2\fboxsep\relax}{%
+  \vspace{8pt}%
+  {\color{white}\LARGE\bfseries \VAR{personal.name}}\\[4pt]%
+  {\color{lightgray}\small%
+  \VAR{personal.email}%
+  \BLOCK{ if personal.phone } $\cdot$ \VAR{personal.phone}\BLOCK{ endif }%
+  \BLOCK{ if personal.location } $\cdot$ \VAR{personal.location}\BLOCK{ endif }%
+  \BLOCK{ if personal.linkedin } $\cdot$ \href{https://\VAR{personal.linkedin}}{LinkedIn}\BLOCK{ endif }%
+  \BLOCK{ if personal.github } $\cdot$ \href{https://\VAR{personal.github}}{GitHub}\BLOCK{ endif }%
+  \BLOCK{ if personal.portfolio } $\cdot$ \href{https://\VAR{personal.portfolio}}{Portfolio}\BLOCK{ endif }%
+  }%
+  \vspace{8pt}%
+}}
+
+\vspace{6pt}
+\normalsize
+
+\BLOCK{ if summary }
+\section{Summary}
+\VAR{summary}
+\BLOCK{ endif }
+
+\BLOCK{ if experience }
+\section{Experience}
+%% for job in experience
+\noindent\textbf{\VAR{job.title}}\hfill{\color{muted}\textit{\VAR{job.startDate} -- \BLOCK{ if job.current }Present\BLOCK{ else }\VAR{job.endDate}\BLOCK{ endif }}}\\
+{\color{muted}\textit{\VAR{job.company}}\BLOCK{ if job.location }, \VAR{job.location}\BLOCK{ endif }}
+\BLOCK{ if job.bullets }
+\begin{itemize}
+%% for bullet in job.bullets
+  \item \VAR{bullet}
+%% endfor
+\end{itemize}
+\BLOCK{ endif }
+\vspace{4pt}
+%% endfor
+\BLOCK{ endif }
+
+\BLOCK{ if education }
+\section{Education}
+%% for edu in education
+\noindent\textbf{\VAR{edu.degree}}\hfill{\color{muted}\textit{\VAR{edu.startDate} -- \VAR{edu.endDate}}}\\
+{\color{muted}\textit{\VAR{edu.institution}}\BLOCK{ if edu.location }, \VAR{edu.location}\BLOCK{ endif }}%
+\BLOCK{ if edu.gpa } $\cdot$ GPA: \VAR{edu.gpa}\BLOCK{ endif }%
+\BLOCK{ if edu.honors }\\{\small\VAR{edu.honors}}\BLOCK{ endif }
+\vspace{4pt}
+%% endfor
+\BLOCK{ endif }
+
+\BLOCK{ if skills.languages or skills.frameworks or skills.tools or skills.databases or skills.cloud }
+\section{Skills}
+\begin{tabular}{@{}lp{12cm}}
+%% if skills.languages
+\textbf{Languages:} & \VAR{skills.languages | join(', ')}\\
+%% endif
+%% if skills.frameworks
+\textbf{Frameworks:} & \VAR{skills.frameworks | join(', ')}\\
+%% endif
+%% if skills.databases
+\textbf{Databases:} & \VAR{skills.databases | join(', ')}\\
+%% endif
+%% if skills.cloud
+\textbf{Cloud \& DevOps:} & \VAR{skills.cloud | join(', ')}\\
+%% endif
+%% if skills.tools
+\textbf{Tools:} & \VAR{skills.tools | join(', ')}\\
+%% endif
+\end{tabular}
+\BLOCK{ endif }
+
+\BLOCK{ if projects }
+\section{Projects}
+%% for proj in projects
+\noindent\textbf{\VAR{proj.name}}\BLOCK{ if proj.tech } $|$ \textit{\VAR{proj.tech | join(', ')}}\BLOCK{ endif }\BLOCK{ if proj.link } $|$ \href{https://\VAR{proj.link}}{\small Link}\BLOCK{ endif }
+\BLOCK{ if proj.description }\\{\small\color{muted}\VAR{proj.description}}\BLOCK{ endif }
+\BLOCK{ if proj.bullets }
+\begin{itemize}
+%% for bullet in proj.bullets
+  \item \VAR{bullet}
+%% endfor
+\end{itemize}
+\BLOCK{ endif }
+\vspace{4pt}
+%% endfor
+\BLOCK{ endif }
+
+\BLOCK{ if certifications }
+\section{Certifications}
+\begin{itemize}
+%% for cert in certifications
+  \item \textbf{\VAR{cert.name}} --- \VAR{cert.issuer}\BLOCK{ if cert.date } (\VAR{cert.date})\BLOCK{ endif }
+%% endfor
+\end{itemize}
+\BLOCK{ endif }
+
+\end{document}

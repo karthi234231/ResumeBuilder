@@ -1,253 +1,453 @@
 "use client";
 import { useResumeStore } from "@/store/resumeStore";
-import { ResumeData, TemplateId, SectionStyle, ResumeStyles, DEFAULT_SECTION_ORDER } from "@/types/resume";
+import {
+  ResumeData, TemplateId, SectionStyle, ResumeStyles, DEFAULT_SECTION_ORDER,
+} from "@/types/resume";
 
-interface Props {
-  resume: ResumeData;
-  template: TemplateId;
+interface Props { resume: ResumeData; template: TemplateId; }
+
+// ── Template design token config ──────────────────────────────────────────────
+interface TC {
+  font: string;
+  nameSize: number;
+  nameColor: string;
+  nameBold: boolean;
+  nameItalic: boolean;
+  nameAlign: "left" | "center";
+  nameTrack: string;
+  accent: string;
+  body: string;
+  muted: string;
+  secSize: number;
+  // "rule"=thin black rule | "colorRule"=accent-colored rule | "filled"=bg banner
+  // "leftbar"=vertical bar | "numbered"=01 02 | "underline"=bottom only | "doublerule"=double lines
+  secVariant: "rule" | "colorRule" | "filled" | "leftbar" | "numbered" | "underline" | "doublerule";
+  secRuleW: number;
+  entryTitleSize: number;
+  bodySize: number;
+  smallSize: number;
+  lh: number;
+  entryGap: number;
+  compFirst: boolean;     // show company before title (classic style)
+  headerVariant: "left" | "center" | "darkband";
+  headerBar: boolean;     // full-width accent bar after header (modern)
+  headerDoubleRule: boolean; // double rule in centered header (classic)
 }
 
-// ── Shared helpers ──────────────────────────────────────────────────────────
-const dot = "·";
+const CFG: Record<string, TC> = {
+  minimal: {
+    font: "Georgia, 'Times New Roman', serif",
+    nameSize: 22, nameColor: "#1a1a1a", nameBold: true, nameItalic: false,
+    nameAlign: "left", nameTrack: "normal",
+    accent: "#1a1a1a", body: "#1a1a1a", muted: "#666666",
+    secSize: 10.5, secVariant: "rule", secRuleW: 0.6,
+    entryTitleSize: 10, bodySize: 9.5, smallSize: 9, lh: 1.45, entryGap: 6,
+    compFirst: false, headerVariant: "left", headerBar: false, headerDoubleRule: false,
+  },
+  modern: {
+    font: "'Helvetica Neue', 'Segoe UI', Arial, sans-serif",
+    nameSize: 24, nameColor: "#4f46e5", nameBold: true, nameItalic: false,
+    nameAlign: "left", nameTrack: "normal",
+    accent: "#4f46e5", body: "#111827", muted: "#6b7280",
+    secSize: 11, secVariant: "colorRule", secRuleW: 1.5,
+    entryTitleSize: 10.5, bodySize: 9.5, smallSize: 9, lh: 1.45, entryGap: 6,
+    compFirst: false, headerVariant: "left", headerBar: true, headerDoubleRule: false,
+  },
+  classic: {
+    font: "Palatino, 'Book Antiqua', Georgia, serif",
+    nameSize: 22, nameColor: "#1e293b", nameBold: true, nameItalic: false,
+    nameAlign: "center", nameTrack: "0.04em",
+    accent: "#1e293b", body: "#1e293b", muted: "#64748b",
+    secSize: 10.5, secVariant: "rule", secRuleW: 0.7,
+    entryTitleSize: 10, bodySize: 9.5, smallSize: 9, lh: 1.45, entryGap: 6,
+    compFirst: true, headerVariant: "center", headerBar: false, headerDoubleRule: true,
+  },
+  executive: {
+    font: "'Helvetica Neue', Arial, sans-serif",
+    nameSize: 22, nameColor: "#ffffff", nameBold: true, nameItalic: false,
+    nameAlign: "left", nameTrack: "normal",
+    accent: "#1a1a1a", body: "#1a1a1a", muted: "#777777",
+    secSize: 11, secVariant: "rule", secRuleW: 0.8,
+    entryTitleSize: 10.5, bodySize: 9.5, smallSize: 9, lh: 1.45, entryGap: 6,
+    compFirst: false, headerVariant: "darkband", headerBar: false, headerDoubleRule: false,
+  },
+  academic: {
+    font: "Georgia, 'Times New Roman', serif",
+    nameSize: 24, nameColor: "#1e3a5f", nameBold: true, nameItalic: false,
+    nameAlign: "center", nameTrack: "0.02em",
+    accent: "#1e3a5f", body: "#1a1a1a", muted: "#555555",
+    secSize: 10, secVariant: "doublerule", secRuleW: 0.4,
+    entryTitleSize: 10, bodySize: 9.5, smallSize: 9, lh: 1.5, entryGap: 5,
+    compFirst: false, headerVariant: "center", headerBar: false, headerDoubleRule: false,
+  },
+  tech: {
+    font: "'Helvetica Neue', Arial, sans-serif",
+    nameSize: 22, nameColor: "#0ea5e9", nameBold: true, nameItalic: false,
+    nameAlign: "left", nameTrack: "normal",
+    accent: "#0ea5e9", body: "#0f172a", muted: "#64748b",
+    secSize: 10.5, secVariant: "colorRule", secRuleW: 1,
+    entryTitleSize: 10.5, bodySize: 9.5, smallSize: 9, lh: 1.45, entryGap: 6,
+    compFirst: false, headerVariant: "left", headerBar: false, headerDoubleRule: false,
+  },
+  bold: {
+    font: "'Helvetica Neue', Arial, sans-serif",
+    nameSize: 30, nameColor: "#111827", nameBold: true, nameItalic: false,
+    nameAlign: "left", nameTrack: "normal",
+    accent: "#dc2626", body: "#111827", muted: "#6b7280",
+    secSize: 11, secVariant: "leftbar", secRuleW: 3,
+    entryTitleSize: 10.5, bodySize: 9.5, smallSize: 9, lh: 1.45, entryGap: 7,
+    compFirst: false, headerVariant: "left", headerBar: false, headerDoubleRule: false,
+  },
+  elegant: {
+    font: "Palatino, Georgia, serif",
+    nameSize: 24, nameColor: "#92400e", nameBold: false, nameItalic: true,
+    nameAlign: "left", nameTrack: "0.01em",
+    accent: "#92400e", body: "#1a1a1a", muted: "#92400e",
+    secSize: 11, secVariant: "colorRule", secRuleW: 0.5,
+    entryTitleSize: 10, bodySize: 9.5, smallSize: 9, lh: 1.55, entryGap: 6,
+    compFirst: false, headerVariant: "left", headerBar: false, headerDoubleRule: false,
+  },
+  compact: {
+    font: "'Arial Narrow', Arial, 'Helvetica Neue', sans-serif",
+    nameSize: 18, nameColor: "#1a1a1a", nameBold: true, nameItalic: false,
+    nameAlign: "left", nameTrack: "normal",
+    accent: "#374151", body: "#1a1a1a", muted: "#6b7280",
+    secSize: 9.5, secVariant: "rule", secRuleW: 0.5,
+    entryTitleSize: 9.5, bodySize: 8.5, smallSize: 8, lh: 1.3, entryGap: 4,
+    compFirst: false, headerVariant: "left", headerBar: false, headerDoubleRule: false,
+  },
+  swiss: {
+    font: "'Helvetica Neue', Helvetica, Arial, sans-serif",
+    nameSize: 26, nameColor: "#0f172a", nameBold: true, nameItalic: false,
+    nameAlign: "left", nameTrack: "0.05em",
+    accent: "#0f172a", body: "#0f172a", muted: "#64748b",
+    secSize: 11, secVariant: "numbered", secRuleW: 0.5,
+    entryTitleSize: 10.5, bodySize: 9.5, smallSize: 9, lh: 1.45, entryGap: 6,
+    compFirst: false, headerVariant: "left", headerBar: false, headerDoubleRule: false,
+  },
+  sharp: {
+    font: "'Segoe UI', 'Helvetica Neue', Arial, sans-serif",
+    nameSize: 22, nameColor: "#0f172a", nameBold: true, nameItalic: false,
+    nameAlign: "left", nameTrack: "normal",
+    accent: "#0f172a", body: "#1a1a1a", muted: "#94a3b8",
+    secSize: 11, secVariant: "underline", secRuleW: 1.5,
+    entryTitleSize: 10.5, bodySize: 9.5, smallSize: 9, lh: 1.45, entryGap: 6,
+    compFirst: false, headerVariant: "left", headerBar: false, headerDoubleRule: false,
+  },
+  stellar: {
+    font: "Georgia, Palatino, serif",
+    nameSize: 22, nameColor: "#6d28d9", nameBold: true, nameItalic: false,
+    nameAlign: "left", nameTrack: "normal",
+    accent: "#6d28d9", body: "#1a1a1a", muted: "#6b7280",
+    secSize: 10.5, secVariant: "filled", secRuleW: 0,
+    entryTitleSize: 10.5, bodySize: 9.5, smallSize: 9, lh: 1.45, entryGap: 6,
+    compFirst: false, headerVariant: "left", headerBar: false, headerDoubleRule: false,
+  },
+};
 
+// ── Section-specific label overrides ─────────────────────────────────────────
+const SEC_LABELS: Partial<Record<string, Partial<Record<string, string>>>> = {
+  classic:  { summary: "Professional Summary", experience: "Professional Experience", skills: "Technical Skills", certifications: "Certifications & Achievements" },
+  academic: { summary: "Profile", experience: "Professional Experience", education: "Academic Background" },
+  elegant:  { certifications: "Awards & Achievements" },
+  tech:     { skills: "Tech Stack" },
+};
+const DEFAULT_LABELS: Record<string, string> = {
+  summary: "Summary", experience: "Experience", education: "Education",
+  skills: "Skills", projects: "Projects", certifications: "Certifications",
+};
+function secLabel(tmpl: string, key: string) {
+  return SEC_LABELS[tmpl]?.[key] ?? DEFAULT_LABELS[key] ?? key;
+}
+
+// ── Font family map (for per-section style overrides from SectionStylePanel) ─
 const FONT_FAMILY_MAP: Record<NonNullable<SectionStyle["fontFamily"]>, string> = {
-  sans:      "'Helvetica Neue', Arial, sans-serif",
-  serif:     "'Times New Roman', Georgia, serif",
-  mono:      "'Courier New', Courier, monospace",
-  condensed: "'Arial Narrow', 'Liberation Sans Narrow', sans-serif",
+  sans:      "'Helvetica Neue', 'Segoe UI', Arial, sans-serif",
+  serif:     "Georgia, Palatino, 'Times New Roman', serif",
+  mono:      "'Courier New', 'Lucida Console', monospace",
+  condensed: "'Arial Narrow', 'Helvetica Neue', Arial, sans-serif",
 };
 
 function sectionWrapStyle(style?: SectionStyle): React.CSSProperties {
   const css: React.CSSProperties = {};
-  if (style?.scale && style.scale !== 1) css.zoom = style.scale;
+  if (style?.scale && Math.abs(style.scale - 1) > 0.01) css.zoom = style.scale;
   if (style?.fontFamily) css.fontFamily = FONT_FAMILY_MAP[style.fontFamily];
   return css;
 }
 
-function Section({ title, accent }: { title: string; accent?: string }) {
-  return (
-    <div style={{ marginBottom: 2 }}>
-      <div
-        style={{
-          fontSize: 9.5, fontWeight: 700, letterSpacing: "0.08em",
-          textTransform: "uppercase", color: accent || "#111",
-          paddingBottom: 2, borderBottom: `1.5px solid ${accent || "#111"}`,
-          marginBottom: 5,
-        }}
-      >
+const dot = "·";
+
+// ── Section Heading ──────────────────────────────────────────────────────────
+function SectionHead({ title, cfg, accent, idx }: { title: string; cfg: TC; accent: string; idx: number }) {
+  const headBase: React.CSSProperties = {
+    fontSize: cfg.secSize,
+    fontWeight: 700,
+    letterSpacing: "0.07em",
+    textTransform: "uppercase",
+    lineHeight: 1.2,
+  };
+
+  if (cfg.secVariant === "filled") {
+    return (
+      <div style={{
+        backgroundColor: accent,
+        color: "#ffffff",
+        fontSize: cfg.secSize,
+        fontWeight: 700,
+        letterSpacing: "0.07em",
+        textTransform: "uppercase",
+        padding: "3px 7px",
+        marginTop: 9, marginBottom: 5,
+      }}>
         {title}
       </div>
-    </div>
-  );
-}
+    );
+  }
 
-function ContactLine({ resume }: { resume: ResumeData }) {
-  const p = resume.personal;
-  const parts = [p.email, p.phone, p.location, p.linkedin, p.github, p.portfolio].filter(Boolean);
+  if (cfg.secVariant === "leftbar") {
+    return (
+      <div style={{ display: "flex", alignItems: "center", gap: 7, marginTop: 9, marginBottom: 5 }}>
+        <div style={{ width: cfg.secRuleW, height: 15, backgroundColor: accent, flexShrink: 0 }} />
+        <span style={{ ...headBase, color: cfg.body }}>{title}</span>
+        <div style={{ flex: 1, height: 0.5, backgroundColor: "#e5e7eb", marginLeft: 2 }} />
+      </div>
+    );
+  }
+
+  if (cfg.secVariant === "numbered") {
+    const num = String(idx + 1).padStart(2, "0");
+    return (
+      <div style={{ marginTop: 9, marginBottom: 5 }}>
+        <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
+          <span style={{ fontSize: cfg.secSize - 0.5, fontWeight: 700, color: accent, fontVariantNumeric: "tabular-nums" as const }}>
+            {num}
+          </span>
+          <span style={{ ...headBase, color: cfg.body }}>{title}</span>
+        </div>
+        <div style={{ height: cfg.secRuleW, backgroundColor: accent, marginTop: 2 }} />
+      </div>
+    );
+  }
+
+  if (cfg.secVariant === "underline") {
+    return (
+      <div style={{
+        ...headBase, color: accent,
+        borderBottom: `${cfg.secRuleW}px solid ${accent}`,
+        paddingBottom: 2, marginTop: 9, marginBottom: 5,
+      }}>
+        {title}
+      </div>
+    );
+  }
+
+  if (cfg.secVariant === "doublerule") {
+    return (
+      <div style={{ marginTop: 9, marginBottom: 5 }}>
+        <div style={{ height: 0.8, backgroundColor: accent, marginBottom: 1.5 }} />
+        <span style={{ ...headBase, color: accent, display: "block", paddingBottom: 1.5 }}>{title}</span>
+        <div style={{ height: 0.4, backgroundColor: accent }} />
+      </div>
+    );
+  }
+
+  // "rule" and "colorRule"
+  const textColor = cfg.secVariant === "colorRule" ? accent : cfg.body;
+  const ruleColor = cfg.secVariant === "colorRule" ? accent : cfg.accent;
   return (
-    <div style={{ fontSize: 7.5, color: "#555", marginBottom: 6 }}>
-      {parts.join(` ${dot} `)}
+    <div style={{ marginTop: 9, marginBottom: 5 }}>
+      <span style={{ ...headBase, color: textColor, display: "block", marginBottom: 1.5 }}>{title}</span>
+      <div style={{ height: cfg.secRuleW, backgroundColor: ruleColor }} />
     </div>
   );
 }
 
-// ── Per-section render functions ─────────────────────────────────────────────
+// ── Header ───────────────────────────────────────────────────────────────────
+function Header({ resume, cfg, accent }: { resume: ResumeData; cfg: TC; accent: string }) {
+  const p = resume.personal;
+  const contactParts = [p.email, p.phone, p.location, p.linkedin, p.github, p.portfolio].filter(Boolean);
+  const contactStr   = contactParts.join(` ${dot} `);
 
-function renderSummary(resume: ResumeData, accent: string, titleLabel: string) {
+  if (cfg.headerVariant === "darkband") {
+    return (
+      <div style={{
+        margin: "-16mm -14mm 10px -14mm",
+        padding: "12px 14mm",
+        backgroundColor: "#1a1a1a",
+        lineHeight: 1.2,
+      }}>
+        <div style={{
+          fontSize: cfg.nameSize, fontWeight: 700, color: "#ffffff",
+          letterSpacing: cfg.nameTrack, marginBottom: 4,
+        }}>
+          {p.name || "Your Name"}
+        </div>
+        <div style={{ fontSize: cfg.smallSize, color: "#aaaaaa" }}>{contactStr}</div>
+      </div>
+    );
+  }
+
+  if (cfg.nameAlign === "center") {
+    return (
+      <div style={{ textAlign: "center", marginBottom: 8 }}>
+        <div style={{
+          fontSize: cfg.nameSize, fontWeight: cfg.nameBold ? 700 : 400,
+          fontStyle: cfg.nameItalic ? "italic" : "normal",
+          color: cfg.nameColor, letterSpacing: cfg.nameTrack, marginBottom: 3,
+        }}>
+          {p.name || "Your Name"}
+        </div>
+        <div style={{ fontSize: cfg.smallSize, color: cfg.muted, marginBottom: 4 }}>{contactStr}</div>
+        {cfg.headerDoubleRule ? (
+          <>
+            <div style={{ height: 1.5, backgroundColor: accent, marginBottom: 1.5 }} />
+            <div style={{ height: 0.4, backgroundColor: accent }} />
+          </>
+        ) : (
+          <div style={{ height: 1, backgroundColor: accent }} />
+        )}
+      </div>
+    );
+  }
+
+  // left-aligned header
+  return (
+    <div style={{ marginBottom: cfg.headerBar ? 0 : 8 }}>
+      <div style={{
+        fontSize: cfg.nameSize, fontWeight: cfg.nameBold ? 700 : 400,
+        fontStyle: cfg.nameItalic ? "italic" : "normal",
+        color: cfg.nameColor, letterSpacing: cfg.nameTrack, marginBottom: 3, lineHeight: 1.1,
+      }}>
+        {p.name || "Your Name"}
+      </div>
+      <div style={{ fontSize: cfg.smallSize, color: cfg.muted }}>{contactStr}</div>
+      {cfg.headerBar && (
+        <div style={{ height: 1.5, backgroundColor: accent, marginTop: 5 }} />
+      )}
+    </div>
+  );
+}
+
+// ── Section renderers ─────────────────────────────────────────────────────────
+function renderSummary(resume: ResumeData, cfg: TC, accent: string, title: string, idx: number): JSX.Element | null {
   if (!resume.summary) return null;
   return (
     <>
-      <Section title={titleLabel} accent={accent} />
-      <p style={{ fontSize: 8.5, marginBottom: 8, lineHeight: 1.5 }}>{resume.summary}</p>
+      <SectionHead title={title} cfg={cfg} accent={accent} idx={idx} />
+      <p style={{ fontSize: cfg.bodySize, lineHeight: cfg.lh, color: cfg.body, marginBottom: cfg.entryGap + 2 }}>
+        {resume.summary}
+      </p>
     </>
   );
 }
 
-function renderExperience(resume: ResumeData, accent: string, titleLabel: string) {
+function renderExperience(resume: ResumeData, cfg: TC, accent: string, title: string, idx: number): JSX.Element | null {
   if (resume.experience.length === 0) return null;
   return (
     <>
-      <Section title={titleLabel} accent={accent} />
-      {resume.experience.map((job) => (
-        <div key={job.id} style={{ marginBottom: 7 }}>
-          <div style={{ display: "flex", justifyContent: "space-between" }}>
-            <span style={{ fontWeight: 700, fontSize: 8.5 }}>{job.title}</span>
-            <span style={{ fontSize: 7.5, color: "#666" }}>
-              {job.startDate} — {job.current ? "Present" : job.endDate}
-            </span>
+      <SectionHead title={title} cfg={cfg} accent={accent} idx={idx} />
+      {resume.experience.map((job) => {
+        const primaryLabel   = cfg.compFirst ? job.company : job.title;
+        const secondaryLabel = cfg.compFirst ? job.title   : job.company;
+        const secondaryColor = cfg.compFirst ? cfg.muted   : accent;
+        return (
+          <div key={job.id} style={{ marginBottom: cfg.entryGap }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
+              <span style={{ fontWeight: 700, fontSize: cfg.entryTitleSize, color: cfg.body }}>{primaryLabel}</span>
+              <span style={{ fontSize: cfg.smallSize, color: cfg.muted }}>
+                {job.startDate}{job.startDate ? " — " : ""}{job.current ? "Present" : job.endDate}
+              </span>
+            </div>
+            {secondaryLabel && (
+              <div style={{ fontSize: cfg.bodySize - 0.5, color: secondaryColor, fontStyle: "italic", marginBottom: 2 }}>
+                {secondaryLabel}{job.location ? `, ${job.location}` : ""}
+              </div>
+            )}
+            {job.bullets.filter(Boolean).map((b, i) => (
+              <div key={i} style={{ fontSize: cfg.bodySize, paddingLeft: 10, marginBottom: 1.5, lineHeight: cfg.lh, color: cfg.body }}>
+                • {b}
+              </div>
+            ))}
           </div>
-          <div style={{ fontSize: 8, color: "#444", fontStyle: "italic", marginBottom: 2 }}>
-            {job.company}{job.location ? `, ${job.location}` : ""}
-          </div>
-          {job.bullets.filter(Boolean).map((b, i) => (
-            <div key={i} style={{ fontSize: 8, paddingLeft: 10, marginBottom: 1.5 }}>• {b}</div>
-          ))}
-        </div>
-      ))}
+        );
+      })}
     </>
   );
 }
 
-function renderExperienceModern(resume: ResumeData, accent: string, titleLabel: string) {
-  if (resume.experience.length === 0) return null;
-  return (
-    <>
-      <Section title={titleLabel} accent={accent} />
-      {resume.experience.map((job) => (
-        <div key={job.id} style={{ marginBottom: 7 }}>
-          <div style={{ display: "flex", justifyContent: "space-between" }}>
-            <span style={{ fontWeight: 700, fontSize: 9 }}>{job.title}</span>
-            <span style={{ fontSize: 7.5, color: "#777" }}>
-              {job.startDate} — {job.current ? "Present" : job.endDate}
-            </span>
-          </div>
-          <div style={{ fontSize: 8, color: accent, fontStyle: "italic", marginBottom: 2 }}>
-            {job.company}{job.location ? ` · ${job.location}` : ""}
-          </div>
-          {job.bullets.filter(Boolean).map((b, i) => (
-            <div key={i} style={{ fontSize: 8, paddingLeft: 10, marginBottom: 1.5 }}>• {b}</div>
-          ))}
-        </div>
-      ))}
-    </>
-  );
-}
-
-function renderExperienceClassic(resume: ResumeData, accent: string, titleLabel: string) {
-  if (resume.experience.length === 0) return null;
-  return (
-    <>
-      <Section title={titleLabel} accent={accent} />
-      {resume.experience.map((job) => (
-        <div key={job.id} style={{ marginBottom: 7 }}>
-          <div style={{ display: "flex", justifyContent: "space-between" }}>
-            <span style={{ fontWeight: 700, fontSize: 9 }}>{job.company}</span>
-            <span style={{ fontSize: 7.5, color: "#666" }}>
-              {job.startDate} — {job.current ? "Present" : job.endDate}
-            </span>
-          </div>
-          <div style={{ fontSize: 8, fontStyle: "italic", color: "#555", marginBottom: 2 }}>
-            {job.title}{job.location ? ` · ${job.location}` : ""}
-          </div>
-          {job.bullets.filter(Boolean).map((b, i) => (
-            <div key={i} style={{ fontSize: 8, paddingLeft: 10, marginBottom: 1.5 }}>• {b}</div>
-          ))}
-        </div>
-      ))}
-    </>
-  );
-}
-
-function renderEducation(resume: ResumeData, accent: string, titleLabel: string) {
+function renderEducation(resume: ResumeData, cfg: TC, accent: string, title: string, idx: number): JSX.Element | null {
   if (resume.education.length === 0) return null;
   return (
     <>
-      <Section title={titleLabel} accent={accent} />
+      <SectionHead title={title} cfg={cfg} accent={accent} idx={idx} />
       {resume.education.map((edu) => (
-        <div key={edu.id} style={{ marginBottom: 6 }}>
-          <div style={{ display: "flex", justifyContent: "space-between" }}>
-            <span style={{ fontWeight: 700, fontSize: 8.5 }}>{edu.degree}</span>
-            <span style={{ fontSize: 7.5, color: "#666" }}>
-              {edu.startDate} — {edu.endDate}
+        <div key={edu.id} style={{ marginBottom: cfg.entryGap }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
+            <span style={{ fontWeight: 700, fontSize: cfg.entryTitleSize, color: cfg.body }}>{edu.degree}</span>
+            <span style={{ fontSize: cfg.smallSize, color: cfg.muted }}>
+              {edu.startDate}{edu.startDate ? " — " : ""}{edu.endDate}
             </span>
           </div>
-          <div style={{ fontSize: 8, color: "#444", fontStyle: "italic" }}>
+          <div style={{ fontSize: cfg.bodySize - 0.5, color: accent, fontStyle: "italic" }}>
             {edu.institution}{edu.location ? `, ${edu.location}` : ""}
-            {edu.gpa ? ` ${dot} GPA: ${edu.gpa}` : ""}
+            {edu.gpa ? <span style={{ color: cfg.muted }}> {dot} GPA: {edu.gpa}</span> : null}
           </div>
-          {edu.honors && <div style={{ fontSize: 7.5, color: "#666" }}>{edu.honors}</div>}
+          {edu.honors && (
+            <div style={{ fontSize: cfg.smallSize, color: cfg.muted }}>{edu.honors}</div>
+          )}
         </div>
       ))}
     </>
   );
 }
 
-function renderEducationModern(resume: ResumeData, accent: string, titleLabel: string) {
-  if (resume.education.length === 0) return null;
-  return (
-    <>
-      <Section title={titleLabel} accent={accent} />
-      {resume.education.map((edu) => (
-        <div key={edu.id} style={{ marginBottom: 6 }}>
-          <div style={{ display: "flex", justifyContent: "space-between" }}>
-            <span style={{ fontWeight: 700, fontSize: 9 }}>{edu.degree}</span>
-            <span style={{ fontSize: 7.5, color: "#777" }}>
-              {edu.startDate} — {edu.endDate}
-            </span>
-          </div>
-          <div style={{ fontSize: 8, color: accent, fontStyle: "italic" }}>
-            {edu.institution}{edu.location ? ` · ${edu.location}` : ""}
-            {edu.gpa ? <span style={{ color: "#555" }}> {dot} GPA: {edu.gpa}</span> : null}
-          </div>
-          {edu.honors && <div style={{ fontSize: 7.5, color: "#666" }}>{edu.honors}</div>}
-        </div>
-      ))}
-    </>
-  );
-}
-
-function renderEducationClassic(resume: ResumeData, accent: string, titleLabel: string) {
-  if (resume.education.length === 0) return null;
-  return (
-    <>
-      <Section title={titleLabel} accent={accent} />
-      {resume.education.map((edu) => (
-        <div key={edu.id} style={{ marginBottom: 6 }}>
-          <div style={{ display: "flex", justifyContent: "space-between" }}>
-            <span style={{ fontWeight: 700, fontSize: 9 }}>{edu.institution}</span>
-            <span style={{ fontSize: 7.5, color: "#666" }}>
-              {edu.startDate} — {edu.endDate}
-            </span>
-          </div>
-          <div style={{ fontSize: 8, fontStyle: "italic", color: "#555" }}>
-            {edu.degree}{edu.gpa ? ` · GPA: ${edu.gpa}` : ""}
-          </div>
-          {edu.honors && <div style={{ fontSize: 7.5, color: "#666" }}>{edu.honors}</div>}
-        </div>
-      ))}
-    </>
-  );
-}
-
-function renderSkills(resume: ResumeData, accent: string, titleLabel: string, bold: (s: string) => JSX.Element) {
+function renderSkills(resume: ResumeData, cfg: TC, accent: string, title: string, idx: number): JSX.Element | null {
   const s = resume.skills;
-  const hasSkills = s.languages.length > 0 || s.frameworks.length > 0 ||
-    s.databases.length > 0 || s.cloud.length > 0 || s.tools.length > 0;
-  if (!hasSkills) return null;
+  const rows = [
+    { label: "Languages",     items: s.languages  },
+    { label: "Frameworks",    items: s.frameworks },
+    { label: "Databases",     items: s.databases  },
+    { label: "Cloud & DevOps", items: s.cloud     },
+    { label: "Tools",         items: s.tools      },
+  ].filter((r) => r.items.length > 0);
+  if (rows.length === 0) return null;
   return (
     <>
-      <Section title={titleLabel} accent={accent} />
-      <div style={{ fontSize: 8, lineHeight: 1.9 }}>
-        {s.languages.length > 0  && <div>{bold("Languages:")} {s.languages.join(", ")}</div>}
-        {s.frameworks.length > 0 && <div>{bold("Frameworks:")} {s.frameworks.join(", ")}</div>}
-        {s.databases.length > 0  && <div>{bold("Databases:")} {s.databases.join(", ")}</div>}
-        {s.cloud.length > 0      && <div>{bold("Cloud & DevOps:")} {s.cloud.join(", ")}</div>}
-        {s.tools.length > 0      && <div>{bold("Tools:")} {s.tools.join(", ")}</div>}
+      <SectionHead title={title} cfg={cfg} accent={accent} idx={idx} />
+      <div style={{ fontSize: cfg.bodySize, lineHeight: cfg.lh + 0.1 }}>
+        {rows.map(({ label, items }) => (
+          <div key={label} style={{ marginBottom: 2, color: cfg.body }}>
+            <span style={{ fontWeight: 700, color: accent }}>{label}: </span>
+            {items.join(", ")}
+          </div>
+        ))}
       </div>
     </>
   );
 }
 
-function renderProjects(resume: ResumeData, accent: string, titleLabel: string) {
+function renderProjects(resume: ResumeData, cfg: TC, accent: string, title: string, idx: number): JSX.Element | null {
   if (resume.projects.length === 0) return null;
   return (
     <>
-      <Section title={titleLabel} accent={accent} />
+      <SectionHead title={title} cfg={cfg} accent={accent} idx={idx} />
       {resume.projects.map((proj) => (
-        <div key={proj.id} style={{ marginBottom: 6 }}>
-          <div style={{ fontWeight: 700, fontSize: 8.5 }}>
+        <div key={proj.id} style={{ marginBottom: cfg.entryGap }}>
+          <div style={{ fontWeight: 700, fontSize: cfg.entryTitleSize, color: cfg.body }}>
             {proj.name}
             {proj.tech.length > 0 && (
-              <span style={{ fontWeight: 400, fontStyle: "italic", color: "#555" }}>
-                {" "}| {proj.tech.join(", ")}
+              <span style={{ fontWeight: 400, fontStyle: "italic", color: cfg.muted, fontSize: cfg.bodySize - 0.5 }}>
+                {" "}{dot} {proj.tech.join(", ")}
               </span>
             )}
           </div>
           {proj.description && (
-            <div style={{ fontSize: 8, color: "#444" }}>{proj.description}</div>
+            <div style={{ fontSize: cfg.bodySize - 0.5, color: cfg.muted, marginBottom: 1 }}>{proj.description}</div>
           )}
           {proj.bullets.filter(Boolean).map((b, i) => (
-            <div key={i} style={{ fontSize: 8, paddingLeft: 10, marginBottom: 1.5 }}>• {b}</div>
+            <div key={i} style={{ fontSize: cfg.bodySize, paddingLeft: 10, marginBottom: 1.5, lineHeight: cfg.lh, color: cfg.body }}>
+              • {b}
+            </div>
           ))}
         </div>
       ))}
@@ -255,243 +455,39 @@ function renderProjects(resume: ResumeData, accent: string, titleLabel: string) 
   );
 }
 
-function renderProjectsModern(resume: ResumeData, accent: string, titleLabel: string) {
-  if (resume.projects.length === 0) return null;
-  return (
-    <>
-      <Section title={titleLabel} accent={accent} />
-      {resume.projects.map((proj) => (
-        <div key={proj.id} style={{ marginBottom: 6 }}>
-          <div style={{ fontWeight: 700, fontSize: 9 }}>
-            {proj.name}
-            {proj.tech.length > 0 && (
-              <span style={{ fontWeight: 400, color: "#777", fontSize: 8 }}>
-                {" "}| {proj.tech.join(", ")}
-              </span>
-            )}
-          </div>
-          {proj.description && (
-            <div style={{ fontSize: 8, color: "#555" }}>{proj.description}</div>
-          )}
-          {proj.bullets.filter(Boolean).map((b, i) => (
-            <div key={i} style={{ fontSize: 8, paddingLeft: 10, marginBottom: 1.5 }}>• {b}</div>
-          ))}
-        </div>
-      ))}
-    </>
-  );
-}
-
-function renderProjectsClassic(resume: ResumeData, accent: string, titleLabel: string) {
-  if (resume.projects.length === 0) return null;
-  return (
-    <>
-      <Section title={titleLabel} accent={accent} />
-      {resume.projects.map((proj) => (
-        <div key={proj.id} style={{ marginBottom: 6 }}>
-          <div style={{ fontWeight: 700, fontSize: 9 }}>
-            {proj.name}
-            {proj.tech.length > 0 && (
-              <span style={{ fontWeight: 400, fontStyle: "italic" }}>
-                {" "} — {proj.tech.join(", ")}
-              </span>
-            )}
-          </div>
-          {proj.description && (
-            <div style={{ fontSize: 8, color: "#555" }}>{proj.description}</div>
-          )}
-          {proj.bullets.filter(Boolean).map((b, i) => (
-            <div key={i} style={{ fontSize: 8, paddingLeft: 10, marginBottom: 1.5 }}>• {b}</div>
-          ))}
-        </div>
-      ))}
-    </>
-  );
-}
-
-function renderCertifications(resume: ResumeData, accent: string, titleLabel: string, modern: boolean) {
+function renderCertifications(resume: ResumeData, cfg: TC, accent: string, title: string, idx: number): JSX.Element | null {
   if (resume.certifications.length === 0) return null;
   return (
     <>
-      <Section title={titleLabel} accent={accent} />
-      {resume.certifications.map((cert) =>
-        modern ? (
-          <div key={cert.id} style={{ display: "flex", justifyContent: "space-between", fontSize: 8, marginBottom: 2 }}>
-            <strong>{cert.name}</strong>
-            <span style={{ color: "#777" }}>{cert.issuer}{cert.date ? ` · ${cert.date}` : ""}</span>
-          </div>
-        ) : (
-          <div key={cert.id} style={{ fontSize: 8, marginBottom: 2 }}>
-            <strong>{cert.name}</strong> — {cert.issuer}{cert.date ? ` (${cert.date})` : ""}
-          </div>
-        )
-      )}
+      <SectionHead title={title} cfg={cfg} accent={accent} idx={idx} />
+      {resume.certifications.map((cert) => (
+        <div key={cert.id} style={{ display: "flex", justifyContent: "space-between", fontSize: cfg.bodySize, marginBottom: 2.5, color: cfg.body }}>
+          <span><strong>{cert.name}</strong>{cert.issuer ? ` — ${cert.issuer}` : ""}</span>
+          {cert.date && <span style={{ color: cfg.muted, fontSize: cfg.smallSize }}>{cert.date}</span>}
+        </div>
+      ))}
     </>
   );
 }
 
-// ── Section dispatcher per template ──────────────────────────────────────────
+// ── Section dispatcher ────────────────────────────────────────────────────────
+type Renderer = (resume: ResumeData, cfg: TC, accent: string, title: string, idx: number) => JSX.Element | null;
 
-type Renderer = (resume: ResumeData, accent: string, style?: SectionStyle) => JSX.Element | null;
-
-function makeRenderers(template: TemplateId): Record<string, Renderer> {
-  if (template === "minimal") {
-    return {
-      summary:        (r, a) => renderSummary(r, a, "Summary"),
-      experience:     (r, a) => renderExperience(r, a, "Experience"),
-      education:      (r, a) => renderEducation(r, a, "Education"),
-      skills:         (r, a) => renderSkills(r, a, "Skills", (s) => <strong>{s}</strong>),
-      projects:       (r, a) => renderProjects(r, a, "Projects"),
-      certifications: (r, a) => renderCertifications(r, a, "Certifications", false),
-    };
-  }
-  if (template === "modern") {
-    return {
-      summary:        (r, a) => renderSummary(r, a, "Summary"),
-      experience:     (r, a) => renderExperienceModern(r, a, "Experience"),
-      education:      (r, a) => renderEducationModern(r, a, "Education"),
-      skills:         (r, a) =>
-        renderSkills(r, a, "Skills", (s) => (
-          <span style={{ color: a, fontWeight: 700 }}>{s} </span>
-        )),
-      projects:       (r, a) => renderProjectsModern(r, a, "Projects"),
-      certifications: (r, a) => renderCertifications(r, a, "Certifications", true),
-    };
-  }
-  // classic
-  return {
-    summary:        (r, a) => renderSummary(r, a, "Professional Summary"),
-    experience:     (r, a) => renderExperienceClassic(r, a, "Professional Experience"),
-    education:      (r, a) => renderEducationClassic(r, a, "Education"),
-    skills:         (r, a) => renderSkills(r, a, "Technical Skills", (s) => <strong>{s}{"   "}</strong>),
-    projects:       (r, a) => renderProjectsClassic(r, a, "Projects"),
-    certifications: (r, a) => renderCertifications(r, a, "Certifications & Achievements", false),
-  };
-}
-
-// ── Template roots ────────────────────────────────────────────────────────────
-
-function MinimalResume({
-  resume,
-  sectionOrder,
-  styles,
-}: {
-  resume: ResumeData;
-  sectionOrder: string[];
-  styles: ResumeStyles;
-}) {
-  const p = resume.personal;
-  const renderers = makeRenderers("minimal");
-
-  return (
-    <div style={{ fontFamily: "'Times New Roman', serif", fontSize: 9, lineHeight: 1.45, color: "#111" }}>
-      <div style={{ fontSize: 18, fontWeight: 700, marginBottom: 2 }}>{p.name || "Your Name"}</div>
-      <ContactLine resume={resume} />
-
-      {sectionOrder.map((key) => {
-        const fn = renderers[key];
-        if (!fn) return null;
-        const sStyle = styles[key as keyof ResumeStyles];
-        const effectiveAccent = sStyle?.headingColor ?? "#111";
-        const content = fn(resume, effectiveAccent, sStyle);
-        if (!content) return null;
-        return (
-          <div key={key} style={sectionWrapStyle(sStyle)}>
-            {content}
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
-function ModernResume({
-  resume,
-  sectionOrder,
-  styles,
-}: {
-  resume: ResumeData;
-  sectionOrder: string[];
-  styles: ResumeStyles;
-}) {
-  const p = resume.personal;
-  const defaultAccent = "#4f46e5";
-  const renderers = makeRenderers("modern");
-
-  return (
-    <div style={{ fontFamily: "'Helvetica Neue', Arial, sans-serif", fontSize: 9, lineHeight: 1.45, color: "#111" }}>
-      <div style={{ fontSize: 19, fontWeight: 700, color: defaultAccent, marginBottom: 2 }}>
-        {p.name || "Your Name"}
-      </div>
-      <ContactLine resume={resume} />
-      <div style={{ height: 1.5, background: defaultAccent, marginBottom: 8 }} />
-
-      {sectionOrder.map((key) => {
-        const fn = renderers[key];
-        if (!fn) return null;
-        const sStyle = styles[key as keyof ResumeStyles];
-        const effectiveAccent = sStyle?.headingColor ?? defaultAccent;
-        const content = fn(resume, effectiveAccent, sStyle);
-        if (!content) return null;
-        return (
-          <div key={key} style={sectionWrapStyle(sStyle)}>
-            {content}
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
-function ClassicResume({
-  resume,
-  sectionOrder,
-  styles,
-}: {
-  resume: ResumeData;
-  sectionOrder: string[];
-  styles: ResumeStyles;
-}) {
-  const p = resume.personal;
-  const defaultAccent = "#1e293b";
-  const renderers = makeRenderers("classic");
-
-  return (
-    <div style={{ fontFamily: "Georgia, 'Times New Roman', serif", fontSize: 9, lineHeight: 1.5, color: "#222" }}>
-      <div style={{ textAlign: "center", marginBottom: 8 }}>
-        <div style={{ fontSize: 17, fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase" }}>
-          {p.name || "Your Name"}
-        </div>
-        <ContactLine resume={resume} />
-        <div style={{ height: 1.5, background: defaultAccent, margin: "4px 0" }} />
-      </div>
-
-      {sectionOrder.map((key) => {
-        const fn = renderers[key];
-        if (!fn) return null;
-        const sStyle = styles[key as keyof ResumeStyles];
-        const effectiveAccent = sStyle?.headingColor ?? defaultAccent;
-        const content = fn(resume, effectiveAccent, sStyle);
-        if (!content) return null;
-        return (
-          <div key={key} style={sectionWrapStyle(sStyle)}>
-            {content}
-          </div>
-        );
-      })}
-    </div>
-  );
-}
+const SECTION_RENDERERS: Record<string, Renderer> = {
+  summary:        renderSummary,
+  experience:     renderExperience,
+  education:      renderEducation,
+  skills:         renderSkills,
+  projects:       renderProjects,
+  certifications: renderCertifications,
+};
 
 // ── Public component ──────────────────────────────────────────────────────────
-
 export default function ResumePreview({ resume, template }: Props) {
   const { sectionOrder, styles } = useResumeStore();
 
-  const effectiveOrder =
-    sectionOrder.length > 0 ? sectionOrder : [...DEFAULT_SECTION_ORDER];
-
-  const props = { resume, sectionOrder: effectiveOrder, styles };
+  const cfg            = CFG[template] ?? CFG.minimal;
+  const effectiveOrder = sectionOrder.length > 0 ? sectionOrder : [...DEFAULT_SECTION_ORDER];
 
   return (
     <div
@@ -504,12 +500,27 @@ export default function ResumePreview({ resume, template }: Props) {
         borderRadius: 4,
         position: "relative",
         boxSizing: "border-box",
+        fontFamily: cfg.font,
+        lineHeight: cfg.lh,
+        color: cfg.body,
       }}
       className="resume-preview"
     >
-      {template === "minimal" && <MinimalResume {...props} />}
-      {template === "modern"  && <ModernResume  {...props} />}
-      {template === "classic" && <ClassicResume {...props} />}
+      <Header resume={resume} cfg={cfg} accent={cfg.accent} />
+
+      {effectiveOrder.map((key, idx) => {
+        const renderer = SECTION_RENDERERS[key];
+        if (!renderer) return null;
+        const sStyle       = styles[key as keyof ResumeStyles];
+        const effectiveAcc = sStyle?.headingColor ?? cfg.accent;
+        const content      = renderer(resume, cfg, effectiveAcc, secLabel(template, key), idx);
+        if (!content) return null;
+        return (
+          <div key={key} style={sectionWrapStyle(sStyle)}>
+            {content}
+          </div>
+        );
+      })}
     </div>
   );
 }

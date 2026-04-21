@@ -13,30 +13,34 @@ const SECTION_LABELS: Record<string, string> = {
   certifications: "Certifications",
 };
 
+// Based on reference: 10–11pt single-page standard
+// M (1.0) = template default; XS ≈ 8pt; S ≈ 9pt; L ≈ 11pt; XL ≈ 12pt
 const SCALE_OPTIONS: { label: string; value: number }[] = [
-  { label: "XS", value: 0.85 },
-  { label: "S",  value: 0.92 },
+  { label: "XS", value: 0.82 },
+  { label: "S",  value: 0.91 },
   { label: "M",  value: 1.00 },
-  { label: "L",  value: 1.10 },
-  { label: "XL", value: 1.20 },
+  { label: "L",  value: 1.09 },
+  { label: "XL", value: 1.18 },
 ];
 
 const FONT_OPTIONS: { label: string; value: SectionStyle["fontFamily"] }[] = [
-  { label: "Sans",      value: "sans"      },
-  { label: "Serif",     value: "serif"     },
-  { label: "Mono",      value: "mono"      },
-  { label: "Condensed", value: "condensed" },
+  { label: "Sans",   value: "sans"      },
+  { label: "Serif",  value: "serif"     },
+  { label: "Mono",   value: "mono"      },
+  { label: "Narrow", value: "condensed" },
 ];
 
 const COLOR_SWATCHES = [
-  "#4f46e5", // indigo (default modern)
-  "#1e293b", // slate dark (classic)
-  "#111111", // near-black (minimal)
-  "#0284c7", // sky blue
-  "#059669", // emerald
-  "#dc2626", // red
-  "#d97706", // amber
-  "#7c3aed", // violet
+  "#1a1a1a", // near-black (minimal, executive)
+  "#0f172a", // dark navy (swiss, sharp)
+  "#1e3a5f", // dark blue (academic)
+  "#4f46e5", // indigo (modern)
+  "#0ea5e9", // sky blue (tech)
+  "#059669", // emerald green
+  "#dc2626", // red (bold)
+  "#92400e", // amber-brown (elegant)
+  "#6d28d9", // violet (stellar)
+  "#d97706", // amber/gold
 ];
 
 function SectionRow({

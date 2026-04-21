@@ -1,0 +1,136 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[top=0.75in, bottom=0.75in, left=0.85in, right=0.85in]{geometry}
+\usepackage{times}
+\usepackage{microtype}
+\usepackage[hidelinks]{hyperref}
+\usepackage{xcolor}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage{parskip}
+
+\definecolor{bodycolor}{RGB}{26, 26, 26}
+\definecolor{navyblue}{RGB}{30, 58, 95}
+\definecolor{muted}{RGB}{90, 90, 90}
+
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0pt}
+\color{bodycolor}
+
+\titleformat{\section}
+  {\color{navyblue}\scshape\bfseries\large}{}{0em}{}
+  [{\color{navyblue}\vspace{1pt}\titlerule[0.4pt]}]
+\titlespacing{\section}{0pt}{12pt}{6pt}
+
+\setlist[itemize]{leftmargin=1.2em, noitemsep, topsep=3pt, parsep=0pt, partopsep=0pt}
+
+\begin{document}
+
+\begin{center}
+  {\rule{\textwidth}{1pt}}
+  \vspace{1pt}
+  {\rule{\textwidth}{0.4pt}}
+  \vspace{8pt}
+
+  {\LARGE\bfseries \VAR{personal.name}}
+
+  \vspace{6pt}
+  {\small\color{muted}%
+  \VAR{personal.email}%
+  \BLOCK{ if personal.phone } $\cdot$ \VAR{personal.phone}\BLOCK{ endif }%
+  \BLOCK{ if personal.location } $\cdot$ \VAR{personal.location}\BLOCK{ endif }%
+  \BLOCK{ if personal.linkedin } $\cdot$ \href{https://\VAR{personal.linkedin}}{LinkedIn}\BLOCK{ endif }%
+  \BLOCK{ if personal.github } $\cdot$ \href{https://\VAR{personal.github}}{GitHub}\BLOCK{ endif }%
+  \BLOCK{ if personal.portfolio } $\cdot$ \href{https://\VAR{personal.portfolio}}{Portfolio}\BLOCK{ endif }%
+  }
+
+  \vspace{8pt}
+  {\rule{\textwidth}{0.4pt}}
+  \vspace{1pt}
+  {\rule{\textwidth}{1pt}}
+\end{center}
+
+\vspace{4pt}
+\normalsize
+
+\BLOCK{ if summary }
+\section{Summary}
+\VAR{summary}
+\BLOCK{ endif }
+
+\BLOCK{ if experience }
+\section{Experience}
+%% for job in experience
+\noindent\textbf{\VAR{job.title}}\hfill{\color{muted}\textit{\VAR{job.startDate} -- \BLOCK{ if job.current }Present\BLOCK{ else }\VAR{job.endDate}\BLOCK{ endif }}}\\
+\textit{\VAR{job.company}}\BLOCK{ if job.location }, \VAR{job.location}\BLOCK{ endif }
+\BLOCK{ if job.bullets }
+\begin{itemize}
+%% for bullet in job.bullets
+  \item \VAR{bullet}
+%% endfor
+\end{itemize}
+\BLOCK{ endif }
+\vspace{5pt}
+%% endfor
+\BLOCK{ endif }
+
+\BLOCK{ if education }
+\section{Education}
+%% for edu in education
+\noindent\textbf{\VAR{edu.degree}}\hfill{\color{muted}\textit{\VAR{edu.startDate} -- \VAR{edu.endDate}}}\\
+\textit{\VAR{edu.institution}}\BLOCK{ if edu.location }, \VAR{edu.location}\BLOCK{ endif }%
+\BLOCK{ if edu.gpa } $\cdot$ GPA: \VAR{edu.gpa}\BLOCK{ endif }%
+\BLOCK{ if edu.honors }\\{\small\VAR{edu.honors}}\BLOCK{ endif }
+\vspace{5pt}
+%% endfor
+\BLOCK{ endif }
+
+\BLOCK{ if skills.languages or skills.frameworks or skills.tools or skills.databases or skills.cloud }
+\section{Skills}
+\begin{tabular}{@{}lp{12cm}}
+%% if skills.languages
+\textbf{Languages:} & \VAR{skills.languages | join(', ')}\\
+%% endif
+%% if skills.frameworks
+\textbf{Frameworks:} & \VAR{skills.frameworks | join(', ')}\\
+%% endif
+%% if skills.databases
+\textbf{Databases:} & \VAR{skills.databases | join(', ')}\\
+%% endif
+%% if skills.cloud
+\textbf{Cloud \& DevOps:} & \VAR{skills.cloud | join(', ')}\\
+%% endif
+%% if skills.tools
+\textbf{Tools:} & \VAR{skills.tools | join(', ')}\\
+%% endif
+\end{tabular}
+\BLOCK{ endif }
+
+\BLOCK{ if projects }
+\section{Projects}
+%% for proj in projects
+\noindent\textbf{\VAR{proj.name}}\BLOCK{ if proj.tech } $|$ \textit{\VAR{proj.tech | join(', ')}}\BLOCK{ endif }\BLOCK{ if proj.link } $|$ \href{https://\VAR{proj.link}}{\small Link}\BLOCK{ endif }
+\BLOCK{ if proj.description }\\{\small\VAR{proj.description}}\BLOCK{ endif }
+\BLOCK{ if proj.bullets }
+\begin{itemize}
+%% for bullet in proj.bullets
+  \item \VAR{bullet}
+%% endfor
+\end{itemize}
+\BLOCK{ endif }
+\vspace{5pt}
+%% endfor
+\BLOCK{ endif }
+
+\BLOCK{ if certifications }
+\section{Certifications}
+\begin{itemize}
+%% for cert in certifications
+  \item \textbf{\VAR{cert.name}} --- \VAR{cert.issuer}\BLOCK{ if cert.date } (\VAR{cert.date})\BLOCK{ endif }
+%% endfor
+\end{itemize}
+\BLOCK{ endif }
+
+\end{document}
