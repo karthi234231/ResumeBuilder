@@ -1,16 +1,13 @@
 "use client";
-import { ChevronLeft, ChevronRight, Download, Loader2, Eye } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useResumeStore } from "@/store/resumeStore";
 import { TOTAL_STEPS } from "@/types/resume";
 
-interface Props {
-  onGenerate: () => void;
-}
-
-export default function FormNavigation({ onGenerate }: Props) {
-  const { currentStep, nextStep, prevStep, isGenerating } = useResumeStore();
-  const isLast  = currentStep === TOTAL_STEPS;
+export default function FormNavigation() {
+  const { currentStep, nextStep, prevStep } = useResumeStore();
   const isFirst = currentStep === 1;
+  const isLast  = currentStep === TOTAL_STEPS;
+
   return (
     <div className="flex items-center justify-between pt-6 mt-6 border-t border-slate-100">
       <button
@@ -22,25 +19,24 @@ export default function FormNavigation({ onGenerate }: Props) {
         Back
       </button>
 
+      <span className="text-xs text-slate-400 tabular-nums">
+        {currentStep} / {TOTAL_STEPS}
+      </span>
+
       {isLast ? (
         <button
-          onClick={onGenerate}
-          disabled={isGenerating}
-          className="btn-success min-w-[180px]"
+          onClick={nextStep} // no-op at last step, download is in preview panel
+          className="btn-primary min-w-[120px] opacity-0 pointer-events-none"
+          tabIndex={-1}
+          aria-hidden
         >
-          {isGenerating ? (
-            <><Loader2 className="w-4 h-4 animate-spin" /> Generating PDF...</>
-          ) : (
-            <><Download className="w-4 h-4" /> Download PDF</>
-          )}
-        </button>
-      ) : currentStep === TOTAL_STEPS - 1 ? (
-        <button onClick={nextStep} className="btn-primary min-w-[140px]">
-          <Eye className="w-4 h-4" />
-          Preview Resume
+          {/* spacer to keep layout balanced */}
         </button>
       ) : (
-        <button onClick={nextStep} className="btn-primary min-w-[100px]">
+        <button
+          onClick={nextStep}
+          className="btn-primary min-w-[100px]"
+        >
           Next
           <ChevronRight className="w-4 h-4" />
         </button>

@@ -7,28 +7,33 @@ export default function StepIndicator() {
   const { currentStep, setStep } = useResumeStore();
 
   return (
-    <div className="w-full overflow-x-auto pb-1">
+    <div className="w-full overflow-x-auto pb-1" style={{ scrollbarWidth: "none" }}>
       <div className="flex items-center min-w-max">
         {STEPS.map((step, idx) => {
           const isComplete  = currentStep > step.id;
           const isCurrent   = currentStep === step.id;
-          const isClickable = currentStep > step.id;
+          // Allow clicking any step (forward or backward)
+          const isClickable = step.id !== currentStep;
 
           return (
             <div key={step.id} className="flex items-center">
               <button
                 onClick={() => isClickable && setStep(step.id)}
                 disabled={!isClickable}
-                className={["flex flex-col items-center gap-1 group outline-none",
-                  isClickable ? "cursor-pointer" : "cursor-default"].join(" ")}
-                aria-label={`Go to step ${step.id}: ${step.label}`}
+                className={[
+                  "flex flex-col items-center gap-1 outline-none group",
+                  isClickable ? "cursor-pointer" : "cursor-default",
+                ].join(" ")}
+                aria-label={`${isComplete ? "Completed: " : ""}Step ${step.id}: ${step.label}`}
+                aria-current={isCurrent ? "step" : undefined}
               >
                 <div className={[
                   "w-7 h-7 rounded-full flex items-center justify-center text-xs font-semibold transition-all duration-200",
-                  isComplete  ? "bg-indigo-600 text-white"
-                  : isCurrent ? "bg-indigo-600 text-white ring-4 ring-indigo-100"
-                              : "bg-slate-100 text-slate-400",
-                  isClickable ? "group-hover:bg-indigo-700" : "",
+                  isComplete
+                    ? "bg-indigo-600 text-white group-hover:bg-indigo-700"
+                    : isCurrent
+                      ? "bg-indigo-600 text-white ring-4 ring-indigo-100"
+                      : "bg-slate-100 text-slate-400 group-hover:bg-slate-200",
                 ].join(" ")}>
                   {isComplete ? <Check className="w-3.5 h-3.5" /> : step.id}
                 </div>

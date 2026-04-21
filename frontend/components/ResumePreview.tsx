@@ -313,8 +313,8 @@ export default function ResumePreview({ resume, template }: Props) {
         padding: "16mm 14mm",
         boxShadow: "0 4px 32px rgba(0,0,0,0.12)",
         borderRadius: 4,
-        margin: "0 auto",
         position: "relative",
+        boxSizing: "border-box",
       }}
       className="resume-preview"
     >

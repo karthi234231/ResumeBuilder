@@ -107,8 +107,10 @@ export const STEPS = [
   { id: 5, label: "Skills"         },
   { id: 6, label: "Projects"       },
   { id: 7, label: "Certifications" },
-  { id: 8, label: "Template"       },
-  { id: 9, label: "Preview"        },
 ];
 
-export const TOTAL_STEPS = 9;
+export const TOTAL_STEPS = 7;
+
+// Re-export TargetRole here so components can import from one place
+export type { TargetRole } from "@/lib/ats/keywordDB";
+export { ROLE_LABELS } from "@/lib/ats/keywordDB";

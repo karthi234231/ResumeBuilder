@@ -11,6 +11,7 @@ import {
   CertificationEntry,
   TOTAL_STEPS,
 } from "@/types/resume";
+import type { TargetRole } from "@/lib/ats/keywordDB";
 
 const uid = () => Math.random().toString(36).slice(2, 9);
 
@@ -40,6 +41,8 @@ interface ResumeStore {
   isGenerating: boolean;
   error: string | null;
   sessionRestored: boolean;
+  templateSelected: boolean;
+  targetRole: TargetRole;
 
   // Navigation
   setStep: (step: number) => void;
@@ -88,6 +91,8 @@ interface ResumeStore {
 
   // Template & UI
   setTemplate: (template: TemplateId) => void;
+  setTemplateSelected: (val: boolean) => void;
+  setTargetRole: (role: TargetRole) => void;
   setGenerating: (val: boolean) => void;
   setError: (err: string | null) => void;
   dismissSessionRestore: () => void;
@@ -108,6 +113,8 @@ export const useResumeStore = create<ResumeStore>()(
       isGenerating: false,
       error: null,
       sessionRestored: false,
+      templateSelected: false,
+      targetRole: "software-engineer" as TargetRole,
 
       setStep: (step) => set({ currentStep: step }),
       nextStep: () => set((s) => ({ currentStep: Math.min(s.currentStep + 1, TOTAL_STEPS) })),
@@ -313,6 +320,8 @@ export const useResumeStore = create<ResumeStore>()(
 
       // ── Template & UI ──
       setTemplate: (template) => set({ template }),
+      setTemplateSelected: (val) => set({ templateSelected: val }),
+      setTargetRole: (role) => set({ targetRole: role }),
       setGenerating: (val) => set({ isGenerating: val }),
       setError: (err) => set({ error: err }),
       dismissSessionRestore: () => set({ sessionRestored: false }),
@@ -341,6 +350,8 @@ export const useResumeStore = create<ResumeStore>()(
           currentStep: 1,
           isGenerating: false,
           error: null,
+          templateSelected: false,
+          targetRole: "software-engineer" as TargetRole,
         }),
     }),
     {
@@ -349,8 +360,11 @@ export const useResumeStore = create<ResumeStore>()(
       skipHydration: true,
       // Only persist resume data and template — not UI state
       partialize: (state) => ({
-        resume:   state.resume,
-        template: state.template,
+        resume:           state.resume,
+        template:         state.template,
+        templateSelected: state.templateSelected,
+        targetRole:       state.targetRole,
+        currentStep:      state.currentStep,
       }),
       onRehydrateStorage: () => (state) => {
         if (state) {
