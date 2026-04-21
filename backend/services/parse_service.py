@@ -79,16 +79,27 @@ def _pdf_blocks(file_bytes: bytes) -> list[dict]:
 
 def extract_text_from_docx(file_bytes: bytes) -> str:
     doc = Document(io.BytesIO(file_bytes))
-    return "\n".join(p.text for p in doc.paragraphs if p.text.strip()).strip()
+    parts = []
+    for p in doc.paragraphs:
+        if p.text.strip():
+            parts.append(p.text)
+    # Also extract table cells (common in two-column resumes)
+    for table in doc.tables:
+        for row in table.rows:
+            row_texts = [cell.text.strip() for cell in row.cells if cell.text.strip()]
+            if row_texts:
+                parts.append("  |  ".join(row_texts))
+    return "\n".join(parts).strip()
 
 
 # ── Regex helpers ────────────────────────────────────────────────────────────
 
 EMAIL_RE    = re.compile(r'[\w.+-]+@[\w-]+\.[\w.]+')
 PHONE_RE    = re.compile(r'(\+?\d[\d\s\-().]{7,}\d)')
-LINKEDIN_RE = re.compile(r'linkedin\.com/in/[\w\-]+', re.I)
-GITHUB_RE   = re.compile(r'github\.com/[\w\-]+', re.I)
-URL_RE      = re.compile(r'https?://[\w./\-?=#&@%+]+', re.I)
+LINKEDIN_RE = re.compile(r'(?:https?://)?(?:www\.)?linkedin\.com/in/[\w\-]+', re.I)
+GITHUB_RE   = re.compile(r'(?:https?://)?(?:www\.)?github\.com/[\w\-]+(?:/[\w\-]+)?', re.I)
+URL_RE      = re.compile(r'https?://[\w./\-?=#&@%+:~]+', re.I)
+LOCATION_RE = re.compile(r'\b([A-Z][a-z]+(?:\s+[A-Z][a-z]+)*),\s*([A-Z][A-Za-z]+(?:\s+[A-Z][a-z]+)*)\b')
 
 # Broad date pattern: handles "Jan 2023", "2023-01", "01/2023", "2021–2025", "2023 - Present"
 DATE_RE = re.compile(
@@ -139,6 +150,22 @@ TECH_SKILLS = {
         "tableau","power bi","pandas","numpy","opencv","streamlit",
     ],
 }
+
+# ── Location helper ──────────────────────────────────────────────────────────
+
+def _extract_location_from_text(text: str, exclude: list[str]) -> str:
+    """Try spaCy GPE/LOC first, then 'City, Country/State' regex."""
+    if NER_AVAILABLE:
+        for ent_text, ent_label in _ner_entities(text):
+            if ent_label in ("GPE", "LOC") and ent_text.strip() not in exclude:
+                return ent_text.strip()
+    m = LOCATION_RE.search(text)
+    if m:
+        candidate = m.group()
+        if candidate not in exclude:
+            return candidate
+    return ""
+
 
 # ── Section splitter ─────────────────────────────────────────────────────────
 
@@ -193,12 +220,15 @@ def parse_contact(header_lines: list, full_text: str) -> dict:
     linkedin = ""
     m = LINKEDIN_RE.search(full_text)
     if m:
-        linkedin = m.group()
+        raw = m.group()
+        # Normalise to just the path
+        linkedin = re.sub(r'^(?:https?://)?(?:www\.)?', '', raw, flags=re.I)
 
     github = ""
     m = GITHUB_RE.search(full_text)
     if m:
-        github = m.group()
+        raw = m.group()
+        github = re.sub(r'^(?:https?://)?(?:www\.)?', '', raw, flags=re.I)
 
     portfolio = ""
     for url in URL_RE.findall(full_text):
@@ -208,14 +238,12 @@ def parse_contact(header_lines: list, full_text: str) -> dict:
 
     # ── Name extraction ──────────────────────────────────────────────────────
     name = ""
-    # Try spaCy PERSON entity first (most reliable)
     if NER_AVAILABLE:
         for ent_text, ent_label in _ner_entities(blob):
             if ent_label == "PERSON" and len(ent_text.split()) >= 2:
                 name = ent_text
                 break
 
-    # Fallback: first non-contact short uppercase-starting line in header
     if not name:
         for line in header_lines[:6]:
             if (
@@ -224,8 +252,7 @@ def parse_contact(header_lines: list, full_text: str) -> dict:
                 and not LINKEDIN_RE.search(line)
                 and not GITHUB_RE.search(line)
                 and not URL_RE.search(line)
-                and len(line.split()) <= 6
-                and len(line.split()) >= 1
+                and 1 <= len(line.split()) <= 6
             ):
                 candidate = line.strip()
                 if candidate and candidate[0].isupper():
@@ -233,22 +260,7 @@ def parse_contact(header_lines: list, full_text: str) -> dict:
                     break
 
     # ── Location extraction ──────────────────────────────────────────────────
-    location = ""
-    # spaCy GPE/LOC
-    if NER_AVAILABLE:
-        for ent_text, ent_label in _ner_entities(blob):
-            if ent_label in ("GPE", "LOC") and ent_text != name:
-                location = ent_text
-                break
-
-    # Fallback: "City, Country" / "City, State" regex
-    if not location:
-        loc_pat = re.compile(r'[A-Z][a-z]+(?:\s+[A-Z][a-z]+)*,\s*[A-Z][a-z]+(?:\s+[A-Z][a-z]+)*')
-        for line in header_lines:
-            m2 = loc_pat.search(line)
-            if m2 and m2.group() != name:
-                location = m2.group()
-                break
+    location = _extract_location_from_text(blob, [name])
 
     return dict(
         name=name, email=email, phone=phone,
@@ -267,7 +279,7 @@ def parse_summary(lines: list) -> str:
 
 def _extract_dates(stripped: str) -> tuple[str, str, bool]:
     """Return (startDate, endDate, isCurrent) from a line."""
-    is_current = bool(re.search(r'\b(present|current|now)\b', stripped, re.I))
+    is_current = bool(re.search(r'\b(present|current|now|till\s+date)\b', stripped, re.I))
     all_dates  = DATE_RE.findall(stripped)
 
     start = ""
@@ -285,6 +297,8 @@ def parse_experience(lines: list) -> list:
     entries   = []
     current: Optional[dict] = None
     uid_c     = [0]
+    # Buffer of recent non-bullet, non-date lines — used when date is on its own line
+    context_lines: list[str] = []
 
     def uid() -> str:
         uid_c[0] += 1
@@ -294,16 +308,20 @@ def parse_experience(lines: list) -> list:
         if current and (current["title"] or current["company"]):
             entries.append(current)
 
+    SEP_RE = re.compile(r'\s*[|·•,]\s*|\s+(?:at|@)\s+')
+
     for line in lines:
         stripped = line.strip()
         if not stripped:
+            # Blank line = block boundary; reset context but keep current entry open
+            context_lines.clear()
             continue
 
-        has_date     = bool(DATE_RE.search(stripped))
-        is_bullet    = bool(re.match(r'^[•\-–—▪▸➤●○◦✓✔]\s', stripped))
+        has_date  = bool(DATE_RE.search(stripped))
+        is_bullet = bool(re.match(r'^[•\-–—▪▸➤●○◦✓✔]\s', stripped))
         clean_bullet = re.sub(r'^[•\-–—▪▸➤●○◦✓✔]\s*', '', stripped).strip()
 
-        if has_date and len(stripped) < 130 and not is_bullet:
+        if has_date and len(stripped) < 150 and not is_bullet:
             flush()
             start, end, is_cur = _extract_dates(stripped)
             current = {
@@ -311,34 +329,59 @@ def parse_experience(lines: list) -> list:
                 "startDate": start, "endDate": end, "current": is_cur, "bullets": [],
             }
 
-            # Remove date portions to isolate title / company
+            # Remove dates/present from line to isolate title/company/location
             clean = DATE_RE.sub("", stripped).strip(" –-|·•,")
-            # Also remove "present" / "current" text
-            clean = re.sub(r'\b(present|current|now)\b', '', clean, flags=re.I).strip(" –-|·•,")
+            clean = re.sub(r'\b(present|current|now|till\s+date)\b', '', clean, flags=re.I)
+            clean = clean.strip(" –-|·•,/()")
 
-            # Split on common separators: | · • , — at/in
-            parts = re.split(r'\s*[|·•,]\s*|\s+(?:at|@|in)\s+', clean)
-            parts = [p.strip() for p in parts if p.strip()]
-            if len(parts) >= 2:
+            parts = [p.strip() for p in SEP_RE.split(clean) if p.strip() and len(p.strip()) > 1]
+
+            if len(parts) >= 3:
+                current["title"]    = parts[0]
+                current["company"]  = parts[1]
+                current["location"] = parts[2]
+            elif len(parts) == 2:
                 current["title"]   = parts[0]
                 current["company"] = parts[1]
-            elif parts:
+            elif len(parts) == 1:
                 current["title"] = parts[0]
 
-            # Use spaCy ORG for company name if title only was found
+            # If date line had no useful text, use context_lines lookback
+            if not current["title"] and not current["company"] and context_lines:
+                if len(context_lines) >= 2:
+                    # Check if last context line looks like company (short + org-ish)
+                    current["title"]   = context_lines[-2]
+                    current["company"] = context_lines[-1]
+                elif len(context_lines) == 1:
+                    ctx = context_lines[-1]
+                    ctx_parts = [p.strip() for p in SEP_RE.split(ctx) if p.strip()]
+                    if len(ctx_parts) >= 2:
+                        current["title"]   = ctx_parts[0]
+                        current["company"] = ctx_parts[1]
+                    else:
+                        current["title"] = ctx
+
+            # Location fallback: try the full original stripped line
+            if not current["location"]:
+                current["location"] = _extract_location_from_text(
+                    stripped, [current["title"], current["company"]]
+                )
+
+            # spaCy ORG for company if still missing
             if NER_AVAILABLE and current["title"] and not current["company"]:
                 for ent_text, ent_label in _ner_entities(stripped):
                     if ent_label == "ORG" and ent_text.lower() != current["title"].lower():
                         current["company"] = ent_text
                         break
 
+            context_lines.clear()
+
         elif current is not None:
             if is_bullet and clean_bullet and len(clean_bullet) > 5:
                 current["bullets"].append(clean_bullet)
             elif not is_bullet and clean_bullet and len(clean_bullet) > 3:
-                # Lines without bullets: fill company/title gaps
                 if not current["company"] and not current["bullets"]:
-                    # Likely the company name line
+                    # Likely the company name on the next line
                     if NER_AVAILABLE:
                         for ent_text, ent_label in _ner_entities(clean_bullet):
                             if ent_label == "ORG":
@@ -346,8 +389,23 @@ def parse_experience(lines: list) -> list:
                                 break
                     if not current["company"]:
                         current["company"] = clean_bullet
+                elif not current["location"] and not current["bullets"]:
+                    # Could be a standalone location line
+                    loc = _extract_location_from_text(
+                        clean_bullet, [current["title"], current["company"]]
+                    )
+                    if loc:
+                        current["location"] = loc
+                    else:
+                        current["bullets"].append(clean_bullet)
                 else:
                     current["bullets"].append(clean_bullet)
+        else:
+            # Before any entry: collect potential title/company lines
+            if not is_bullet:
+                context_lines.append(stripped)
+                if len(context_lines) > 3:
+                    context_lines.pop(0)
 
     flush()
     return [e for e in entries if e["title"] or e["company"]][:8]
@@ -398,14 +456,13 @@ def parse_education(lines: list) -> list:
                 current["gpa"] = m.group(1)
 
             clean = YEAR_RE.sub("", stripped)
-            clean = CGPA_RE.sub("", clean).strip(" –-|·•,:/")
-            parts = re.split(r'\s*[|·•,]\s*', clean)
-            parts = [p.strip() for p in parts if p.strip()]
+            clean = CGPA_RE.sub("", clean)
+            clean = PERCENT_RE.sub("", clean).strip(" –-|·•,:/")
+            parts = [p.strip() for p in re.split(r'\s*[|·•,]\s*', clean) if p.strip()]
 
             if has_degree:
                 current["degree"] = parts[0] if parts else ""
                 if len(parts) > 1:
-                    # Use spaCy ORG for institution if available
                     if NER_AVAILABLE:
                         for ent_text, ent_label in _ner_entities(stripped):
                             if ent_label == "ORG":
@@ -413,6 +470,9 @@ def parse_education(lines: list) -> list:
                                 break
                     if not current["institution"]:
                         current["institution"] = parts[1]
+                    # parts[2] could be location
+                    if len(parts) >= 3 and not current["location"]:
+                        current["location"] = parts[2]
             elif parts:
                 if NER_AVAILABLE:
                     for ent_text, ent_label in _ner_entities(stripped):
@@ -421,6 +481,14 @@ def parse_education(lines: list) -> list:
                             break
                 if not current["institution"]:
                     current["institution"] = parts[0]
+                if len(parts) >= 2 and not current["location"]:
+                    current["location"] = parts[1]
+
+            # Location fallback
+            if not current["location"]:
+                current["location"] = _extract_location_from_text(
+                    stripped, [current["degree"], current["institution"]]
+                )
 
         elif current:
             clean_line = re.sub(r'^[•\-–—]\s*', '', stripped)
@@ -434,6 +502,12 @@ def parse_education(lines: list) -> list:
                             break
                 if not current["institution"]:
                     current["institution"] = clean_line
+            elif not current["location"] and len(clean_line) > 2:
+                loc = _extract_location_from_text(
+                    clean_line, [current["degree"], current["institution"]]
+                )
+                if loc:
+                    current["location"] = loc
             elif clean_line and not current["honors"]:
                 current["honors"] = clean_line
 
@@ -489,8 +563,8 @@ def parse_projects(lines: list) -> list:
         return f"proj_{uid_c[0]}"
 
     def flush():
+        nonlocal current
         if current:
-            # Preserve description verbatim (join multi-line description)
             if desc_lines:
                 current["description"] = " ".join(desc_lines).strip()
             entries.append(current)
@@ -504,25 +578,33 @@ def parse_projects(lines: list) -> list:
         is_bullet = bool(re.match(r'^[•\-–—▪▸➤●○◦✓✔]\s', stripped))
         clean     = re.sub(r'^[•\-–—▪▸➤●○◦✓✔]\s*', '', stripped).strip()
 
+        # Check for URL — extract link before other processing
+        url_m = URL_RE.search(stripped)
+        if url_m and current and not current["link"]:
+            current["link"] = url_m.group()
+            # If the whole line is just a URL, skip further processing
+            if len(stripped.replace(url_m.group(), "").strip()) < 4:
+                continue
+
         if not is_bullet and len(stripped) <= 90 and len(stripped) > 3:
-            # Tech hints on a short line that contains ONLY tech names (no verbs)?
+            # Detect tech-stack-only lines (2+ known tech names, short line)
             tech_only = re.findall(
                 r'\b(React|Spring Boot|Python|Java|Node\.js|MongoDB|PostgreSQL|MySQL|'
                 r'Docker|AWS|TensorFlow|PyTorch|FastAPI|Django|Next\.js|Angular|'
-                r'Flutter|Kotlin|Swift|Redis|GraphQL|TypeScript)\b',
+                r'Flutter|Kotlin|Swift|Redis|GraphQL|TypeScript|Vue|Express|Laravel|'
+                r'Spring|Hibernate|Jenkins|Kubernetes|Terraform|Firebase)\b',
                 stripped,
             )
             is_tech_line = len(tech_only) >= 2 and len(stripped.split()) <= 15
 
             if current and is_tech_line:
-                # Add to tech stack of current project
                 for t in tech_only:
                     if t not in current["tech"]:
                         current["tech"].append(t)
             elif (
-                current and current["title"]
+                current and current["name"]  # FIX: was current["title"] — projects use "name"
                 and not is_tech_line
-                and not current["bullets"]  # no bullets yet → could be description
+                and not current["bullets"]   # no bullets yet → could be description
             ):
                 # Verbatim description line(s)
                 desc_lines.append(clean)
@@ -531,7 +613,7 @@ def parse_projects(lines: list) -> list:
                 flush()
                 current = {
                     "id": uid(), "name": clean, "description": "",
-                    "tech": tech_only, "link": "", "bullets": [],
+                    "tech": list(tech_only), "link": "", "bullets": [],
                 }
                 desc_lines.clear()
 
@@ -557,7 +639,18 @@ def parse_certifications(lines: list) -> list:
         return f"cert_{uid_c[0]}"
 
     for line in lines:
-        stripped = re.sub(r'^[•\-–—▪]\s*', '', line.strip())
+        raw = line.strip()
+        if not raw:
+            continue
+
+        # Extract URL before cleaning the line
+        link = ""
+        url_m = URL_RE.search(raw)
+        if url_m:
+            link = url_m.group()
+            raw = URL_RE.sub("", raw).strip()
+
+        stripped = re.sub(r'^[•\-–—▪]\s*', '', raw)
         if not stripped:
             continue
 
@@ -568,7 +661,7 @@ def parse_certifications(lines: list) -> list:
         for iss in [
             "AWS", "Google", "Microsoft", "Meta", "Coursera", "Udemy", "NPTEL",
             "HackerRank", "LinkedIn", "Oracle", "Cisco", "IBM", "CompTIA",
-            "Salesforce", "Infosys", "TCS", "Red Hat", "MongoDB",
+            "Salesforce", "Infosys", "TCS", "Red Hat", "MongoDB", "Scrum",
         ]:
             if iss.lower() in stripped.lower():
                 issuer = iss
@@ -577,7 +670,7 @@ def parse_certifications(lines: list) -> list:
         name = YEAR_RE.sub("", stripped).strip(" –-,")
         if len(name) > 3:
             entries.append({
-                "id": uid(), "name": name, "issuer": issuer, "date": date, "link": "",
+                "id": uid(), "name": name, "issuer": issuer, "date": date, "link": link,
             })
 
     return entries[:10]
