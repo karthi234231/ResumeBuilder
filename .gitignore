@@ -1,0 +1,73 @@
+# ── Node / Next.js ──────────────────────────────────────────
+node_modules/
+.next/
+out/
+dist/
+.vercel/
+.netlify/
+*.tsbuildinfo
+next-env.d.ts
+
+# ── Package manager locks (keep package-lock only if desired)
+# Uncomment to ignore:
+# package-lock.json
+# yarn.lock
+# pnpm-lock.yaml
+
+# ── Python / FastAPI ─────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+env/
+venv/
+.venv/
+pip-log.txt
+pip-delete-this-directory.txt
+*.egg-info/
+dist/
+build/
+*.egg
+.eggs/
+.tox/
+.nox/
+.coverage
+.coverage.*
+.cache
+htmlcov/
+.pytest_cache/
+*.spec
+
+# ── Environment / secrets ────────────────────────────────────
+.env
+.env.*
+!.env.example
+!.env.sample
+
+# ── OS junk ──────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*.swo
+*~
+
+# ── Editor / IDE ─────────────────────────────────────────────
+.vscode/
+.idea/
+*.sublime-project
+*.sublime-workspace
+
+# ── Logs ─────────────────────────────────────────────────────
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# ── Misc ─────────────────────────────────────────────────────
+*.bak
+*.tmp
+*.temp
+.turbo/
