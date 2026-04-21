@@ -1,10 +1,14 @@
 "use client";
 import { useState } from "react";
 import { useResumeStore } from "@/store/resumeStore";
-import { Plus, Trash2, RotateCcw } from "lucide-react";
+import { Plus, Trash2, RotateCcw, Copy } from "lucide-react";
 
 export default function CertificationsStep() {
-  const { resume, addCertification, updateCertification, removeCertification, clearCertifications } = useResumeStore();
+  const {
+    resume,
+    addCertification, updateCertification, removeCertification,
+    duplicateCertification, clearCertifications,
+  } = useResumeStore();
   const { certifications } = resume;
   const [confirmClear, setConfirmClear] = useState(false);
 
@@ -18,7 +22,8 @@ export default function CertificationsStep() {
               <span className="text-red-500">Clear all?</span>
               <button onClick={() => { clearCertifications(); setConfirmClear(false); }}
                 className="font-semibold text-red-600 hover:underline">Yes</button>
-              <button onClick={() => setConfirmClear(false)} className="text-slate-400 hover:underline">Cancel</button>
+              <button onClick={() => setConfirmClear(false)}
+                className="text-slate-400 hover:underline">Cancel</button>
             </div>
           ) : (
             <button onClick={() => setConfirmClear(true)} className="btn-ghost text-xs py-1 px-2">
@@ -27,7 +32,9 @@ export default function CertificationsStep() {
           )
         )}
       </div>
-      <p className="text-sm text-slate-500 mb-6">Certifications, competitive rankings, awards, and hackathon wins.</p>
+      <p className="text-sm text-slate-500 mb-6">
+        Certifications, competitive rankings, awards, and hackathon wins.
+      </p>
 
       <div className="space-y-4">
         {certifications.length === 0 && (
@@ -40,26 +47,42 @@ export default function CertificationsStep() {
         {certifications.map((cert, idx) => (
           <div key={cert.id} className="card p-5">
             <div className="flex items-center justify-between mb-4">
-              <span className="text-xs font-semibold text-indigo-600 uppercase tracking-wider">Entry {idx + 1}</span>
-              <button onClick={() => removeCertification(cert.id)} className="btn-danger">
-                <Trash2 className="w-3.5 h-3.5" /> Remove
-              </button>
+              <span className="text-xs font-semibold text-indigo-600 uppercase tracking-wider">
+                Entry {idx + 1}
+              </span>
+              <div className="flex items-center gap-1.5">
+                <button
+                  onClick={() => duplicateCertification(cert.id)}
+                  className="btn-ghost text-xs py-1 px-2 gap-1"
+                  title="Duplicate entry"
+                >
+                  <Copy className="w-3 h-3" /> Duplicate
+                </button>
+                <button onClick={() => removeCertification(cert.id)} className="btn-danger">
+                  <Trash2 className="w-3.5 h-3.5" /> Remove
+                </button>
+              </div>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="sm:col-span-2">
                 <label className="label-base">Name</label>
                 <input className="input-base" placeholder="AWS Certified Developer Associate"
-                  value={cert.name} onChange={(e) => updateCertification(cert.id, { name: e.target.value })} />
+                  value={cert.name}
+                  onChange={(e) => updateCertification(cert.id, { name: e.target.value })} />
               </div>
               <div>
                 <label className="label-base">Issuer / Platform</label>
                 <input className="input-base" placeholder="Amazon Web Services"
-                  value={cert.issuer} onChange={(e) => updateCertification(cert.id, { issuer: e.target.value })} />
+                  value={cert.issuer}
+                  onChange={(e) => updateCertification(cert.id, { issuer: e.target.value })} />
               </div>
               <div>
-                <label className="label-base">Date <span className="text-slate-400 font-normal">(optional)</span></label>
+                <label className="label-base">
+                  Date <span className="text-slate-400 font-normal">(optional)</span>
+                </label>
                 <input className="input-base" placeholder="Jan 2025"
-                  value={cert.date} onChange={(e) => updateCertification(cert.id, { date: e.target.value })} />
+                  value={cert.date}
+                  onChange={(e) => updateCertification(cert.id, { date: e.target.value })} />
               </div>
             </div>
           </div>

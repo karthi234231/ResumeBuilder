@@ -10,6 +10,9 @@ import {
   ProjectEntry,
   CertificationEntry,
   TOTAL_STEPS,
+  SectionStyle,
+  ResumeStyles,
+  DEFAULT_SECTION_ORDER,
 } from "@/types/resume";
 import type { TargetRole } from "@/lib/ats/keywordDB";
 
@@ -43,6 +46,8 @@ interface ResumeStore {
   sessionRestored: boolean;
   templateSelected: boolean;
   targetRole: TargetRole;
+  sectionOrder: string[];
+  styles: ResumeStyles;
 
   // Navigation
   setStep: (step: number) => void;
@@ -59,15 +64,18 @@ interface ResumeStore {
   addExperience: () => void;
   updateExperience: (id: string, data: Partial<ExperienceEntry>) => void;
   removeExperience: (id: string) => void;
+  duplicateExperience: (id: string) => void;
   addExperienceBullet: (id: string) => void;
   updateExperienceBullet: (id: string, index: number, value: string) => void;
   removeExperienceBullet: (id: string, index: number) => void;
+  moveExperienceBullet: (id: string, from: number, to: number) => void;
   clearExperience: () => void;
 
   // Education
   addEducation: () => void;
   updateEducation: (id: string, data: Partial<EducationEntry>) => void;
   removeEducation: (id: string) => void;
+  duplicateEducation: (id: string) => void;
   clearEducation: () => void;
 
   // Skills
@@ -78,15 +86,18 @@ interface ResumeStore {
   addProject: () => void;
   updateProject: (id: string, data: Partial<ProjectEntry>) => void;
   removeProject: (id: string) => void;
+  duplicateProject: (id: string) => void;
   addProjectBullet: (id: string) => void;
   updateProjectBullet: (id: string, index: number, value: string) => void;
   removeProjectBullet: (id: string, index: number) => void;
+  moveProjectBullet: (id: string, from: number, to: number) => void;
   clearProjects: () => void;
 
   // Certifications
   addCertification: () => void;
   updateCertification: (id: string, data: Partial<CertificationEntry>) => void;
   removeCertification: (id: string) => void;
+  duplicateCertification: (id: string) => void;
   clearCertifications: () => void;
 
   // Template & UI
@@ -96,6 +107,15 @@ interface ResumeStore {
   setGenerating: (val: boolean) => void;
   setError: (err: string | null) => void;
   dismissSessionRestore: () => void;
+
+  // Section order & styles
+  setSectionOrder: (order: string[]) => void;
+  setSectionStyle: (section: string, style: Partial<SectionStyle>) => void;
+  resetStyles: () => void;
+  resetSectionOrder: () => void;
+
+  // Direct resume set (for undo/redo)
+  setResume: (resume: ResumeData) => void;
 
   // Upload autofill
   loadFromParsed: (data: Partial<ResumeData>) => void;
@@ -115,6 +135,8 @@ export const useResumeStore = create<ResumeStore>()(
       sessionRestored: false,
       templateSelected: false,
       targetRole: "software-engineer" as TargetRole,
+      sectionOrder: [...DEFAULT_SECTION_ORDER],
+      styles: {},
 
       setStep: (step) => set({ currentStep: step }),
       nextStep: () => set((s) => ({ currentStep: Math.min(s.currentStep + 1, TOTAL_STEPS) })),
@@ -150,6 +172,16 @@ export const useResumeStore = create<ResumeStore>()(
         set((s) => ({
           resume: { ...s.resume, experience: s.resume.experience.filter((e) => e.id !== id) },
         })),
+
+      duplicateExperience: (id) =>
+        set((s) => {
+          const idx = s.resume.experience.findIndex((e) => e.id === id);
+          if (idx < 0) return s;
+          const copy = { ...s.resume.experience[idx], id: uid() };
+          const next = [...s.resume.experience];
+          next.splice(idx + 1, 0, copy);
+          return { resume: { ...s.resume, experience: next } };
+        }),
 
       clearExperience: () =>
         set((s) => ({ resume: { ...s.resume, experience: [] } })),
@@ -188,6 +220,20 @@ export const useResumeStore = create<ResumeStore>()(
           },
         })),
 
+      moveExperienceBullet: (id, from, to) =>
+        set((s) => ({
+          resume: {
+            ...s.resume,
+            experience: s.resume.experience.map((e) => {
+              if (e.id !== id) return e;
+              const bullets = [...e.bullets];
+              const [item] = bullets.splice(from, 1);
+              bullets.splice(to, 0, item);
+              return { ...e, bullets };
+            }),
+          },
+        })),
+
       // ── Education ──
       addEducation: () =>
         set((s) => ({
@@ -212,6 +258,16 @@ export const useResumeStore = create<ResumeStore>()(
         set((s) => ({
           resume: { ...s.resume, education: s.resume.education.filter((e) => e.id !== id) },
         })),
+
+      duplicateEducation: (id) =>
+        set((s) => {
+          const idx = s.resume.education.findIndex((e) => e.id === id);
+          if (idx < 0) return s;
+          const copy = { ...s.resume.education[idx], id: uid() };
+          const next = [...s.resume.education];
+          next.splice(idx + 1, 0, copy);
+          return { resume: { ...s.resume, education: next } };
+        }),
 
       clearEducation: () =>
         set((s) => ({ resume: { ...s.resume, education: [] } })),
@@ -250,6 +306,16 @@ export const useResumeStore = create<ResumeStore>()(
           resume: { ...s.resume, projects: s.resume.projects.filter((p) => p.id !== id) },
         })),
 
+      duplicateProject: (id) =>
+        set((s) => {
+          const idx = s.resume.projects.findIndex((p) => p.id === id);
+          if (idx < 0) return s;
+          const copy = { ...s.resume.projects[idx], id: uid() };
+          const next = [...s.resume.projects];
+          next.splice(idx + 1, 0, copy);
+          return { resume: { ...s.resume, projects: next } };
+        }),
+
       clearProjects: () =>
         set((s) => ({ resume: { ...s.resume, projects: [] } })),
 
@@ -287,6 +353,20 @@ export const useResumeStore = create<ResumeStore>()(
           },
         })),
 
+      moveProjectBullet: (id, from, to) =>
+        set((s) => ({
+          resume: {
+            ...s.resume,
+            projects: s.resume.projects.map((p) => {
+              if (p.id !== id) return p;
+              const bullets = [...p.bullets];
+              const [item] = bullets.splice(from, 1);
+              bullets.splice(to, 0, item);
+              return { ...p, bullets };
+            }),
+          },
+        })),
+
       // ── Certifications ──
       addCertification: () =>
         set((s) => ({
@@ -315,6 +395,16 @@ export const useResumeStore = create<ResumeStore>()(
           },
         })),
 
+      duplicateCertification: (id) =>
+        set((s) => {
+          const idx = s.resume.certifications.findIndex((c) => c.id === id);
+          if (idx < 0) return s;
+          const copy = { ...s.resume.certifications[idx], id: uid() };
+          const next = [...s.resume.certifications];
+          next.splice(idx + 1, 0, copy);
+          return { resume: { ...s.resume, certifications: next } };
+        }),
+
       clearCertifications: () =>
         set((s) => ({ resume: { ...s.resume, certifications: [] } })),
 
@@ -325,6 +415,23 @@ export const useResumeStore = create<ResumeStore>()(
       setGenerating: (val) => set({ isGenerating: val }),
       setError: (err) => set({ error: err }),
       dismissSessionRestore: () => set({ sessionRestored: false }),
+
+      // ── Section order & styles ──
+      setSectionOrder: (order) => set({ sectionOrder: order }),
+
+      setSectionStyle: (section, style) =>
+        set((s) => ({
+          styles: {
+            ...s.styles,
+            [section]: { ...(s.styles[section as keyof ResumeStyles] ?? {}), ...style },
+          },
+        })),
+
+      resetStyles: () => set({ styles: {} }),
+      resetSectionOrder: () => set({ sectionOrder: [...DEFAULT_SECTION_ORDER] }),
+
+      // ── Direct resume set (undo/redo) ──
+      setResume: (resume) => set({ resume }),
 
       // ── Load from parsed upload ──
       loadFromParsed: (data) =>
@@ -352,24 +459,31 @@ export const useResumeStore = create<ResumeStore>()(
           error: null,
           templateSelected: false,
           targetRole: "software-engineer" as TargetRole,
+          sectionOrder: [...DEFAULT_SECTION_ORDER],
+          styles: {},
         }),
     }),
     {
       name: "resumeforge-v2",
       storage: createJSONStorage(() => localStorage),
       skipHydration: true,
-      // Only persist resume data and template — not UI state
       partialize: (state) => ({
         resume:           state.resume,
         template:         state.template,
         templateSelected: state.templateSelected,
         targetRole:       state.targetRole,
         currentStep:      state.currentStep,
+        sectionOrder:     state.sectionOrder,
+        styles:           state.styles,
       }),
       onRehydrateStorage: () => (state) => {
         if (state) {
           const hasData = !!(state.resume?.personal?.name || (state.resume?.experience?.length ?? 0) > 0);
           state.sessionRestored = hasData;
+          // Ensure sectionOrder is always valid after rehydration
+          if (!state.sectionOrder || state.sectionOrder.length === 0) {
+            state.sectionOrder = [...DEFAULT_SECTION_ORDER];
+          }
         }
       },
     }

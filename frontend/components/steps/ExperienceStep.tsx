@@ -12,12 +12,13 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import {
   Plus, Trash2, PlusCircle, XCircle, RotateCcw,
-  GripVertical, Wand2, CheckCircle2, AlertCircle, Loader2,
+  GripVertical, Wand2, CheckCircle2, AlertCircle, Loader2, Copy,
+  ChevronUp, ChevronDown,
 } from "lucide-react";
-import { enhanceBullet }      from "@/lib/bulletEnhancer";
-import { checkGrammar }        from "@/lib/grammarCheck";
+import { enhanceBullet }  from "@/lib/bulletEnhancer";
+import { checkGrammar }   from "@/lib/grammarCheck";
 
-// ── Date normalizer ──
+// ── Date normalizer ──────────────────────────────────────────────────────────
 const SHORT = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 const FULL  = ["january","february","march","april","may","june","july","august",
                "september","october","november","december"];
@@ -58,20 +59,26 @@ function DateInput({ value, onChange, placeholder }: { value:string; onChange:(v
   );
 }
 
-// ── Smart bullet: enhance + grammar ──
+// ── Smart bullet ─────────────────────────────────────────────────────────────
 type BulletUI = "idle"|"enhancing"|"checking"|"grammar-ok"|"grammar-issues"|"enhanced";
 
 function SmartBullet({
-  bullet, jobTitle, onChange, onRemove, canRemove,
+  bullet, jobTitle, onChange, onRemove, onMoveUp, onMoveDown, canRemove, canUp, canDown,
 }: {
-  bullet:string; jobTitle:string;
-  onChange:(v:string)=>void; onRemove:()=>void; canRemove:boolean;
+  bullet: string; jobTitle: string;
+  onChange: (v:string) => void;
+  onRemove: () => void;
+  onMoveUp: () => void;
+  onMoveDown: () => void;
+  canRemove: boolean;
+  canUp: boolean;
+  canDown: boolean;
 }) {
-  const [ui, setUi]       = useState<BulletUI>("idle");
+  const [ui, setUi]         = useState<BulletUI>("idle");
   const [issues, setIssues] = useState<string[]>([]);
   const [corrected, setCorrected] = useState("");
-  const [prev, setPrev]   = useState("");
-  const [tip, setTip]     = useState("");
+  const [prev, setPrev]     = useState("");
+  const [tip, setTip]       = useState("");
   const timerRef = useRef<ReturnType<typeof setTimeout>>();
 
   const clearAfter = (ms=5000) => {
@@ -79,11 +86,9 @@ function SmartBullet({
     timerRef.current = setTimeout(()=>{ setUi("idle"); setIssues([]); setTip(""); },ms);
   };
 
-  // Rule-based bullet enhance — instant, no API
   const enhance = useCallback(()=>{
     if (!bullet.trim()) return;
     setUi("enhancing");
-    // Small delay for UX feel
     setTimeout(()=>{
       const result = enhanceBullet(bullet);
       if (result.changes.length > 0 || result.enhanced !== bullet) {
@@ -100,7 +105,6 @@ function SmartBullet({
     }, 300);
   },[bullet, onChange]);
 
-  // LanguageTool grammar check — free API, no key
   const checkGram = useCallback(async ()=>{
     if (!bullet.trim()||bullet.length<5) return;
     setUi("checking");
@@ -115,35 +119,37 @@ function SmartBullet({
         clearAfter(4000);
       }
     } catch {
-      setUi("idle"); // fail silently — don't block user
+      setUi("idle");
     }
   },[bullet]);
 
-  const applyFix = ()=>{
-    setPrev(bullet);
-    onChange(corrected);
-    setUi("enhanced");
-    setIssues([]);
-    clearAfter(5000);
-  };
-
-  const revert = ()=>{ if(prev){ onChange(prev); setPrev(""); } setUi("idle"); };
-
+  const applyFix = ()=>{ setPrev(bullet); onChange(corrected); setUi("enhanced"); setIssues([]); clearAfter(5000); };
+  const revert   = ()=>{ if(prev){ onChange(prev); setPrev(""); } setUi("idle"); };
   const isLoading = ui==="enhancing"||ui==="checking";
 
   return (
     <div className="space-y-1.5">
       <div className="flex items-center gap-1.5">
+        {/* Up/down arrows */}
+        <div className="flex flex-col shrink-0">
+          <button onClick={onMoveUp} disabled={!canUp} title="Move up"
+            className="text-slate-300 hover:text-slate-500 disabled:opacity-20 disabled:cursor-not-allowed transition-colors">
+            <ChevronUp className="w-3 h-3" />
+          </button>
+          <button onClick={onMoveDown} disabled={!canDown} title="Move down"
+            className="text-slate-300 hover:text-slate-500 disabled:opacity-20 disabled:cursor-not-allowed transition-colors">
+            <ChevronDown className="w-3 h-3" />
+          </button>
+        </div>
         <span className="text-slate-300 text-base shrink-0">•</span>
         <input
           className={`input-base flex-1 text-sm ${ui==="grammar-issues"?"border-amber-400 focus:ring-amber-400/30":""}`}
-          placeholder="Reduced query time by 35% by adding database indexes and optimizing queries"
+          placeholder="Reduced query time by 35% by optimising database indexes"
           value={bullet}
           onChange={(e)=>{ onChange(e.target.value); if(ui!=="idle"){ setUi("idle"); setIssues([]); }}}
         />
         <div className="flex items-center gap-0.5 shrink-0">
-          {/* Enhance — instant rule-based */}
-          <button onClick={enhance} disabled={isLoading||!bullet.trim()} title="Improve bullet (instant)"
+          <button onClick={enhance} disabled={isLoading||!bullet.trim()} title="Improve bullet"
             className={`p-1.5 rounded-lg transition-all ${
               ui==="enhanced"?"bg-emerald-50 text-emerald-600":
               "text-slate-400 hover:text-indigo-600 hover:bg-indigo-50"
@@ -152,17 +158,16 @@ function SmartBullet({
              ui==="enhanced" ?<CheckCircle2 className="w-3.5 h-3.5"/>:
                               <Wand2 className="w-3.5 h-3.5"/>}
           </button>
-          {/* Grammar check — LanguageTool free */}
-          <button onClick={checkGram} disabled={isLoading||bullet.length<5} title="Check grammar (free)"
+          <button onClick={checkGram} disabled={isLoading||bullet.length<5} title="Check grammar"
             className={`p-1.5 rounded-lg transition-all text-[10px] font-bold ${
               ui==="grammar-issues"?"bg-amber-50 text-amber-600":
               ui==="grammar-ok"    ?"bg-emerald-50 text-emerald-600":
                                     "text-slate-400 hover:text-slate-600 hover:bg-slate-100"
             } disabled:opacity-40 disabled:cursor-not-allowed`}>
-            {ui==="checking"     ?<Loader2 className="w-3.5 h-3.5 animate-spin"/>:
-             ui==="grammar-issues"?<AlertCircle className="w-3.5 h-3.5"/>:
-             ui==="grammar-ok"    ?<CheckCircle2 className="w-3.5 h-3.5"/>:
-                                   "ABC"}
+            {ui==="checking"       ?<Loader2 className="w-3.5 h-3.5 animate-spin"/>:
+             ui==="grammar-issues" ?<AlertCircle className="w-3.5 h-3.5"/>:
+             ui==="grammar-ok"     ?<CheckCircle2 className="w-3.5 h-3.5"/>:
+                                    "ABC"}
           </button>
           {canRemove && (
             <button onClick={onRemove} className="text-slate-300 hover:text-red-400 transition-colors p-1">
@@ -172,16 +177,16 @@ function SmartBullet({
         </div>
       </div>
 
-      {/* Grammar issues panel */}
       {ui==="grammar-issues"&&issues.length>0 && (
-        <div className="ml-5 p-2.5 rounded-xl bg-amber-50 border border-amber-200 animate-fade-in">
+        <div className="ml-9 p-2.5 rounded-xl bg-amber-50 border border-amber-200 animate-fade-in">
           <p className="text-xs font-semibold text-amber-700 mb-1">Grammar issues found:</p>
           <ul className="text-xs text-amber-600 list-disc list-inside space-y-0.5 mb-2">
             {issues.slice(0,3).map((iss,i)=><li key={i}>{iss}</li>)}
           </ul>
           <div className="flex gap-2">
             <button onClick={applyFix}
-              className="text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-lg hover:bg-emerald-100 transition-colors">
+              className="text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200
+                         px-2.5 py-1 rounded-lg hover:bg-emerald-100 transition-colors">
               Apply fix
             </button>
             <button onClick={()=>{setUi("idle");setIssues([]);}}
@@ -192,9 +197,8 @@ function SmartBullet({
         </div>
       )}
 
-      {/* Metric tip or undo */}
       {ui==="enhanced" && (
-        <div className="ml-5 flex flex-wrap items-center gap-2 animate-fade-in">
+        <div className="ml-9 flex flex-wrap items-center gap-2 animate-fade-in">
           {tip && <p className="text-xs text-indigo-600">{tip}</p>}
           {!tip && prev && <p className="text-xs text-emerald-600">✓ Bullet improved</p>}
           {prev && (
@@ -203,15 +207,23 @@ function SmartBullet({
         </div>
       )}
       {ui==="grammar-ok" && (
-        <p className="ml-5 text-xs text-emerald-600 animate-fade-in">✓ No grammar issues</p>
+        <p className="ml-9 text-xs text-emerald-600 animate-fade-in">✓ No grammar issues</p>
       )}
     </div>
   );
 }
 
-// ── Sortable job card ──
-function SortableJobCard({ job, jobIdx, updateExperience, removeExperience,
-  addExperienceBullet, updateExperienceBullet, removeExperienceBullet }: any) {
+// ── Sortable job card ─────────────────────────────────────────────────────────
+function SortableJobCard({
+  job, jobIdx,
+  updateExperience, removeExperience, duplicateExperience,
+  addExperienceBullet, updateExperienceBullet, removeExperienceBullet, moveExperienceBullet,
+}: {
+  job: any; jobIdx: number;
+  updateExperience: any; removeExperience: any; duplicateExperience: any;
+  addExperienceBullet: any; updateExperienceBullet: any;
+  removeExperienceBullet: any; moveExperienceBullet: any;
+}) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
     useSortable({ id: job.id });
   const style = { transform: CSS.Transform.toString(transform), transition, opacity: isDragging?0.5:1 };
@@ -225,11 +237,22 @@ function SortableJobCard({ job, jobIdx, updateExperience, removeExperience,
             title="Drag to reorder">
             <GripVertical className="w-4 h-4"/>
           </button>
-          <span className="text-xs font-semibold text-indigo-600 uppercase tracking-wider">Role {jobIdx+1}</span>
+          <span className="text-xs font-semibold text-indigo-600 uppercase tracking-wider">
+            Role {jobIdx+1}
+          </span>
         </div>
-        <button onClick={()=>removeExperience(job.id)} className="btn-danger">
-          <Trash2 className="w-3.5 h-3.5"/> Remove
-        </button>
+        <div className="flex items-center gap-1.5">
+          <button
+            onClick={()=>duplicateExperience(job.id)}
+            className="btn-ghost text-xs py-1 px-2 gap-1"
+            title="Duplicate this role"
+          >
+            <Copy className="w-3 h-3"/> Duplicate
+          </button>
+          <button onClick={()=>removeExperience(job.id)} className="btn-danger">
+            <Trash2 className="w-3.5 h-3.5"/> Remove
+          </button>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -244,7 +267,9 @@ function SortableJobCard({ job, jobIdx, updateExperience, removeExperience,
             onChange={(e:any)=>updateExperience(job.id,{company:e.target.value})}/>
         </div>
         <div>
-          <label className="label-base">Location <span className="text-slate-400 font-normal">(optional)</span></label>
+          <label className="label-base">
+            Location <span className="text-slate-400 font-normal">(optional)</span>
+          </label>
           <input className="input-base" placeholder="Hyderabad, India" value={job.location}
             onChange={(e:any)=>updateExperience(job.id,{location:e.target.value})}/>
         </div>
@@ -280,14 +305,22 @@ function SortableJobCard({ job, jobIdx, updateExperience, removeExperience,
           </div>
         </div>
         <p className="text-xs text-slate-400 mb-3">
-          Start with action verbs. Add numbers. Use <strong>✦</strong> to improve each bullet, <strong>ABC</strong> to check grammar.
+          Use action verbs + numbers. ✦ improves bullets · ABC checks grammar · ↑↓ reorders.
         </p>
         <div className="space-y-2.5">
           {job.bullets.map((bullet:string, bIdx:number)=>(
-            <SmartBullet key={bIdx} bullet={bullet} jobTitle={job.title}
+            <SmartBullet
+              key={bIdx}
+              bullet={bullet}
+              jobTitle={job.title}
               onChange={(v)=>updateExperienceBullet(job.id,bIdx,v)}
               onRemove={()=>removeExperienceBullet(job.id,bIdx)}
-              canRemove={job.bullets.length>1}/>
+              onMoveUp={()=>moveExperienceBullet(job.id,bIdx,bIdx-1)}
+              onMoveDown={()=>moveExperienceBullet(job.id,bIdx,bIdx+1)}
+              canRemove={job.bullets.length>1}
+              canUp={bIdx>0}
+              canDown={bIdx<job.bullets.length-1}
+            />
           ))}
         </div>
         <button onClick={()=>addExperienceBullet(job.id)} className="btn-ghost mt-2 text-xs">
@@ -298,11 +331,12 @@ function SortableJobCard({ job, jobIdx, updateExperience, removeExperience,
   );
 }
 
-// ── Main component ──
+// ── Main component ────────────────────────────────────────────────────────────
 export default function ExperienceStep() {
   const {
-    resume, addExperience, updateExperience, removeExperience,
-    addExperienceBullet, updateExperienceBullet, removeExperienceBullet, clearExperience,
+    resume,
+    addExperience, updateExperience, removeExperience, duplicateExperience, clearExperience,
+    addExperienceBullet, updateExperienceBullet, removeExperienceBullet, moveExperienceBullet,
   } = useResumeStore();
   const { experience } = resume;
   const [confirmClear, setConfirmClear] = useState(false);
@@ -346,7 +380,9 @@ export default function ExperienceStep() {
           )
         )}
       </div>
-      <p className="text-sm text-slate-500 mb-6">Use ✦ to improve bullets and ABC to check grammar — all free, no AI costs.</p>
+      <p className="text-sm text-slate-500 mb-6">
+        Use ✦ to improve bullets and ABC to check grammar — free, no AI costs.
+      </p>
 
       <div className="space-y-5">
         {experience.length===0&&(
@@ -358,10 +394,16 @@ export default function ExperienceStep() {
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
           <SortableContext items={experience.map(e=>e.id)} strategy={verticalListSortingStrategy}>
             {experience.map((job,idx)=>(
-              <SortableJobCard key={job.id} job={job} jobIdx={idx}
-                updateExperience={updateExperience} removeExperience={removeExperience}
-                addExperienceBullet={addExperienceBullet} updateExperienceBullet={updateExperienceBullet}
-                removeExperienceBullet={removeExperienceBullet}/>
+              <SortableJobCard
+                key={job.id} job={job} jobIdx={idx}
+                updateExperience={updateExperience}
+                removeExperience={removeExperience}
+                duplicateExperience={duplicateExperience}
+                addExperienceBullet={addExperienceBullet}
+                updateExperienceBullet={updateExperienceBullet}
+                removeExperienceBullet={removeExperienceBullet}
+                moveExperienceBullet={moveExperienceBullet}
+              />
             ))}
           </SortableContext>
         </DndContext>

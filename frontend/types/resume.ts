@@ -114,3 +114,31 @@ export const TOTAL_STEPS = 7;
 // Re-export TargetRole here so components can import from one place
 export type { TargetRole } from "@/lib/ats/keywordDB";
 export { ROLE_LABELS } from "@/lib/ats/keywordDB";
+
+// ── Per-section styling ──────────────────────────────────────────────────────
+export interface SectionStyle {
+  scale?: number;        // CSS zoom multiplier: 0.85 | 0.90 | 1.0 | 1.1 | 1.2
+  headingColor?: string; // hex — overrides template accent for section heading
+  fontFamily?: "sans" | "serif" | "mono" | "condensed";
+}
+
+export interface ResumeStyles {
+  global?: SectionStyle;
+  summary?: SectionStyle;
+  experience?: SectionStyle;
+  education?: SectionStyle;
+  skills?: SectionStyle;
+  projects?: SectionStyle;
+  certifications?: SectionStyle;
+}
+
+export const DEFAULT_SECTION_ORDER = [
+  "summary",
+  "experience",
+  "education",
+  "skills",
+  "projects",
+  "certifications",
+] as const;
+
+export type SectionKey = (typeof DEFAULT_SECTION_ORDER)[number];

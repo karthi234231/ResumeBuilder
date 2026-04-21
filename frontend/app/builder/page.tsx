@@ -1,29 +1,34 @@
 "use client";
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useResumeStore } from "@/store/resumeStore";
-import StepIndicator      from "@/components/StepIndicator";
-import FormNavigation     from "@/components/FormNavigation";
-import PersonalStep       from "@/components/steps/PersonalStep";
-import SummaryStep        from "@/components/steps/SummaryStep";
-import ExperienceStep     from "@/components/steps/ExperienceStep";
-import EducationStep      from "@/components/steps/EducationStep";
-import SkillsStep         from "@/components/steps/SkillsStep";
-import ProjectsStep       from "@/components/steps/ProjectsStep";
-import CertificationsStep from "@/components/steps/CertificationsStep";
-import TemplateGate       from "@/components/TemplateGate";
-import LivePreview        from "@/components/LivePreview";
-import ATSScorecard       from "@/components/ATSScorecard";
-import { TEMPLATES, TemplateId } from "@/types/resume";
+import StepIndicator        from "@/components/StepIndicator";
+import FormNavigation       from "@/components/FormNavigation";
+import PersonalStep         from "@/components/steps/PersonalStep";
+import SummaryStep          from "@/components/steps/SummaryStep";
+import ExperienceStep       from "@/components/steps/ExperienceStep";
+import EducationStep        from "@/components/steps/EducationStep";
+import SkillsStep           from "@/components/steps/SkillsStep";
+import ProjectsStep         from "@/components/steps/ProjectsStep";
+import CertificationsStep   from "@/components/steps/CertificationsStep";
+import TemplateGate         from "@/components/TemplateGate";
+import LivePreview          from "@/components/LivePreview";
+import ATSScorecard         from "@/components/ATSScorecard";
+import CompletenessScore    from "@/components/CompletenessScore";
+import SectionOrderPanel    from "@/components/SectionOrderPanel";
+import SectionStylePanel    from "@/components/SectionStylePanel";
+import { TEMPLATES, TemplateId, ResumeData } from "@/types/resume";
 import Link from "next/link";
 import {
   FileText, Upload, X, History, RefreshCcw, Download,
   Loader2, CheckCircle2, AlertCircle, Eye, Palette, ChevronDown,
+  Undo2, Redo2, FileJson, FolderOpen, AlignJustify, Sliders,
 } from "lucide-react";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+const API_URL      = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 const PDF_TIMEOUT_MS = 50_000;
+const MAX_HISTORY    = 30;
 
-// ── Step → Component map (steps 1-7) ──
+// ── Step → Component map ─────────────────────────────────────────────────────
 const STEP_MAP: Record<number, JSX.Element> = {
   1: <PersonalStep />,
   2: <SummaryStep />,
@@ -34,7 +39,50 @@ const STEP_MAP: Record<number, JSX.Element> = {
   7: <CertificationsStep />,
 };
 
-// ── Upload modal ──
+// ── Custom undo/redo hook ────────────────────────────────────────────────────
+function useResumeHistory(resume: ResumeData, setResume: (r: ResumeData) => void) {
+  const pastRef   = useRef<string[]>([]);
+  const futureRef = useRef<string[]>([]);
+  const prevRef   = useRef<string>(JSON.stringify(resume));
+  const [canUndo, setCanUndo] = useState(false);
+  const [canRedo, setCanRedo] = useState(false);
+
+  useEffect(() => {
+    const current = JSON.stringify(resume);
+    if (current !== prevRef.current) {
+      pastRef.current.push(prevRef.current);
+      if (pastRef.current.length > MAX_HISTORY) pastRef.current.shift();
+      futureRef.current = [];
+      prevRef.current   = current;
+      setCanUndo(true);
+      setCanRedo(false);
+    }
+  }, [resume]);
+
+  const undo = useCallback(() => {
+    if (!pastRef.current.length) return;
+    futureRef.current.push(JSON.stringify(resume));
+    const prev = pastRef.current.pop()!;
+    prevRef.current = prev;
+    setResume(JSON.parse(prev) as ResumeData);
+    setCanUndo(pastRef.current.length > 0);
+    setCanRedo(true);
+  }, [resume, setResume]);
+
+  const redo = useCallback(() => {
+    if (!futureRef.current.length) return;
+    pastRef.current.push(JSON.stringify(resume));
+    const next = futureRef.current.pop()!;
+    prevRef.current = next;
+    setResume(JSON.parse(next) as ResumeData);
+    setCanUndo(true);
+    setCanRedo(futureRef.current.length > 0);
+  }, [resume, setResume]);
+
+  return { undo, redo, canUndo, canRedo };
+}
+
+// ── Upload modal ─────────────────────────────────────────────────────────────
 function UploadModal({
   onClose,
   onConfirmReplace,
@@ -43,7 +91,7 @@ function UploadModal({
   onConfirmReplace: (file: File) => void;
 }) {
   const { resume } = useResumeStore();
-  const hasData   = !!(resume.personal.name || resume.experience.length > 0);
+  const hasData    = !!(resume.personal.name || resume.experience.length > 0);
   const [pending, setPending] = useState<File | null>(null);
   const [dragging, setDragging] = useState(false);
 
@@ -124,7 +172,7 @@ function UploadModal({
   );
 }
 
-// ── Template change popover ──
+// ── Template switcher popover ─────────────────────────────────────────────────
 function TemplateSwitcher({
   current,
   onChange,
@@ -148,7 +196,8 @@ function TemplateSwitcher({
       {open && (
         <>
           <div className="fixed inset-0 z-30" onClick={() => setOpen(false)} />
-          <div className="absolute right-0 top-full mt-1.5 z-40 bg-white border border-slate-200 rounded-xl shadow-xl p-2 w-56 animate-fade-in">
+          <div className="absolute right-0 top-full mt-1.5 z-40 bg-white border border-slate-200
+                          rounded-xl shadow-xl p-2 w-56 animate-fade-in">
             {TEMPLATES.map((t) => (
               <button
                 key={t.id}
@@ -172,27 +221,47 @@ function TemplateSwitcher({
   );
 }
 
-// ── Main builder page ──
+// ── Main builder page ─────────────────────────────────────────────────────────
 export default function BuilderPage() {
   const {
     currentStep, resume, template, isGenerating, error,
     setGenerating, setError, loadFromParsed,
     sessionRestored, dismissSessionRestore, resetAll,
     templateSelected, setTemplateSelected, setTemplate,
+    setResume,
   } = useResumeStore();
 
-  // Rehydrate from localStorage (skipHydration prevents SSR mismatch)
+  const { undo, redo, canUndo, canRedo } = useResumeHistory(resume, setResume);
+
+  // Rehydrate from localStorage
   useEffect(() => {
     useResumeStore.persist.rehydrate();
   }, []);
 
-  const [showUploadModal,  setShowUploadModal]  = useState(false);
-  const [showMobilePreview,setShowMobilePreview] = useState(false);
-  const [uploadStatus,     setUploadStatus]      = useState<"idle"|"parsing"|"done"|"error">("idle");
-  const [uploadError,      setUploadError]        = useState("");
-  const [retryCount,       setRetryCount]         = useState(0);
+  // Global undo/redo keyboard shortcut
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey) {
+        if (e.key === "z" && !e.shiftKey) { e.preventDefault(); undo(); }
+        if ((e.key === "y") || (e.key === "z" && e.shiftKey)) { e.preventDefault(); redo(); }
+      }
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, [undo, redo]);
 
-  // Warn before leaving with unsaved data
+  const [showUploadModal,    setShowUploadModal]   = useState(false);
+  const [showMobilePreview,  setShowMobilePreview]  = useState(false);
+  const [uploadStatus,       setUploadStatus]       = useState<"idle"|"parsing"|"done"|"error">("idle");
+  const [uploadError,        setUploadError]        = useState("");
+  const [retryCount,         setRetryCount]         = useState(0);
+  const [showOrderPanel,     setShowOrderPanel]     = useState(false);
+  const [showStylePanel,     setShowStylePanel]     = useState(false);
+  const [jsonImportStatus,   setJsonImportStatus]   = useState<"idle"|"done"|"error">("idle");
+
+  const jsonInputRef = useRef<HTMLInputElement>(null);
+
+  // Warn before leaving
   useEffect(() => {
     const hasData = !!(resume.personal.name || resume.experience.length > 0);
     if (!hasData) return;
@@ -229,10 +298,10 @@ export default function BuilderPage() {
     const timeout    = setTimeout(() => controller.abort(), PDF_TIMEOUT_MS);
     try {
       const res = await fetch(`${API_URL}/api/generate-pdf`, {
-        method: "POST",
+        method:  "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ resume, template }),
-        signal: controller.signal,
+        body:    JSON.stringify({ resume, template }),
+        signal:  controller.signal,
       });
       clearTimeout(timeout);
       if (!res.ok) {
@@ -251,13 +320,59 @@ export default function BuilderPage() {
       setRetryCount(0);
     } catch (err) {
       clearTimeout(timeout);
-      setError((err as Error).name === "AbortError" ? "__timeout__" : (err instanceof Error ? err.message : "Something went wrong."));
+      setError(
+        (err as Error).name === "AbortError"
+          ? "__timeout__"
+          : (err instanceof Error ? err.message : "Something went wrong.")
+      );
     } finally {
       setGenerating(false);
     }
   }, [resume, template, setError, setGenerating]);
 
-  // ── Template gate (first visit) ──
+  // ── JSON export ──
+  const handleExportJSON = useCallback(() => {
+    const { sectionOrder, styles } = useResumeStore.getState();
+    const payload = { resume, template, sectionOrder, styles };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const url  = URL.createObjectURL(blob);
+    const a    = document.createElement("a");
+    a.href     = url;
+    a.download = `resumeforge_${(resume.personal.name || "backup").replace(/\s+/g, "_")}_${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }, [resume, template]);
+
+  // ── JSON import ──
+  const handleImportJSON = useCallback((file: File) => {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      try {
+        const raw = e.target?.result;
+        if (typeof raw !== "string") throw new Error("Invalid file");
+        const parsed = JSON.parse(raw);
+        if (parsed.resume) {
+          loadFromParsed(parsed.resume);
+          if (parsed.template)      useResumeStore.setState({ template:     parsed.template });
+          if (parsed.sectionOrder)  useResumeStore.setState({ sectionOrder: parsed.sectionOrder });
+          if (parsed.styles)        useResumeStore.setState({ styles:       parsed.styles });
+        } else {
+          // Maybe the JSON IS the resume data directly
+          loadFromParsed(parsed);
+        }
+        setJsonImportStatus("done");
+        setTimeout(() => setJsonImportStatus("idle"), 4000);
+      } catch {
+        setJsonImportStatus("error");
+        setTimeout(() => setJsonImportStatus("idle"), 4000);
+      }
+    };
+    reader.readAsText(file);
+  }, [loadFromParsed]);
+
+  // ── Template gate ──
   if (!templateSelected) {
     return (
       <>
@@ -272,9 +387,7 @@ export default function BuilderPage() {
     );
   }
 
-  // ─────────────────────────────────────────────
-  // Main side-by-side builder layout
-  // ─────────────────────────────────────────────
+  // ─────────────────────────────────────────────────────────────────────────
   return (
     <div className="h-screen flex flex-col overflow-hidden bg-slate-100">
 
@@ -299,6 +412,15 @@ export default function BuilderPage() {
         />
       )}
 
+      {/* ── JSON import hidden input ── */}
+      <input
+        ref={jsonInputRef}
+        type="file"
+        accept=".json"
+        className="hidden"
+        onChange={(e) => { const f = e.target.files?.[0]; if (f) handleImportJSON(f); e.target.value = ""; }}
+      />
+
       {/* ── Mobile preview sheet ── */}
       {showMobilePreview && (
         <div className="lg:hidden fixed inset-0 z-50 flex flex-col bg-slate-900/80">
@@ -308,7 +430,7 @@ export default function BuilderPage() {
               <X className="w-5 h-5" />
             </button>
           </div>
-          <div className="flex-1 overflow-y-auto bg-slate-100">
+          <div className="flex-1 overflow-y-auto bg-slate-100 p-4">
             <LivePreview resume={resume} template={template} />
           </div>
           <div className="bg-white border-t border-slate-200 p-4 shrink-0">
@@ -327,7 +449,8 @@ export default function BuilderPage() {
       )}
 
       {/* ── Sticky header ── */}
-      <header className="h-14 shrink-0 bg-white border-b border-slate-200 px-4 flex items-center justify-between gap-4 z-20">
+      <header className="h-14 shrink-0 bg-white border-b border-slate-200 px-4
+                         flex items-center justify-between gap-4 z-20">
         <Link href="/" className="flex items-center gap-2 shrink-0">
           <div className="w-7 h-7 rounded-lg bg-indigo-600 flex items-center justify-center shadow-sm">
             <FileText className="w-4 h-4 text-white" />
@@ -336,7 +459,43 @@ export default function BuilderPage() {
         </Link>
 
         <div className="flex items-center gap-2">
-          {/* Mobile: preview FAB trigger in header */}
+          {/* Undo / Redo */}
+          <button
+            onClick={undo}
+            disabled={!canUndo}
+            className="btn-ghost text-xs py-1.5 px-2 hidden sm:inline-flex gap-1
+                       disabled:opacity-30 disabled:cursor-not-allowed"
+            title="Undo (Ctrl+Z)"
+          >
+            <Undo2 className="w-3.5 h-3.5" />
+          </button>
+          <button
+            onClick={redo}
+            disabled={!canRedo}
+            className="btn-ghost text-xs py-1.5 px-2 hidden sm:inline-flex gap-1
+                       disabled:opacity-30 disabled:cursor-not-allowed"
+            title="Redo (Ctrl+Y)"
+          >
+            <Redo2 className="w-3.5 h-3.5" />
+          </button>
+
+          {/* JSON export/import */}
+          <button
+            onClick={handleExportJSON}
+            className="btn-ghost text-xs py-1.5 px-2 hidden sm:inline-flex gap-1"
+            title="Export as JSON backup"
+          >
+            <FileJson className="w-3.5 h-3.5" />
+          </button>
+          <button
+            onClick={() => jsonInputRef.current?.click()}
+            className="btn-ghost text-xs py-1.5 px-2 hidden sm:inline-flex gap-1"
+            title="Import JSON backup"
+          >
+            <FolderOpen className="w-3.5 h-3.5" />
+          </button>
+
+          {/* Mobile: preview trigger */}
           <button
             onClick={() => setShowMobilePreview(true)}
             className="lg:hidden btn-ghost text-xs py-2 px-3"
@@ -353,7 +512,6 @@ export default function BuilderPage() {
             <span className="hidden sm:inline">Import Resume</span>
           </button>
 
-          {/* Desktop-only download in header */}
           <button
             onClick={handleGenerate}
             disabled={isGenerating}
@@ -378,10 +536,14 @@ export default function BuilderPage() {
             <StepIndicator />
           </div>
 
+          {/* Completeness score */}
+          <CompletenessScore />
+
           {/* Banners */}
           <div className="px-4 pt-3 space-y-2 shrink-0">
             {sessionRestored && (
-              <div className="flex items-center justify-between gap-3 rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2.5 animate-slide-down">
+              <div className="flex items-center justify-between gap-3 rounded-xl border border-indigo-200
+                              bg-indigo-50 px-3 py-2.5 animate-slide-down">
                 <div className="flex items-center gap-2">
                   <History className="w-4 h-4 text-indigo-600 shrink-0" />
                   <p className="text-xs text-indigo-700">
@@ -403,51 +565,89 @@ export default function BuilderPage() {
             )}
 
             {uploadStatus === "done" && (
-              <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2.5 animate-slide-down">
+              <div className="flex items-center gap-2 rounded-xl border border-emerald-200
+                              bg-emerald-50 px-3 py-2.5 animate-slide-down">
                 <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
                 <p className="text-xs text-emerald-700 flex-1">
                   <strong>Resume imported!</strong> Review and edit below.
                 </p>
-                <button onClick={() => setUploadStatus("idle")} className="text-slate-400 hover:text-slate-600 shrink-0">
+                <button onClick={() => setUploadStatus("idle")}
+                  className="text-slate-400 hover:text-slate-600 shrink-0">
                   <X className="w-4 h-4" />
                 </button>
               </div>
             )}
 
             {uploadStatus === "error" && (
-              <div className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 animate-slide-down">
+              <div className="flex items-center gap-2 rounded-xl border border-red-200
+                              bg-red-50 px-3 py-2.5 animate-slide-down">
                 <AlertCircle className="w-4 h-4 text-red-500 shrink-0" />
                 <p className="text-xs text-red-700 flex-1">
                   <strong>Import failed:</strong> {uploadError}
                 </p>
-                <button onClick={() => setUploadStatus("idle")} className="text-slate-400 hover:text-slate-600 shrink-0">
+                <button onClick={() => setUploadStatus("idle")}
+                  className="text-slate-400 hover:text-slate-600 shrink-0">
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            )}
+
+            {jsonImportStatus === "done" && (
+              <div className="flex items-center gap-2 rounded-xl border border-emerald-200
+                              bg-emerald-50 px-3 py-2.5 animate-slide-down">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                <p className="text-xs text-emerald-700 flex-1">
+                  <strong>Backup restored!</strong> All data loaded from JSON.
+                </p>
+                <button onClick={() => setJsonImportStatus("idle")}
+                  className="text-slate-400 hover:text-slate-600 shrink-0">
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            )}
+
+            {jsonImportStatus === "error" && (
+              <div className="flex items-center gap-2 rounded-xl border border-red-200
+                              bg-red-50 px-3 py-2.5 animate-slide-down">
+                <AlertCircle className="w-4 h-4 text-red-500 shrink-0" />
+                <p className="text-xs text-red-700 flex-1">
+                  <strong>JSON import failed.</strong> Make sure it is a ResumeForge backup file.
+                </p>
+                <button onClick={() => setJsonImportStatus("idle")}
+                  className="text-slate-400 hover:text-slate-600 shrink-0">
                   <X className="w-4 h-4" />
                 </button>
               </div>
             )}
 
             {error && error !== "__timeout__" && (
-              <div className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 animate-slide-down">
+              <div className="flex items-start gap-2 rounded-xl border border-red-200
+                              bg-red-50 px-3 py-2.5 animate-slide-down">
                 <AlertCircle className="w-4 h-4 text-red-500 shrink-0 mt-0.5" />
                 <div className="flex-1 min-w-0">
                   <p className="text-xs font-semibold text-red-700">PDF generation failed</p>
                   <p className="text-xs text-red-600 mt-0.5">{error}</p>
                 </div>
-                <button onClick={handleGenerate} className="text-xs text-red-600 font-medium hover:underline flex items-center gap-1 shrink-0">
+                <button onClick={handleGenerate}
+                  className="text-xs text-red-600 font-medium hover:underline flex items-center gap-1 shrink-0">
                   <RefreshCcw className="w-3 h-3" /> Retry
                 </button>
-                <button onClick={() => setError(null)} className="text-slate-400 hover:text-slate-600 shrink-0">
+                <button onClick={() => setError(null)}
+                  className="text-slate-400 hover:text-slate-600 shrink-0">
                   <X className="w-4 h-4" />
                 </button>
               </div>
             )}
 
             {error === "__timeout__" && (
-              <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 animate-slide-down">
+              <div className="flex items-start gap-2 rounded-xl border border-amber-200
+                              bg-amber-50 px-3 py-2.5 animate-slide-down">
                 <AlertCircle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
                 <div className="flex-1 min-w-0">
                   <p className="text-xs font-semibold text-amber-700">Server is warming up (~30s)</p>
-                  <p className="text-xs text-amber-600 mt-0.5">The free server auto-sleeps. Please retry in a moment.</p>
+                  <p className="text-xs text-amber-600 mt-0.5">
+                    The free server auto-sleeps. Please retry in a moment.
+                  </p>
                 </div>
                 <button
                   onClick={() => { setError(null); setRetryCount((r) => r + 1); setTimeout(handleGenerate, 2000); }}
@@ -455,7 +655,8 @@ export default function BuilderPage() {
                 >
                   <RefreshCcw className="w-3 h-3" /> Retry{retryCount > 0 ? ` (${retryCount})` : ""}
                 </button>
-                <button onClick={() => setError(null)} className="text-slate-400 hover:text-slate-600 shrink-0">
+                <button onClick={() => setError(null)}
+                  className="text-slate-400 hover:text-slate-600 shrink-0">
                   <X className="w-4 h-4" />
                 </button>
               </div>
@@ -477,7 +678,8 @@ export default function BuilderPage() {
 
         {/* ────── RIGHT: Live preview panel (desktop only) ────── */}
         <div className="hidden lg:flex flex-col overflow-hidden bg-slate-50">
-          {/* Preview panel header with template switcher */}
+
+          {/* Preview panel header */}
           <div className="flex items-center justify-between px-4 py-2.5 border-b border-slate-200 bg-white shrink-0">
             <div className="flex items-center gap-2">
               <div
@@ -491,20 +693,64 @@ export default function BuilderPage() {
                 Live
               </span>
             </div>
-            <TemplateSwitcher
-              current={template}
-              onChange={(t) => setTemplate(t as TemplateId)}
-            />
+
+            <div className="flex items-center gap-1.5">
+              {/* Section order */}
+              <div className="relative">
+                <button
+                  onClick={() => { setShowOrderPanel((v) => !v); setShowStylePanel(false); }}
+                  className={`btn-ghost text-xs py-1.5 px-2.5 gap-1.5 border ${
+                    showOrderPanel ? "border-indigo-300 bg-indigo-50 text-indigo-700" : "border-slate-200"
+                  }`}
+                  title="Reorder sections"
+                >
+                  <AlignJustify className="w-3.5 h-3.5" />
+                  Order
+                </button>
+                {showOrderPanel && (
+                  <>
+                    <div className="fixed inset-0 z-30" onClick={() => setShowOrderPanel(false)} />
+                    <div className="relative z-40">
+                      <SectionOrderPanel onClose={() => setShowOrderPanel(false)} />
+                    </div>
+                  </>
+                )}
+              </div>
+
+              {/* Section styles */}
+              <div className="relative">
+                <button
+                  onClick={() => { setShowStylePanel((v) => !v); setShowOrderPanel(false); }}
+                  className={`btn-ghost text-xs py-1.5 px-2.5 gap-1.5 border ${
+                    showStylePanel ? "border-indigo-300 bg-indigo-50 text-indigo-700" : "border-slate-200"
+                  }`}
+                  title="Style sections"
+                >
+                  <Sliders className="w-3.5 h-3.5" />
+                  Style
+                </button>
+                {showStylePanel && (
+                  <>
+                    <div className="fixed inset-0 z-30" onClick={() => setShowStylePanel(false)} />
+                    <div className="relative z-40">
+                      <SectionStylePanel />
+                    </div>
+                  </>
+                )}
+              </div>
+
+              <TemplateSwitcher
+                current={template}
+                onChange={(t) => setTemplate(t as TemplateId)}
+              />
+            </div>
           </div>
 
           {/* Scrollable area: preview + ATS */}
           <div className="flex-1 overflow-y-auto">
-            {/* Live A4 preview */}
             <div className="p-4">
               <LivePreview resume={resume} template={template} />
             </div>
-
-            {/* ATS Scorecard below preview */}
             <div className="px-4 pb-6">
               <ATSScorecard />
             </div>
@@ -516,14 +762,17 @@ export default function BuilderPage() {
       {/* ── Mobile: floating preview button ── */}
       <button
         onClick={() => setShowMobilePreview(true)}
-        className="lg:hidden fixed bottom-6 right-6 z-40 w-14 h-14 rounded-full bg-indigo-600 text-white shadow-xl shadow-indigo-600/30 flex items-center justify-center hover:bg-indigo-700 active:scale-95 transition-all"
+        className="lg:hidden fixed bottom-6 right-6 z-40 w-14 h-14 rounded-full bg-indigo-600
+                   text-white shadow-xl shadow-indigo-600/30 flex items-center justify-center
+                   hover:bg-indigo-700 active:scale-95 transition-all"
         aria-label="Preview resume"
       >
         <Eye className="w-6 h-6" />
       </button>
 
-      <p className="hidden lg:block absolute bottom-2 left-0 right-0 text-center text-[10px] text-slate-400 pointer-events-none">
-        Data is auto-saved locally — never sent to any server until you download
+      <p className="hidden lg:block absolute bottom-2 left-0 right-0 text-center text-[10px]
+                   text-slate-400 pointer-events-none">
+        Data auto-saved locally · Ctrl+Z undo · Ctrl+Y redo
       </p>
     </div>
   );

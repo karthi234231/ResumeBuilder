@@ -1,10 +1,13 @@
 "use client";
 import { useState } from "react";
 import { useResumeStore } from "@/store/resumeStore";
-import { Plus, Trash2, RotateCcw } from "lucide-react";
+import { Plus, Trash2, RotateCcw, Copy } from "lucide-react";
 
 export default function EducationStep() {
-  const { resume, addEducation, updateEducation, removeEducation, clearEducation } = useResumeStore();
+  const {
+    resume,
+    addEducation, updateEducation, removeEducation, duplicateEducation, clearEducation,
+  } = useResumeStore();
   const { education } = resume;
   const [confirmClear, setConfirmClear] = useState(false);
 
@@ -44,9 +47,18 @@ export default function EducationStep() {
               <span className="text-xs font-semibold text-indigo-600 uppercase tracking-wider">
                 Degree {idx + 1}
               </span>
-              <button onClick={() => removeEducation(edu.id)} className="btn-danger">
-                <Trash2 className="w-3.5 h-3.5" /> Remove
-              </button>
+              <div className="flex items-center gap-1.5">
+                <button
+                  onClick={() => duplicateEducation(edu.id)}
+                  className="btn-ghost text-xs py-1 px-2 gap-1"
+                  title="Duplicate entry"
+                >
+                  <Copy className="w-3 h-3" /> Duplicate
+                </button>
+                <button onClick={() => removeEducation(edu.id)} className="btn-danger">
+                  <Trash2 className="w-3.5 h-3.5" /> Remove
+                </button>
+              </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -64,7 +76,9 @@ export default function EducationStep() {
                   onChange={(e) => updateEducation(edu.id, { institution: e.target.value })} />
               </div>
               <div>
-                <label className="label-base">Location <span className="text-slate-400 font-normal">(optional)</span></label>
+                <label className="label-base">
+                  Location <span className="text-slate-400 font-normal">(optional)</span>
+                </label>
                 <input className="input-base" placeholder="Bhimavaram, India"
                   value={edu.location}
                   onChange={(e) => updateEducation(edu.id, { location: e.target.value })} />
@@ -82,13 +96,17 @@ export default function EducationStep() {
                   onChange={(e) => updateEducation(edu.id, { endDate: e.target.value })} />
               </div>
               <div>
-                <label className="label-base">GPA / Percentage <span className="text-slate-400 font-normal">(optional)</span></label>
+                <label className="label-base">
+                  GPA / Percentage <span className="text-slate-400 font-normal">(optional)</span>
+                </label>
                 <input className="input-base" placeholder="9.1 / 10"
                   value={edu.gpa}
                   onChange={(e) => updateEducation(edu.id, { gpa: e.target.value })} />
               </div>
               <div>
-                <label className="label-base">Honors / Specialization <span className="text-slate-400 font-normal">(optional)</span></label>
+                <label className="label-base">
+                  Honors / Specialization <span className="text-slate-400 font-normal">(optional)</span>
+                </label>
                 <input className="input-base" placeholder="Honors in Artificial Intelligence"
                   value={edu.honors}
                   onChange={(e) => updateEducation(edu.id, { honors: e.target.value })} />
