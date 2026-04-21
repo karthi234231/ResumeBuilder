@@ -24,7 +24,7 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 const PDF_TIMEOUT_MS = 50_000;
 
 // ── Step → Component map (steps 1-7) ──
-const STEP_MAP: Record<number, React.ReactNode> = {
+const STEP_MAP: Record<number, JSX.Element> = {
   1: <PersonalStep />,
   2: <SummaryStep />,
   3: <ExperienceStep />,

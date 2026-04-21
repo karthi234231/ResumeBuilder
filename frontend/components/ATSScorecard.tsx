@@ -6,10 +6,9 @@ import {
   CategoryResult, RuleResult,
 } from "@/lib/atsRules";
 import { matchJD, JDMatchResult } from "@/lib/jdMatcher";
-import { getMissingKeywords } from "@/lib/ats/keywordDB";
+import { getMissingKeywords, ROLE_LABELS, TargetRole } from "@/lib/ats/keywordDB";
 import { scoreBullet } from "@/lib/ats/bulletScorer";
 import { getBenchmarkText, getBenchmarkPct } from "@/lib/ats/benchmarks";
-import { ROLE_LABELS, TargetRole } from "@/lib/ats/keywordDB";
 import {
   Shield, ChevronDown, ChevronUp, CheckCircle2, XCircle,
   AlertCircle, Sparkles, X, FileText, TrendingUp,
@@ -191,7 +190,7 @@ function BulletScoreList({ bullets, label }: { bullets: string[]; label: string 
         const pct = score * 10;
         const short = b.length > 60 ? b.slice(0, 57) + "…" : b;
         return (
-          <div key={i} className="flex items-center gap-2 group">
+          <div key={i} className="relative flex items-center gap-2 group">
             <div className="flex-1 min-w-0">
               <p className="text-[11px] text-slate-600 truncate">{short}</p>
               <div className="h-1 bg-slate-100 rounded-full mt-0.5 overflow-hidden">
