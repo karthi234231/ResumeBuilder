@@ -43,18 +43,18 @@ function SortableChip({ id }: { id: string }) {
     <div
       ref={setNodeRef}
       style={style}
-      className="flex items-center gap-2 bg-white border border-slate-200 rounded-lg px-3 py-2
-                 shadow-sm hover:border-indigo-300 transition-colors cursor-default select-none"
+      className="flex items-center gap-2 bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-lg px-3 py-2
+                 shadow-sm hover:border-indigo-300 dark:hover:border-indigo-500 transition-colors cursor-default select-none"
     >
       <button
         {...attributes}
         {...listeners}
-        className="text-slate-300 hover:text-slate-500 cursor-grab active:cursor-grabbing touch-none p-0.5"
+        className="text-slate-300 dark:text-slate-500 hover:text-slate-500 dark:hover:text-slate-300 cursor-grab active:cursor-grabbing touch-none p-0.5"
         aria-label="Drag to reorder"
       >
         <GripVertical className="w-4 h-4" />
       </button>
-      <span className="text-sm font-medium text-slate-700">
+      <span className="text-sm font-medium text-slate-700 dark:text-slate-200">
         {SECTION_LABELS[id] ?? id}
       </span>
     </div>
@@ -79,10 +79,10 @@ export default function SectionOrderPanel({ onClose }: { onClose: () => void }) 
   };
 
   return (
-    <div className="absolute right-0 top-full mt-1.5 z-50 bg-white border border-slate-200
+    <div className="absolute right-0 top-full mt-1.5 z-50 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700
                     rounded-2xl shadow-xl w-56 p-4 animate-fade-in">
       <div className="flex items-center justify-between mb-3">
-        <span className="text-xs font-semibold text-slate-700">Section Order</span>
+        <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">Section Order</span>
         <button
           onClick={resetSectionOrder}
           className="btn-ghost text-[10px] py-1 px-2 gap-1"
@@ -102,7 +102,7 @@ export default function SectionOrderPanel({ onClose }: { onClose: () => void }) 
         </SortableContext>
       </DndContext>
 
-      <p className="text-[10px] text-slate-400 text-center mt-3">
+      <p className="text-[10px] text-slate-400 dark:text-slate-500 text-center mt-3">
         Drag to reorder · changes live preview
       </p>
     </div>

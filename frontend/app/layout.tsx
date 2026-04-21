@@ -7,9 +7,24 @@ export const metadata: Metadata = {
   keywords: ["resume builder", "ATS resume", "LaTeX resume", "CV builder", "free resume"],
 };
 
+// Inline script runs before React hydration — prevents flash of wrong theme.
+// Default is dark; user can switch and preference is persisted in localStorage.
+const themeScript = `(function(){
+  try {
+    var t = localStorage.getItem('theme');
+    if (t === 'light') { document.documentElement.classList.remove('dark'); }
+    else { document.documentElement.classList.add('dark'); }
+  } catch(e) {
+    document.documentElement.classList.add('dark');
+  }
+})();`;
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+      </head>
       <body>{children}</body>
     </html>
   );

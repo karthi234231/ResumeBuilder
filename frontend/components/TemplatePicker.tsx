@@ -240,7 +240,7 @@ export default function TemplatePicker() {
   return (
     <div className="animate-fade-in">
       <h2 className="section-title mb-1">Choose a Template</h2>
-      <p className="text-sm text-slate-500 mb-6">
+      <p className="text-sm text-slate-500 dark:text-slate-400 mb-6">
         12 professional templates — each compiles to a pixel-perfect LaTeX PDF.
         All are ATS-compatible with proper heading hierarchy.
       </p>
@@ -257,27 +257,27 @@ export default function TemplatePicker() {
                 "relative text-left rounded-2xl border-2 overflow-hidden transition-all duration-200",
                 isSelected
                   ? "border-indigo-600 shadow-lg shadow-indigo-600/15 scale-[1.02]"
-                  : "border-slate-200 bg-white hover:border-slate-300 hover:shadow-md",
+                  : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-slate-300 dark:hover:border-slate-600 hover:shadow-md",
               ].join(" ")}
             >
               {/* Thumbnail preview */}
-              <div className="h-40 border-b border-slate-100 overflow-hidden bg-white">
+              <div className="h-40 border-b border-slate-100 dark:border-slate-700 overflow-hidden bg-white">
                 <Preview />
               </div>
 
               {/* Info */}
-              <div className="p-3 bg-white">
+              <div className="p-3 bg-white dark:bg-slate-800">
                 <div className="flex items-center justify-between mb-1">
                   <div className="flex items-center gap-1.5">
                     <div className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: t.accent }} />
-                    <h3 className="font-semibold text-slate-900 text-xs">{t.name}</h3>
+                    <h3 className="font-semibold text-slate-900 dark:text-slate-100 text-xs">{t.name}</h3>
                   </div>
                   {isSelected && <CheckCircle2 className="w-3.5 h-3.5 text-indigo-600 shrink-0" />}
                 </div>
-                <p className="text-[10px] text-slate-500 leading-relaxed mb-2">{t.description}</p>
+                <p className="text-[10px] text-slate-500 dark:text-slate-400 leading-relaxed mb-2">{t.description}</p>
                 <div className="flex flex-wrap gap-1">
                   {t.tags.map((tag) => (
-                    <span key={tag} className="text-[9px] font-medium px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-500">
+                    <span key={tag} className="text-[9px] font-medium px-1.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-400">
                       {tag}
                     </span>
                   ))}
@@ -289,7 +289,7 @@ export default function TemplatePicker() {
       </div>
 
       <div className="mt-5 warn-box">
-        <p className="text-xs text-amber-700">
+        <p className="text-xs text-amber-700 dark:text-amber-300">
           <strong>Selected: {TEMPLATES.find((t) => t.id === template)?.name}</strong>
           {" "}— Click <strong>Next</strong> to fill in your details and preview the full resume.
         </p>

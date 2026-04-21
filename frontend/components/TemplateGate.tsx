@@ -199,17 +199,17 @@ export default function TemplateGate({ onUpload }: Props) {
   const confirm = () => setTemplateSelected(true);
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 to-indigo-50/40 flex flex-col items-center justify-center px-4 py-12">
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 dark:from-slate-900 to-indigo-50/40 dark:to-indigo-950/20 flex flex-col items-center justify-center px-4 py-12">
       {/* Header */}
       <div className="text-center mb-10 max-w-lg">
-        <div className="inline-flex items-center gap-2 bg-indigo-50 text-indigo-600 text-xs font-semibold px-3 py-1.5 rounded-full mb-4 border border-indigo-100">
+        <div className="inline-flex items-center gap-2 bg-indigo-50 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-300 text-xs font-semibold px-3 py-1.5 rounded-full mb-4 border border-indigo-100 dark:border-indigo-800">
           <span className="w-1.5 h-1.5 rounded-full bg-indigo-500" />
           Step 1 of 2 — Choose your style
         </div>
-        <h1 className="text-3xl font-bold text-slate-900 mb-3">
+        <h1 className="text-3xl font-bold text-slate-900 dark:text-slate-100 mb-3">
           Pick your resume template
         </h1>
-        <p className="text-slate-500 text-sm leading-relaxed">
+        <p className="text-slate-500 dark:text-slate-400 text-sm leading-relaxed">
           All templates are ATS-optimised and compile to a professional PDF.
           You can change this anytime while building.
         </p>
@@ -233,8 +233,8 @@ export default function TemplateGate({ onUpload }: Props) {
                 isSelected
                   ? "border-indigo-600 shadow-xl shadow-indigo-600/20 scale-[1.02]"
                   : isHovered
-                    ? "border-slate-300 shadow-lg scale-[1.01]"
-                    : "border-slate-200 bg-white hover:border-slate-300",
+                    ? "border-slate-300 dark:border-slate-500 shadow-lg scale-[1.01]"
+                    : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-slate-300 dark:hover:border-slate-600",
               ].join(" ")}
             >
               {/* Selected badge */}
@@ -245,20 +245,20 @@ export default function TemplateGate({ onUpload }: Props) {
               )}
 
               {/* Thumbnail */}
-              <div className="h-44 border-b border-slate-100 overflow-hidden bg-white">
+              <div className="h-44 border-b border-slate-100 dark:border-slate-700 overflow-hidden bg-white">
                 <Thumb />
               </div>
 
               {/* Info */}
-              <div className="p-4 bg-white">
+              <div className="p-4 bg-white dark:bg-slate-800">
                 <div className="flex items-center gap-2 mb-1">
                   <div className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: t.accent }} />
-                  <h3 className="font-semibold text-slate-900 text-sm">{t.name}</h3>
+                  <h3 className="font-semibold text-slate-900 dark:text-slate-100 text-sm">{t.name}</h3>
                 </div>
-                <p className="text-xs text-slate-500 leading-relaxed mb-2.5">{t.description}</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed mb-2.5">{t.description}</p>
                 <div className="flex flex-wrap gap-1">
                   {t.tags.map((tag) => (
-                    <span key={tag} className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-500">
+                    <span key={tag} className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-400">
                       {tag}
                     </span>
                   ))}
@@ -287,8 +287,8 @@ export default function TemplateGate({ onUpload }: Props) {
         </button>
       </div>
 
-      <p className="text-xs text-slate-400 mt-4 text-center">
-        Selected: <strong className="text-slate-600">{TEMPLATES.find((t) => t.id === template)?.name}</strong>
+      <p className="text-xs text-slate-400 dark:text-slate-500 mt-4 text-center">
+        Selected: <strong className="text-slate-600 dark:text-slate-300">{TEMPLATES.find((t) => t.id === template)?.name}</strong>
         &nbsp;·&nbsp;You can change this anytime from the preview panel
       </p>
     </div>

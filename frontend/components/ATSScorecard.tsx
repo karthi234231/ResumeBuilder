@@ -34,7 +34,7 @@ function ScoreRing({ score, size = 96 }: { score: number; size?: number }) {
   return (
     <div className="flex flex-col items-center gap-1">
       <svg width={size} height={size} viewBox="0 0 100 100">
-        <circle cx="50" cy="50" r={r} fill="none" stroke="#e2e8f0" strokeWidth="9" />
+        <circle cx="50" cy="50" r={r} fill="none" stroke="var(--ring-track)" strokeWidth="9" />
         <circle cx="50" cy="50" r={r} fill="none" stroke={color} strokeWidth="9"
           strokeDasharray={`${dash} ${circ}`} strokeLinecap="round"
           transform="rotate(-90 50 50)"
@@ -65,16 +65,16 @@ function QuickWins({ categories }: { categories: CategoryResult[] }) {
 
   if (wins.length === 0) {
     return (
-      <div className="flex items-center gap-2 p-3 rounded-xl bg-emerald-50 border border-emerald-100">
-        <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-        <p className="text-xs font-semibold text-emerald-700">All checks passed — your resume is ATS-ready!</p>
+      <div className="flex items-center gap-2 p-3 rounded-xl bg-emerald-50 dark:bg-emerald-900/30 border border-emerald-100 dark:border-emerald-800">
+        <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+        <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">All checks passed — your resume is ATS-ready!</p>
       </div>
     );
   }
 
   return (
     <div className="space-y-2">
-      <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
+      <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
         <Zap className="w-3.5 h-3.5 text-amber-500" />
         Quick Wins
       </p>
@@ -84,10 +84,10 @@ function QuickWins({ categories }: { categories: CategoryResult[] }) {
           className={[
             "flex items-start gap-2.5 p-3 rounded-xl border text-xs",
             w.severity === "critical"
-              ? "bg-red-50 border-red-100 text-red-700"
+              ? "bg-red-50 dark:bg-red-900/30 border-red-100 dark:border-red-800 text-red-700 dark:text-red-300"
               : w.severity === "important"
-                ? "bg-amber-50 border-amber-100 text-amber-700"
-                : "bg-slate-50 border-slate-100 text-slate-600",
+                ? "bg-amber-50 dark:bg-amber-900/30 border-amber-100 dark:border-amber-800 text-amber-700 dark:text-amber-300"
+                : "bg-slate-50 dark:bg-slate-700 border-slate-100 dark:border-slate-600 text-slate-600 dark:text-slate-300",
           ].join(" ")}
         >
           <span className="font-bold shrink-0 mt-px">{i + 1}.</span>
@@ -119,9 +119,9 @@ function MissingKeywords({
 
   if (critical.length === 0 && important.length === 0) {
     return (
-      <div className="flex items-center gap-2 p-3 rounded-xl bg-emerald-50 border border-emerald-100">
-        <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-        <p className="text-xs font-semibold text-emerald-700">
+      <div className="flex items-center gap-2 p-3 rounded-xl bg-emerald-50 dark:bg-emerald-900/30 border border-emerald-100 dark:border-emerald-800">
+        <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+        <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">
           All key role keywords are present — great coverage!
         </p>
       </div>
@@ -170,7 +170,7 @@ function MissingKeywords({
           </div>
         </div>
       )}
-      <p className="text-[10px] text-slate-400">Click a keyword to add it to your Skills section</p>
+      <p className="text-[10px] text-slate-400 dark:text-slate-500">Click a keyword to add it to your Skills section</p>
     </div>
   );
 }
@@ -184,7 +184,7 @@ function BulletScoreList({ bullets, label }: { bullets: string[]; label: string 
 
   return (
     <div className="space-y-1.5">
-      <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">{label}</p>
+      <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">{label}</p>
       {filled.map((b, i) => {
         const { score, color, tip } = scoreBullet(b);
         const pct = score * 10;
@@ -192,8 +192,8 @@ function BulletScoreList({ bullets, label }: { bullets: string[]; label: string 
         return (
           <div key={i} className="relative flex items-center gap-2 group">
             <div className="flex-1 min-w-0">
-              <p className="text-[11px] text-slate-600 truncate">{short}</p>
-              <div className="h-1 bg-slate-100 rounded-full mt-0.5 overflow-hidden">
+              <p className="text-[11px] text-slate-600 dark:text-slate-300 truncate">{short}</p>
+              <div className="h-1 bg-slate-100 dark:bg-slate-700 rounded-full mt-0.5 overflow-hidden">
                 <div
                   className="h-full rounded-full transition-all duration-500"
                   style={{ width: `${pct}%`, backgroundColor: color }}
@@ -234,12 +234,12 @@ function CategoryBar({ cat, defaultOpen = false }: { cat: CategoryResult; defaul
     <div className="card overflow-hidden">
       <button
         onClick={() => setOpen((o) => !o)}
-        className="w-full px-4 py-3 flex items-center gap-3 hover:bg-slate-50 transition-colors text-left"
+        className="w-full px-4 py-3 flex items-center gap-3 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors text-left"
       >
         <span className="text-base shrink-0">{cat.icon}</span>
         <div className="flex-1 min-w-0">
           <div className="flex items-center justify-between mb-1">
-            <span className="text-sm font-semibold text-slate-800">{cat.name}</span>
+            <span className="text-sm font-semibold text-slate-800 dark:text-slate-200">{cat.name}</span>
             <span
               className="text-xs font-bold tabular-nums ml-2 shrink-0"
               style={{ color: pct >= 80 ? "#059669" : pct >= 60 ? "#d97706" : "#dc2626" }}
@@ -247,14 +247,14 @@ function CategoryBar({ cat, defaultOpen = false }: { cat: CategoryResult; defaul
               {pct}%
             </span>
           </div>
-          <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden">
+          <div className="h-1.5 bg-slate-100 dark:bg-slate-700 rounded-full overflow-hidden">
             <div
               className={`h-full rounded-full transition-all duration-500 ${barColor}`}
               style={{ width: `${pct}%` }}
             />
           </div>
           {failed.length > 0 && !open && (
-            <p className="text-[10px] text-slate-400 mt-0.5">
+            <p className="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5">
               {failed.length} issue{failed.length > 1 ? "s" : ""} — expand to see fixes
             </p>
           )}
@@ -265,7 +265,7 @@ function CategoryBar({ cat, defaultOpen = false }: { cat: CategoryResult; defaul
       </button>
 
       {open && (
-        <div className="border-t border-slate-100 divide-y divide-slate-50">
+        <div className="border-t border-slate-100 dark:border-slate-700 divide-y divide-slate-50 dark:divide-slate-700">
           {cat.rules.map((rule) => <RuleRow key={rule.id} rule={rule} />)}
         </div>
       )}
@@ -281,26 +281,26 @@ function RuleRow({ rule }: { rule: RuleResult }) {
       : <AlertCircle className={`w-4 h-4 shrink-0 mt-0.5 ${rule.severity === "important" ? "text-amber-500" : "text-slate-400"}`} />;
 
   const badge = {
-    critical:  "bg-red-100 text-red-700",
-    important: "bg-amber-100 text-amber-700",
-    minor:     "bg-slate-100 text-slate-500",
+    critical:  "bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-300",
+    important: "bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300",
+    minor:     "bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-400",
   }[rule.severity];
 
   return (
-    <div className="px-4 py-2.5 flex items-start gap-3 bg-white">
+    <div className="px-4 py-2.5 flex items-start gap-3 bg-white dark:bg-slate-800">
       {icon}
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2 flex-wrap">
-          <span className={`text-sm font-medium ${rule.passed ? "text-slate-700" : "text-slate-900"}`}>
+          <span className={`text-sm font-medium ${rule.passed ? "text-slate-700 dark:text-slate-300" : "text-slate-900 dark:text-slate-100"}`}>
             {rule.label}
           </span>
           <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-full ${badge}`}>
             {rule.severity}
           </span>
         </div>
-        <p className="text-xs text-slate-500 mt-0.5">{rule.description}</p>
+        <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{rule.description}</p>
         {!rule.passed && rule.tip && (
-          <p className="text-xs text-indigo-600 mt-1 font-medium">→ {rule.tip}</p>
+          <p className="text-xs text-indigo-600 dark:text-indigo-400 mt-1 font-medium">→ {rule.tip}</p>
         )}
       </div>
     </div>
@@ -327,14 +327,14 @@ function JDMatchPanel({ resume }: { resume: ReturnType<typeof useResumeStore.get
   return (
     <div className="card p-5">
       <div className="flex items-center gap-2.5 mb-4">
-        <div className="w-8 h-8 rounded-lg bg-indigo-50 flex items-center justify-center shrink-0">
-          <FileText className="w-4 h-4 text-indigo-600" />
+        <div className="w-8 h-8 rounded-lg bg-indigo-50 dark:bg-indigo-900/40 flex items-center justify-center shrink-0">
+          <FileText className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
         </div>
         <div>
-          <h3 className="font-semibold text-slate-900 text-sm">Job Description Match</h3>
-          <p className="text-xs text-slate-500">Paste a JD to check keyword overlap — instant, no API</p>
+          <h3 className="font-semibold text-slate-900 dark:text-slate-100 text-sm">Job Description Match</h3>
+          <p className="text-xs text-slate-500 dark:text-slate-400">Paste a JD to check keyword overlap — instant, no API</p>
         </div>
-        <span className="ml-auto text-[10px] font-semibold bg-indigo-100 text-indigo-600 px-2 py-0.5 rounded-full">
+        <span className="ml-auto text-[10px] font-semibold bg-indigo-100 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-300 px-2 py-0.5 rounded-full">
           Free
         </span>
       </div>
@@ -349,7 +349,7 @@ function JDMatchPanel({ resume }: { resume: ReturnType<typeof useResumeStore.get
             onChange={(e) => setJd(e.target.value)}
           />
           <div className="flex items-center justify-between">
-            <p className="text-xs text-slate-400">{jd.length} chars · instant</p>
+            <p className="text-xs text-slate-400 dark:text-slate-500">{jd.length} chars · instant</p>
             <button
               onClick={analyze}
               disabled={jd.trim().length < 20}
@@ -361,16 +361,16 @@ function JDMatchPanel({ resume }: { resume: ReturnType<typeof useResumeStore.get
         </div>
       ) : (
         <div className="space-y-4 animate-fade-in">
-          <div className="flex items-center gap-4 p-3 rounded-xl bg-slate-50 border border-slate-200">
+          <div className="flex items-center gap-4 p-3 rounded-xl bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600">
             <ScoreRing score={result.matchScore} size={76} />
             <div>
-              <p className="text-xs text-slate-500 mb-0.5">JD Match Score</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mb-0.5">JD Match Score</p>
               <div className="flex gap-3 mt-1 text-xs">
                 <span className={critFound === critical.length ? "text-emerald-600" : "text-amber-600"}>
                   <strong>{critFound}/{critical.length}</strong> critical
                 </span>
-                <span className="text-slate-400">·</span>
-                <span className="text-slate-600">
+                <span className="text-slate-400 dark:text-slate-500">·</span>
+                <span className="text-slate-600 dark:text-slate-300">
                   <strong>{impFound}/{important.length}</strong> important
                 </span>
               </div>
@@ -396,7 +396,7 @@ function JDMatchPanel({ resume }: { resume: ReturnType<typeof useResumeStore.get
           )}
 
           <div>
-            <p className="text-xs font-semibold text-slate-700 mb-1.5">All Keywords from JD</p>
+            <p className="text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">All Keywords from JD</p>
             <div className="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto pr-1">
               {result.keywords.map((k) => (
                 <span key={k.keyword} className={`text-xs px-2.5 py-1 rounded-full font-medium border ${
@@ -406,7 +406,7 @@ function JDMatchPanel({ resume }: { resume: ReturnType<typeof useResumeStore.get
                       ? "bg-red-50 border-red-200 text-red-600"
                       : k.importance === "important"
                         ? "bg-amber-50 border-amber-200 text-amber-600"
-                        : "bg-slate-50 border-slate-200 text-slate-500"
+                        : "bg-slate-50 dark:bg-slate-700 border-slate-200 dark:border-slate-600 text-slate-500 dark:text-slate-400"
                 }`}>
                   {k.found ? "✓ " : ""}{k.keyword}
                 </span>
@@ -491,19 +491,19 @@ export default function ATSScorecard() {
         className={[
           "w-full flex items-center justify-between px-4 py-3.5 rounded-2xl border-2 transition-all duration-200",
           show
-            ? "border-indigo-600 bg-indigo-50"
+            ? "border-indigo-600 bg-indigo-50 dark:bg-indigo-900/30"
             : overall >= 80
-              ? "border-emerald-200 bg-emerald-50 hover:border-emerald-300"
+              ? "border-emerald-200 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-900/20 hover:border-emerald-300"
               : overall >= 60
-                ? "border-amber-200 bg-amber-50 hover:border-amber-300"
-                : "border-red-200 bg-red-50 hover:border-red-300",
+                ? "border-amber-200 dark:border-amber-700 bg-amber-50 dark:bg-amber-900/20 hover:border-amber-300"
+                : "border-red-200 dark:border-red-700 bg-red-50 dark:bg-red-900/20 hover:border-red-300",
         ].join(" ")}
       >
         <div className="flex items-center gap-3">
           <Shield className={`w-5 h-5 ${overall >= 80 ? "text-emerald-600" : overall >= 60 ? "text-amber-600" : "text-red-500"}`} />
           <div className="text-left">
-            <p className="text-sm font-semibold text-slate-900">ATS Compatibility Score</p>
-            <p className="text-xs text-slate-500">
+            <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">ATS Compatibility Score</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
               {totalFailed === 0
                 ? "All checks passed — excellent ATS compatibility!"
                 : `${critFailed} critical · ${totalFailed} total issues`}
@@ -531,13 +531,13 @@ export default function ATSScorecard() {
                 {/* Role selector */}
                 <div className="flex items-center gap-2 mb-2">
                   <Target className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
-                  <label className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Target Role</label>
+                  <label className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Target Role</label>
                 </div>
                 <select
                   value={targetRole}
                   onChange={(e) => setTargetRole(e.target.value as TargetRole)}
-                  className="w-full text-xs rounded-lg border border-slate-200 bg-white px-2.5 py-1.5
-                             text-slate-700 font-medium outline-none focus:ring-2 focus:ring-indigo-400/30
+                  className="w-full text-xs rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 px-2.5 py-1.5
+                             text-slate-700 dark:text-slate-200 font-medium outline-none focus:ring-2 focus:ring-indigo-400/30
                              focus:border-indigo-400 transition-all mb-3"
                 >
                   {(Object.keys(ROLE_LABELS) as TargetRole[]).map((r) => (
@@ -547,15 +547,15 @@ export default function ATSScorecard() {
 
                 {/* Benchmark */}
                 <div className="flex items-center gap-2 mb-1.5">
-                  <div className="h-1.5 flex-1 bg-slate-100 rounded-full overflow-hidden">
+                  <div className="h-1.5 flex-1 bg-slate-100 dark:bg-slate-700 rounded-full overflow-hidden">
                     <div
                       className="h-full rounded-full transition-all duration-700"
                       style={{ width: `${benchPct}%`, backgroundColor: scoreColor }}
                     />
                   </div>
-                  <span className="text-[10px] font-semibold tabular-nums text-slate-500 shrink-0">{benchPct}%</span>
+                  <span className="text-[10px] font-semibold tabular-nums text-slate-500 dark:text-slate-400 shrink-0">{benchPct}%</span>
                 </div>
-                <p className="text-[11px] text-slate-500">{benchText}</p>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">{benchText}</p>
 
                 {/* Issue breakdown */}
                 <div className="grid grid-cols-3 gap-1.5 mt-3">
@@ -574,7 +574,7 @@ export default function ATSScorecard() {
                   ].map((item) => (
                     <div key={item.label} className={`rounded-lg p-2 text-center ${item.cls.split(" ")[1]}`}>
                       <p className={`text-base font-black ${item.cls.split(" ")[0]}`}>{item.count}</p>
-                      <p className="text-[10px] text-slate-400">{item.label}</p>
+                      <p className="text-[10px] text-slate-400 dark:text-slate-500">{item.label}</p>
                     </div>
                   ))}
                 </div>
@@ -586,7 +586,7 @@ export default function ATSScorecard() {
           <QuickWins categories={categories} />
 
           {/* ── Tabs ── */}
-          <div className="flex rounded-xl border border-slate-200 bg-slate-50 p-1 gap-1">
+          <div className="flex rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 p-1 gap-1">
             {(["overview", "bullets", "jd"] as const).map((t) => {
               const labels = { overview: "Category Scores", bullets: "Bullet Impact", jd: "JD Match" };
               const icons  = { overview: <BookOpen className="w-3.5 h-3.5" />, bullets: <Zap className="w-3.5 h-3.5" />, jd: <FileText className="w-3.5 h-3.5" /> };
@@ -597,8 +597,8 @@ export default function ATSScorecard() {
                   className={[
                     "flex-1 flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs font-semibold transition-all",
                     tab === t
-                      ? "bg-white text-indigo-700 shadow-sm border border-slate-200"
-                      : "text-slate-500 hover:text-slate-700",
+                      ? "bg-white dark:bg-slate-700 text-indigo-700 dark:text-indigo-400 shadow-sm border border-slate-200 dark:border-slate-600"
+                      : "text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200",
                   ].join(" ")}
                 >
                   {icons[t]}
@@ -613,7 +613,7 @@ export default function ATSScorecard() {
             <div className="space-y-3">
               {/* Role-specific missing keywords */}
               <div className="card p-4">
-                <p className="text-xs font-semibold text-slate-700 mb-3 flex items-center gap-1.5">
+                <p className="text-xs font-semibold text-slate-700 dark:text-slate-300 mb-3 flex items-center gap-1.5">
                   <Target className="w-3.5 h-3.5 text-indigo-500" />
                   Role Keywords — {ROLE_LABELS[targetRole]}
                 </p>
@@ -637,13 +637,13 @@ export default function ATSScorecard() {
 
           {tab === "bullets" && (
             <div className="card p-4 space-y-4">
-              <p className="text-xs font-semibold text-slate-700 flex items-center gap-1.5">
+              <p className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
                 <Zap className="w-3.5 h-3.5 text-indigo-500" />
                 Bullet Impact Scores
                 <span className="text-slate-400 font-normal">(hover a bullet to see fix tip)</span>
               </p>
               {resume.experience.length === 0 && resume.projects.length === 0 && (
-                <p className="text-sm text-slate-400 text-center py-4">
+                <p className="text-sm text-slate-400 dark:text-slate-500 text-center py-4">
                   Add experience and project bullets to see impact scores.
                 </p>
               )}

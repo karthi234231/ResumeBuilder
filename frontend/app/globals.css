@@ -7,6 +7,11 @@
 :root {
   --font-sans: 'Inter', system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', monospace;
+  --ring-track: #e2e8f0;   /* SVG score-ring background track (light) */
+}
+
+.dark {
+  --ring-track: #334155;   /* SVG score-ring background track (dark) */
 }
 
 * { box-sizing: border-box; }
@@ -19,12 +24,21 @@ body {
   color: #0f172a;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  transition: background-color 0.2s ease, color 0.2s ease;
 }
 
+.dark body {
+  background-color: #0f172a;
+  color: #f1f5f9;
+}
+
+/* ── Scrollbar ── */
 ::-webkit-scrollbar { width: 5px; height: 5px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 99px; }
 ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+.dark ::-webkit-scrollbar-thumb { background: #475569; }
+.dark ::-webkit-scrollbar-thumb:hover { background: #64748b; }
 
 @layer components {
 
@@ -33,19 +47,25 @@ body {
     @apply w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900
            placeholder:text-slate-400 transition-all duration-150 outline-none
            focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500
-           hover:border-slate-300;
+           hover:border-slate-300
+           dark:bg-slate-700 dark:border-slate-600 dark:text-slate-100
+           dark:placeholder:text-slate-400 dark:hover:border-slate-500
+           dark:focus:ring-indigo-400/30 dark:focus:border-indigo-400;
   }
 
   .input-error {
-    @apply border-red-400 focus:ring-red-400/30 focus:border-red-400;
+    @apply border-red-400 focus:ring-red-400/30 focus:border-red-400
+           dark:border-red-500 dark:focus:border-red-500;
   }
 
   .label-base {
-    @apply block text-sm font-medium text-slate-700 mb-1.5;
+    @apply block text-sm font-medium text-slate-700 mb-1.5
+           dark:text-slate-300;
   }
 
   .field-error {
-    @apply mt-1 text-xs text-red-500 flex items-center gap-1;
+    @apply mt-1 text-xs text-red-500 flex items-center gap-1
+           dark:text-red-400;
   }
 
   /* ── Buttons ── */
@@ -60,19 +80,23 @@ body {
     @apply inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white
            px-5 py-2.5 text-sm font-semibold text-slate-700 shadow-sm
            transition-all duration-150 hover:bg-slate-50 hover:border-slate-300
-           hover:shadow active:scale-[0.97];
+           hover:shadow active:scale-[0.97]
+           dark:bg-slate-700 dark:border-slate-600 dark:text-slate-200
+           dark:hover:bg-slate-600 dark:hover:border-slate-500;
   }
 
   .btn-ghost {
     @apply inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium
            text-slate-500 transition-all duration-150
-           hover:bg-slate-100 hover:text-slate-700 active:scale-[0.97];
+           hover:bg-slate-100 hover:text-slate-700 active:scale-[0.97]
+           dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-slate-200;
   }
 
   .btn-danger {
     @apply inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium
            text-red-500 transition-all duration-150
-           hover:bg-red-50 hover:text-red-600 active:scale-[0.97];
+           hover:bg-red-50 hover:text-red-600 active:scale-[0.97]
+           dark:text-red-400 dark:hover:bg-red-900/30 dark:hover:text-red-300;
   }
 
   .btn-success {
@@ -84,16 +108,19 @@ body {
 
   /* ── Cards ── */
   .card {
-    @apply bg-white rounded-2xl border border-slate-200/80 shadow-sm;
+    @apply bg-white rounded-2xl border border-slate-200/80 shadow-sm
+           dark:bg-slate-800 dark:border-slate-700;
   }
 
   .card-hover {
-    @apply card transition-all duration-200 hover:shadow-md hover:border-slate-300;
+    @apply card transition-all duration-200 hover:shadow-md hover:border-slate-300
+           dark:hover:border-slate-600;
   }
 
   /* ── Section title ── */
   .section-title {
-    @apply text-lg font-semibold text-slate-900;
+    @apply text-lg font-semibold text-slate-900
+           dark:text-slate-100;
   }
 
   /* ── Badge ── */
@@ -104,29 +131,35 @@ body {
   /* ── Pill tag ── */
   .tag-pill {
     @apply inline-flex items-center gap-1 bg-indigo-50 text-indigo-700 text-xs font-medium
-           px-2.5 py-1 rounded-full border border-indigo-100;
+           px-2.5 py-1 rounded-full border border-indigo-100
+           dark:bg-indigo-900/40 dark:text-indigo-300 dark:border-indigo-800;
   }
 
   /* ── Empty state ── */
   .empty-state {
-    @apply text-center py-12 border-2 border-dashed border-slate-200 rounded-2xl text-slate-400 text-sm;
+    @apply text-center py-12 border-2 border-dashed border-slate-200 rounded-2xl text-slate-400 text-sm
+           dark:border-slate-700 dark:text-slate-500;
   }
 
-  /* ── Info box ── */
+  /* ── Info / warn / success / error boxes ── */
   .info-box {
-    @apply p-4 rounded-xl bg-indigo-50 border border-indigo-100;
+    @apply p-4 rounded-xl bg-indigo-50 border border-indigo-100
+           dark:bg-indigo-900/30 dark:border-indigo-800;
   }
 
   .warn-box {
-    @apply p-4 rounded-xl bg-amber-50 border border-amber-100;
+    @apply p-4 rounded-xl bg-amber-50 border border-amber-100
+           dark:bg-amber-900/30 dark:border-amber-800;
   }
 
   .success-box {
-    @apply p-4 rounded-xl bg-emerald-50 border border-emerald-100;
+    @apply p-4 rounded-xl bg-emerald-50 border border-emerald-100
+           dark:bg-emerald-900/30 dark:border-emerald-800;
   }
 
   .error-box {
-    @apply p-4 rounded-xl bg-red-50 border border-red-100;
+    @apply p-4 rounded-xl bg-red-50 border border-red-100
+           dark:bg-red-900/30 dark:border-red-800;
   }
 }
 
@@ -150,7 +183,7 @@ body {
 .animate-slide-down { animation: slideDown 0.2s ease both; }
 .animate-pulse-soft { animation: pulse-soft 2s ease infinite; }
 
-/* ── Resume preview print styles ── */
+/* ── Resume preview print styles (paper stays white always) ── */
 .resume-preview {
   font-family: 'Inter', sans-serif;
   line-height: 1.5;
@@ -158,19 +191,15 @@ body {
 
 /* ── Mobile improvements ── */
 @media (max-width: 640px) {
-  /* Larger tap targets on mobile */
   .input-base {
-    @apply py-3 text-base; /* prevent iOS zoom on focus */
+    @apply py-3 text-base;
   }
-
   .btn-primary, .btn-secondary {
     @apply py-3 min-h-[44px];
   }
-
   .btn-ghost {
     @apply py-2.5 min-h-[40px];
   }
-
   .btn-danger {
     @apply py-2 min-h-[36px];
   }

@@ -104,7 +104,7 @@ export default function LivePreview({ resume, template }: Props) {
       )}
 
       {resume.personal.name && (
-        <p className="text-center text-[10px] text-slate-400 mt-3">
+        <p className="text-center text-[10px] text-slate-400 dark:text-slate-500 mt-3">
           This preview mirrors your PDF exactly · download to get the final file
         </p>
       )}

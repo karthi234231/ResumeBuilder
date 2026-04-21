@@ -9,7 +9,7 @@ export default function FormNavigation() {
   const isLast  = currentStep === TOTAL_STEPS;
 
   return (
-    <div className="flex items-center justify-between pt-6 mt-6 border-t border-slate-100">
+    <div className="flex items-center justify-between pt-6 mt-6 border-t border-slate-100 dark:border-slate-700">
       <button
         onClick={prevStep}
         disabled={isFirst}
@@ -19,7 +19,7 @@ export default function FormNavigation() {
         Back
       </button>
 
-      <span className="text-xs text-slate-400 tabular-nums">
+      <span className="text-xs text-slate-400 dark:text-slate-500 tabular-nums">
         {currentStep} / {TOTAL_STEPS}
       </span>
 

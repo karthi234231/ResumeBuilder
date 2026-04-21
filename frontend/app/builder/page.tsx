@@ -16,6 +16,7 @@ import ATSScorecard         from "@/components/ATSScorecard";
 import CompletenessScore    from "@/components/CompletenessScore";
 import SectionOrderPanel    from "@/components/SectionOrderPanel";
 import SectionStylePanel    from "@/components/SectionStylePanel";
+import ThemeToggle          from "@/components/ThemeToggle";
 import { TEMPLATES, TemplateId, ResumeData } from "@/types/resume";
 import Link from "next/link";
 import {
@@ -111,8 +112,8 @@ function UploadModal({
     return (
       <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm">
         <div className="card p-6 max-w-sm w-full animate-fade-in">
-          <h3 className="font-semibold text-slate-900 mb-2">Replace existing data?</h3>
-          <p className="text-sm text-slate-500 mb-5">
+          <h3 className="font-semibold text-slate-900 dark:text-slate-100 mb-2">Replace existing data?</h3>
+          <p className="text-sm text-slate-500 dark:text-slate-400 mb-5">
             Uploading <strong>{pending.name}</strong> will replace all your current resume data.
           </p>
           <div className="flex gap-3">
@@ -135,7 +136,7 @@ function UploadModal({
     >
       <div className="card p-6 max-w-md w-full animate-fade-in">
         <div className="flex items-center justify-between mb-4">
-          <h3 className="font-semibold text-slate-900">Import Existing Resume</h3>
+          <h3 className="font-semibold text-slate-900 dark:text-slate-100">Import Existing Resume</h3>
           <button onClick={onClose} className="btn-ghost p-1.5"><X className="w-4 h-4" /></button>
         </div>
         <div
@@ -146,16 +147,16 @@ function UploadModal({
           className={[
             "border-2 border-dashed rounded-xl p-8 text-center cursor-pointer transition-all",
             dragging
-              ? "border-indigo-400 bg-indigo-50"
-              : "border-slate-200 hover:border-indigo-300 hover:bg-slate-50",
+              ? "border-indigo-400 bg-indigo-50 dark:bg-indigo-900/30"
+              : "border-slate-200 dark:border-slate-600 hover:border-indigo-300 hover:bg-slate-50 dark:hover:bg-slate-700",
           ].join(" ")}
         >
           <Upload className="mx-auto w-10 h-10 text-indigo-400 mb-3" />
-          <p className="font-semibold text-slate-700 mb-1">Drop your resume here</p>
-          <p className="text-sm text-slate-400">
-            or <span className="text-indigo-600 underline">click to browse</span>
+          <p className="font-semibold text-slate-700 dark:text-slate-200 mb-1">Drop your resume here</p>
+          <p className="text-sm text-slate-400 dark:text-slate-500">
+            or <span className="text-indigo-600 dark:text-indigo-400 underline">click to browse</span>
           </p>
-          <p className="text-xs text-slate-400 mt-2">PDF or DOCX · Max 5 MB</p>
+          <p className="text-xs text-slate-400 dark:text-slate-500 mt-2">PDF or DOCX · Max 5 MB</p>
         </div>
         <input
           id="resume-upload-input"
@@ -164,7 +165,7 @@ function UploadModal({
           className="hidden"
           onChange={(e) => { const f = e.target.files?.[0]; if (f) handleFile(f); }}
         />
-        <p className="text-xs text-slate-400 text-center mt-3">
+        <p className="text-xs text-slate-400 dark:text-slate-500 text-center mt-3">
           All fields auto-fill from your resume — edit anything after.
         </p>
       </div>
@@ -196,7 +197,7 @@ function TemplateSwitcher({
       {open && (
         <>
           <div className="fixed inset-0 z-30" onClick={() => setOpen(false)} />
-          <div className="absolute right-0 top-full mt-1.5 z-40 bg-white border border-slate-200
+          <div className="absolute right-0 top-full mt-1.5 z-40 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700
                           rounded-xl shadow-xl p-2 w-56 animate-fade-in">
             {TEMPLATES.map((t) => (
               <button
@@ -205,8 +206,8 @@ function TemplateSwitcher({
                 className={[
                   "w-full text-left flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm transition-colors",
                   current === t.id
-                    ? "bg-indigo-50 text-indigo-700 font-semibold"
-                    : "hover:bg-slate-50 text-slate-700",
+                    ? "bg-indigo-50 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300 font-semibold"
+                    : "hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300",
                 ].join(" ")}
               >
                 <div className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: t.accent }} />
@@ -389,7 +390,7 @@ export default function BuilderPage() {
 
   // ─────────────────────────────────────────────────────────────────────────
   return (
-    <div className="h-screen flex flex-col overflow-hidden bg-slate-100">
+    <div className="h-screen flex flex-col overflow-hidden bg-slate-100 dark:bg-slate-900">
 
       {/* ── Parsing overlay ── */}
       {uploadStatus === "parsing" && (
@@ -397,8 +398,8 @@ export default function BuilderPage() {
           <div className="card p-8 flex flex-col items-center gap-4 animate-fade-in">
             <Loader2 className="w-10 h-10 text-indigo-600 animate-spin" />
             <div className="text-center">
-              <p className="font-semibold text-slate-900">Analysing your resume…</p>
-              <p className="text-sm text-slate-400 mt-1">Extracting your details from the file</p>
+              <p className="font-semibold text-slate-900 dark:text-slate-100">Analysing your resume…</p>
+              <p className="text-sm text-slate-400 dark:text-slate-500 mt-1">Extracting your details from the file</p>
             </div>
           </div>
         </div>
@@ -424,16 +425,16 @@ export default function BuilderPage() {
       {/* ── Mobile preview sheet ── */}
       {showMobilePreview && (
         <div className="lg:hidden fixed inset-0 z-50 flex flex-col bg-slate-900/80">
-          <div className="flex items-center justify-between px-4 py-3 bg-white border-b border-slate-200 shrink-0">
-            <p className="font-semibold text-slate-900 text-sm">Resume Preview</p>
+          <div className="flex items-center justify-between px-4 py-3 bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 shrink-0">
+            <p className="font-semibold text-slate-900 dark:text-slate-100 text-sm">Resume Preview</p>
             <button onClick={() => setShowMobilePreview(false)} className="btn-ghost p-1.5">
               <X className="w-5 h-5" />
             </button>
           </div>
-          <div className="flex-1 overflow-y-auto bg-slate-100 p-4">
+          <div className="flex-1 overflow-y-auto bg-slate-100 dark:bg-slate-900 p-4">
             <LivePreview resume={resume} template={template} />
           </div>
-          <div className="bg-white border-t border-slate-200 p-4 shrink-0">
+          <div className="bg-white dark:bg-slate-800 border-t border-slate-200 dark:border-slate-700 p-4 shrink-0">
             <button
               onClick={() => { setShowMobilePreview(false); handleGenerate(); }}
               disabled={isGenerating}
@@ -449,16 +450,18 @@ export default function BuilderPage() {
       )}
 
       {/* ── Sticky header ── */}
-      <header className="h-14 shrink-0 bg-white border-b border-slate-200 px-4
+      <header className="h-14 shrink-0 bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 px-4
                          flex items-center justify-between gap-4 z-20">
         <Link href="/" className="flex items-center gap-2 shrink-0">
           <div className="w-7 h-7 rounded-lg bg-indigo-600 flex items-center justify-center shadow-sm">
             <FileText className="w-4 h-4 text-white" />
           </div>
-          <span className="font-bold text-slate-900 text-base hidden sm:block">ResumeForge</span>
+          <span className="font-bold text-slate-900 dark:text-slate-100 text-base hidden sm:block">ResumeForge</span>
         </Link>
 
         <div className="flex items-center gap-2">
+          <ThemeToggle />
+
           {/* Undo / Redo */}
           <button
             onClick={undo}
@@ -529,10 +532,10 @@ export default function BuilderPage() {
       <div className="flex-1 overflow-hidden grid grid-cols-1 lg:grid-cols-[45%_55%]">
 
         {/* ────── LEFT: Form panel ────── */}
-        <div className="flex flex-col overflow-hidden border-r border-slate-200 bg-white">
+        <div className="flex flex-col overflow-hidden border-r border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800">
 
           {/* Step indicator */}
-          <div className="px-4 pt-4 pb-3 border-b border-slate-100 shrink-0">
+          <div className="px-4 pt-4 pb-3 border-b border-slate-100 dark:border-slate-700 shrink-0">
             <StepIndicator />
           </div>
 
@@ -543,21 +546,21 @@ export default function BuilderPage() {
           <div className="px-4 pt-3 space-y-2 shrink-0">
             {sessionRestored && (
               <div className="flex items-center justify-between gap-3 rounded-xl border border-indigo-200
-                              bg-indigo-50 px-3 py-2.5 animate-slide-down">
+                              dark:border-indigo-700 bg-indigo-50 dark:bg-indigo-900/30 px-3 py-2.5 animate-slide-down">
                 <div className="flex items-center gap-2">
-                  <History className="w-4 h-4 text-indigo-600 shrink-0" />
-                  <p className="text-xs text-indigo-700">
+                  <History className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
+                  <p className="text-xs text-indigo-700 dark:text-indigo-300">
                     <strong>Session restored.</strong> Your previous data is loaded.
                   </p>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
                   <button
                     onClick={() => { resetAll(); dismissSessionRestore(); }}
-                    className="text-xs text-indigo-500 hover:text-indigo-700 underline"
+                    className="text-xs text-indigo-500 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-200 underline"
                   >
                     Start fresh
                   </button>
-                  <button onClick={dismissSessionRestore} className="text-slate-400 hover:text-slate-600">
+                  <button onClick={dismissSessionRestore} className="text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300">
                     <X className="w-4 h-4" />
                   </button>
                 </div>
@@ -565,98 +568,98 @@ export default function BuilderPage() {
             )}
 
             {uploadStatus === "done" && (
-              <div className="flex items-center gap-2 rounded-xl border border-emerald-200
-                              bg-emerald-50 px-3 py-2.5 animate-slide-down">
-                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                <p className="text-xs text-emerald-700 flex-1">
+              <div className="flex items-center gap-2 rounded-xl border border-emerald-200 dark:border-emerald-700
+                              bg-emerald-50 dark:bg-emerald-900/30 px-3 py-2.5 animate-slide-down">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                <p className="text-xs text-emerald-700 dark:text-emerald-300 flex-1">
                   <strong>Resume imported!</strong> Review and edit below.
                 </p>
                 <button onClick={() => setUploadStatus("idle")}
-                  className="text-slate-400 hover:text-slate-600 shrink-0">
+                  className="text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 shrink-0">
                   <X className="w-4 h-4" />
                 </button>
               </div>
             )}
 
             {uploadStatus === "error" && (
-              <div className="flex items-center gap-2 rounded-xl border border-red-200
-                              bg-red-50 px-3 py-2.5 animate-slide-down">
-                <AlertCircle className="w-4 h-4 text-red-500 shrink-0" />
-                <p className="text-xs text-red-700 flex-1">
+              <div className="flex items-center gap-2 rounded-xl border border-red-200 dark:border-red-700
+                              bg-red-50 dark:bg-red-900/30 px-3 py-2.5 animate-slide-down">
+                <AlertCircle className="w-4 h-4 text-red-500 dark:text-red-400 shrink-0" />
+                <p className="text-xs text-red-700 dark:text-red-300 flex-1">
                   <strong>Import failed:</strong> {uploadError}
                 </p>
                 <button onClick={() => setUploadStatus("idle")}
-                  className="text-slate-400 hover:text-slate-600 shrink-0">
+                  className="text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 shrink-0">
                   <X className="w-4 h-4" />
                 </button>
               </div>
             )}
 
             {jsonImportStatus === "done" && (
-              <div className="flex items-center gap-2 rounded-xl border border-emerald-200
-                              bg-emerald-50 px-3 py-2.5 animate-slide-down">
-                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                <p className="text-xs text-emerald-700 flex-1">
+              <div className="flex items-center gap-2 rounded-xl border border-emerald-200 dark:border-emerald-700
+                              bg-emerald-50 dark:bg-emerald-900/30 px-3 py-2.5 animate-slide-down">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                <p className="text-xs text-emerald-700 dark:text-emerald-300 flex-1">
                   <strong>Backup restored!</strong> All data loaded from JSON.
                 </p>
                 <button onClick={() => setJsonImportStatus("idle")}
-                  className="text-slate-400 hover:text-slate-600 shrink-0">
+                  className="text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 shrink-0">
                   <X className="w-4 h-4" />
                 </button>
               </div>
             )}
 
             {jsonImportStatus === "error" && (
-              <div className="flex items-center gap-2 rounded-xl border border-red-200
-                              bg-red-50 px-3 py-2.5 animate-slide-down">
-                <AlertCircle className="w-4 h-4 text-red-500 shrink-0" />
-                <p className="text-xs text-red-700 flex-1">
+              <div className="flex items-center gap-2 rounded-xl border border-red-200 dark:border-red-700
+                              bg-red-50 dark:bg-red-900/30 px-3 py-2.5 animate-slide-down">
+                <AlertCircle className="w-4 h-4 text-red-500 dark:text-red-400 shrink-0" />
+                <p className="text-xs text-red-700 dark:text-red-300 flex-1">
                   <strong>JSON import failed.</strong> Make sure it is a ResumeForge backup file.
                 </p>
                 <button onClick={() => setJsonImportStatus("idle")}
-                  className="text-slate-400 hover:text-slate-600 shrink-0">
+                  className="text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 shrink-0">
                   <X className="w-4 h-4" />
                 </button>
               </div>
             )}
 
             {error && error !== "__timeout__" && (
-              <div className="flex items-start gap-2 rounded-xl border border-red-200
-                              bg-red-50 px-3 py-2.5 animate-slide-down">
-                <AlertCircle className="w-4 h-4 text-red-500 shrink-0 mt-0.5" />
+              <div className="flex items-start gap-2 rounded-xl border border-red-200 dark:border-red-700
+                              bg-red-50 dark:bg-red-900/30 px-3 py-2.5 animate-slide-down">
+                <AlertCircle className="w-4 h-4 text-red-500 dark:text-red-400 shrink-0 mt-0.5" />
                 <div className="flex-1 min-w-0">
-                  <p className="text-xs font-semibold text-red-700">PDF generation failed</p>
-                  <p className="text-xs text-red-600 mt-0.5">{error}</p>
+                  <p className="text-xs font-semibold text-red-700 dark:text-red-300">PDF generation failed</p>
+                  <p className="text-xs text-red-600 dark:text-red-400 mt-0.5">{error}</p>
                 </div>
                 <button onClick={handleGenerate}
-                  className="text-xs text-red-600 font-medium hover:underline flex items-center gap-1 shrink-0">
+                  className="text-xs text-red-600 dark:text-red-400 font-medium hover:underline flex items-center gap-1 shrink-0">
                   <RefreshCcw className="w-3 h-3" /> Retry
                 </button>
                 <button onClick={() => setError(null)}
-                  className="text-slate-400 hover:text-slate-600 shrink-0">
+                  className="text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 shrink-0">
                   <X className="w-4 h-4" />
                 </button>
               </div>
             )}
 
             {error === "__timeout__" && (
-              <div className="flex items-start gap-2 rounded-xl border border-amber-200
-                              bg-amber-50 px-3 py-2.5 animate-slide-down">
-                <AlertCircle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
+              <div className="flex items-start gap-2 rounded-xl border border-amber-200 dark:border-amber-700
+                              bg-amber-50 dark:bg-amber-900/30 px-3 py-2.5 animate-slide-down">
+                <AlertCircle className="w-4 h-4 text-amber-500 dark:text-amber-400 shrink-0 mt-0.5" />
                 <div className="flex-1 min-w-0">
-                  <p className="text-xs font-semibold text-amber-700">Server is warming up (~30s)</p>
-                  <p className="text-xs text-amber-600 mt-0.5">
+                  <p className="text-xs font-semibold text-amber-700 dark:text-amber-300">Server is warming up (~30s)</p>
+                  <p className="text-xs text-amber-600 dark:text-amber-400 mt-0.5">
                     The free server auto-sleeps. Please retry in a moment.
                   </p>
                 </div>
                 <button
                   onClick={() => { setError(null); setRetryCount((r) => r + 1); setTimeout(handleGenerate, 2000); }}
-                  className="text-xs text-amber-700 font-medium hover:underline flex items-center gap-1 shrink-0"
+                  className="text-xs text-amber-700 dark:text-amber-300 font-medium hover:underline flex items-center gap-1 shrink-0"
                 >
                   <RefreshCcw className="w-3 h-3" /> Retry{retryCount > 0 ? ` (${retryCount})` : ""}
                 </button>
                 <button onClick={() => setError(null)}
-                  className="text-slate-400 hover:text-slate-600 shrink-0">
+                  className="text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 shrink-0">
                   <X className="w-4 h-4" />
                 </button>
               </div>
@@ -677,19 +680,19 @@ export default function BuilderPage() {
         </div>
 
         {/* ────── RIGHT: Live preview panel (desktop only) ────── */}
-        <div className="hidden lg:flex flex-col overflow-hidden bg-slate-50">
+        <div className="hidden lg:flex flex-col overflow-hidden bg-slate-50 dark:bg-slate-900">
 
           {/* Preview panel header */}
-          <div className="flex items-center justify-between px-4 py-2.5 border-b border-slate-200 bg-white shrink-0">
+          <div className="flex items-center justify-between px-4 py-2.5 border-b border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shrink-0">
             <div className="flex items-center gap-2">
               <div
                 className="w-3 h-3 rounded-full"
                 style={{ backgroundColor: TEMPLATES.find((t) => t.id === template)?.accent ?? "#4f46e5" }}
               />
-              <span className="text-xs font-semibold text-slate-700">
+              <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                 {TEMPLATES.find((t) => t.id === template)?.name} Template
               </span>
-              <span className="text-[10px] text-emerald-600 bg-emerald-50 px-1.5 py-0.5 rounded-full font-semibold">
+              <span className="text-[10px] text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/30 px-1.5 py-0.5 rounded-full font-semibold">
                 Live
               </span>
             </div>
@@ -700,7 +703,9 @@ export default function BuilderPage() {
                 <button
                   onClick={() => { setShowOrderPanel((v) => !v); setShowStylePanel(false); }}
                   className={`btn-ghost text-xs py-1.5 px-2.5 gap-1.5 border ${
-                    showOrderPanel ? "border-indigo-300 bg-indigo-50 text-indigo-700" : "border-slate-200"
+                    showOrderPanel
+                      ? "border-indigo-300 dark:border-indigo-600 bg-indigo-50 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300"
+                      : "border-slate-200 dark:border-slate-600"
                   }`}
                   title="Reorder sections"
                 >
@@ -722,7 +727,9 @@ export default function BuilderPage() {
                 <button
                   onClick={() => { setShowStylePanel((v) => !v); setShowOrderPanel(false); }}
                   className={`btn-ghost text-xs py-1.5 px-2.5 gap-1.5 border ${
-                    showStylePanel ? "border-indigo-300 bg-indigo-50 text-indigo-700" : "border-slate-200"
+                    showStylePanel
+                      ? "border-indigo-300 dark:border-indigo-600 bg-indigo-50 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300"
+                      : "border-slate-200 dark:border-slate-600"
                   }`}
                   title="Style sections"
                 >
@@ -771,7 +778,7 @@ export default function BuilderPage() {
       </button>
 
       <p className="hidden lg:block absolute bottom-2 left-0 right-0 text-center text-[10px]
-                   text-slate-400 pointer-events-none">
+                   text-slate-400 dark:text-slate-600 pointer-events-none">
         Data auto-saved locally · Ctrl+Z undo · Ctrl+Y redo
       </p>
     </div>

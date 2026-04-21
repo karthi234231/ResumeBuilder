@@ -31,4 +31,4 @@ app.include_router(parse_router,    prefix="/api", tags=["Parse"])
 
 @app.get("/")
 async def health():
-    return {"status": "ok", "service": "ResumeForge API v3.0 — no external APIs"}
+    return {"status": "ok", "service": "ResumeForge API v3.0"}

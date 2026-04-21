@@ -32,15 +32,15 @@ export default function StepIndicator() {
                   isComplete
                     ? "bg-indigo-600 text-white group-hover:bg-indigo-700"
                     : isCurrent
-                      ? "bg-indigo-600 text-white ring-4 ring-indigo-100"
-                      : "bg-slate-100 text-slate-400 group-hover:bg-slate-200",
+                      ? "bg-indigo-600 text-white ring-4 ring-indigo-100 dark:ring-indigo-900"
+                      : "bg-slate-100 dark:bg-slate-700 text-slate-400 dark:text-slate-400 group-hover:bg-slate-200 dark:group-hover:bg-slate-600",
                 ].join(" ")}>
                   {isComplete ? <Check className="w-3.5 h-3.5" /> : step.id}
                 </div>
                 <span className={[
                   "text-[10px] font-medium whitespace-nowrap hidden sm:block transition-colors",
-                  isCurrent  ? "text-indigo-600" :
-                  isComplete ? "text-slate-500"  : "text-slate-400",
+                  isCurrent  ? "text-indigo-600 dark:text-indigo-400" :
+                  isComplete ? "text-slate-500 dark:text-slate-400"  : "text-slate-400 dark:text-slate-500",
                 ].join(" ")}>
                   {step.label}
                 </span>
@@ -49,7 +49,7 @@ export default function StepIndicator() {
               {idx < STEPS.length - 1 && (
                 <div className={[
                   "h-0.5 w-6 sm:w-8 mx-0.5 transition-colors duration-300 shrink-0",
-                  currentStep > step.id ? "bg-indigo-600" : "bg-slate-200",
+                  currentStep > step.id ? "bg-indigo-600" : "bg-slate-200 dark:bg-slate-700",
                 ].join(" ")} />
               )}
             </div>

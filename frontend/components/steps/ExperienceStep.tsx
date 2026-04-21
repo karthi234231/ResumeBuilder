@@ -133,15 +133,15 @@ function SmartBullet({
         {/* Up/down arrows */}
         <div className="flex flex-col shrink-0">
           <button onClick={onMoveUp} disabled={!canUp} title="Move up"
-            className="text-slate-300 hover:text-slate-500 disabled:opacity-20 disabled:cursor-not-allowed transition-colors">
+            className="text-slate-300 dark:text-slate-600 hover:text-slate-500 dark:hover:text-slate-400 disabled:opacity-20 disabled:cursor-not-allowed transition-colors">
             <ChevronUp className="w-3 h-3" />
           </button>
           <button onClick={onMoveDown} disabled={!canDown} title="Move down"
-            className="text-slate-300 hover:text-slate-500 disabled:opacity-20 disabled:cursor-not-allowed transition-colors">
+            className="text-slate-300 dark:text-slate-600 hover:text-slate-500 dark:hover:text-slate-400 disabled:opacity-20 disabled:cursor-not-allowed transition-colors">
             <ChevronDown className="w-3 h-3" />
           </button>
         </div>
-        <span className="text-slate-300 text-base shrink-0">•</span>
+        <span className="text-slate-300 dark:text-slate-600 text-base shrink-0">•</span>
         <input
           className={`input-base flex-1 text-sm ${ui==="grammar-issues"?"border-amber-400 focus:ring-amber-400/30":""}`}
           placeholder="Reduced query time by 35% by optimising database indexes"
@@ -151,8 +151,8 @@ function SmartBullet({
         <div className="flex items-center gap-0.5 shrink-0">
           <button onClick={enhance} disabled={isLoading||!bullet.trim()} title="Improve bullet"
             className={`p-1.5 rounded-lg transition-all ${
-              ui==="enhanced"?"bg-emerald-50 text-emerald-600":
-              "text-slate-400 hover:text-indigo-600 hover:bg-indigo-50"
+              ui==="enhanced"?"bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400":
+              "text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/30"
             } disabled:opacity-40 disabled:cursor-not-allowed`}>
             {ui==="enhancing"?<Loader2 className="w-3.5 h-3.5 animate-spin"/>:
              ui==="enhanced" ?<CheckCircle2 className="w-3.5 h-3.5"/>:
@@ -160,9 +160,9 @@ function SmartBullet({
           </button>
           <button onClick={checkGram} disabled={isLoading||bullet.length<5} title="Check grammar"
             className={`p-1.5 rounded-lg transition-all text-[10px] font-bold ${
-              ui==="grammar-issues"?"bg-amber-50 text-amber-600":
-              ui==="grammar-ok"    ?"bg-emerald-50 text-emerald-600":
-                                    "text-slate-400 hover:text-slate-600 hover:bg-slate-100"
+              ui==="grammar-issues"?"bg-amber-50 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400":
+              ui==="grammar-ok"    ?"bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400":
+                                    "text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700"
             } disabled:opacity-40 disabled:cursor-not-allowed`}>
             {ui==="checking"       ?<Loader2 className="w-3.5 h-3.5 animate-spin"/>:
              ui==="grammar-issues" ?<AlertCircle className="w-3.5 h-3.5"/>:
@@ -170,7 +170,7 @@ function SmartBullet({
                                     "ABC"}
           </button>
           {canRemove && (
-            <button onClick={onRemove} className="text-slate-300 hover:text-red-400 transition-colors p-1">
+            <button onClick={onRemove} className="text-slate-300 dark:text-slate-600 hover:text-red-400 dark:hover:text-red-400 transition-colors p-1">
               <XCircle className="w-4 h-4"/>
             </button>
           )}
@@ -178,19 +178,19 @@ function SmartBullet({
       </div>
 
       {ui==="grammar-issues"&&issues.length>0 && (
-        <div className="ml-9 p-2.5 rounded-xl bg-amber-50 border border-amber-200 animate-fade-in">
-          <p className="text-xs font-semibold text-amber-700 mb-1">Grammar issues found:</p>
-          <ul className="text-xs text-amber-600 list-disc list-inside space-y-0.5 mb-2">
+        <div className="ml-9 p-2.5 rounded-xl bg-amber-50 dark:bg-amber-900/30 border border-amber-200 dark:border-amber-700 animate-fade-in">
+          <p className="text-xs font-semibold text-amber-700 dark:text-amber-300 mb-1">Grammar issues found:</p>
+          <ul className="text-xs text-amber-600 dark:text-amber-400 list-disc list-inside space-y-0.5 mb-2">
             {issues.slice(0,3).map((iss,i)=><li key={i}>{iss}</li>)}
           </ul>
           <div className="flex gap-2">
             <button onClick={applyFix}
-              className="text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200
-                         px-2.5 py-1 rounded-lg hover:bg-emerald-100 transition-colors">
+              className="text-xs font-medium text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-900/30 border border-emerald-200 dark:border-emerald-700
+                         px-2.5 py-1 rounded-lg hover:bg-emerald-100 dark:hover:bg-emerald-900/50 transition-colors">
               Apply fix
             </button>
             <button onClick={()=>{setUi("idle");setIssues([]);}}
-              className="text-xs text-slate-400 hover:text-slate-600 px-2 py-1">
+              className="text-xs text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 px-2 py-1">
               Dismiss
             </button>
           </div>
@@ -199,10 +199,10 @@ function SmartBullet({
 
       {ui==="enhanced" && (
         <div className="ml-9 flex flex-wrap items-center gap-2 animate-fade-in">
-          {tip && <p className="text-xs text-indigo-600">{tip}</p>}
-          {!tip && prev && <p className="text-xs text-emerald-600">✓ Bullet improved</p>}
+          {tip && <p className="text-xs text-indigo-600 dark:text-indigo-400">{tip}</p>}
+          {!tip && prev && <p className="text-xs text-emerald-600 dark:text-emerald-400">✓ Bullet improved</p>}
           {prev && (
-            <button onClick={revert} className="text-xs text-slate-400 hover:text-slate-600 underline">Undo</button>
+            <button onClick={revert} className="text-xs text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 underline">Undo</button>
           )}
         </div>
       )}
@@ -233,7 +233,7 @@ function SortableJobCard({
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <button {...attributes} {...listeners}
-            className="text-slate-300 hover:text-slate-500 cursor-grab active:cursor-grabbing p-0.5 touch-none"
+            className="text-slate-300 dark:text-slate-600 hover:text-slate-500 dark:hover:text-slate-400 cursor-grab active:cursor-grabbing p-0.5 touch-none"
             title="Drag to reorder">
             <GripVertical className="w-4 h-4"/>
           </button>
@@ -268,7 +268,7 @@ function SortableJobCard({
         </div>
         <div>
           <label className="label-base">
-            Location <span className="text-slate-400 font-normal">(optional)</span>
+            Location <span className="text-slate-400 dark:text-slate-500 font-normal">(optional)</span>
           </label>
           <input className="input-base" placeholder="Hyderabad, India" value={job.location}
             onChange={(e:any)=>updateExperience(job.id,{location:e.target.value})}/>
@@ -292,19 +292,19 @@ function SortableJobCard({
       <label className="flex items-center gap-2 cursor-pointer w-fit">
         <input type="checkbox" checked={job.current}
           onChange={(e:any)=>updateExperience(job.id,{current:e.target.checked})}
-          className="w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 focus:ring-offset-0"/>
-        <span className="text-sm text-slate-600 font-medium">I currently work here</span>
+          className="w-4 h-4 rounded border-slate-300 dark:border-slate-500 text-indigo-600 focus:ring-indigo-500 focus:ring-offset-0 dark:bg-slate-700"/>
+        <span className="text-sm text-slate-600 dark:text-slate-300 font-medium">I currently work here</span>
       </label>
 
       <div>
         <div className="flex items-center justify-between mb-1">
           <label className="label-base mb-0">Achievements & Responsibilities</label>
-          <div className="flex items-center gap-3 text-[10px] text-slate-400 font-medium">
+          <div className="flex items-center gap-3 text-[10px] text-slate-400 dark:text-slate-500 font-medium">
             <span className="flex items-center gap-1"><Wand2 className="w-3 h-3 text-indigo-400"/> Improve</span>
             <span>ABC Grammar</span>
           </div>
         </div>
-        <p className="text-xs text-slate-400 mb-3">
+        <p className="text-xs text-slate-400 dark:text-slate-500 mb-3">
           Use action verbs + numbers. ✦ improves bullets · ABC checks grammar · ↑↓ reorders.
         </p>
         <div className="space-y-2.5">
@@ -361,17 +361,17 @@ export default function ExperienceStep() {
       <div className="flex items-start justify-between mb-1">
         <div>
           <h2 className="section-title">Work Experience</h2>
-          <p className="text-xs text-slate-400 mt-0.5">
+          <p className="text-xs text-slate-400 dark:text-slate-500 mt-0.5">
             Drag <GripVertical className="inline w-3 h-3"/> to reorder · Most recent first
           </p>
         </div>
         {experience.length>0&&(
           confirmClear?(
             <div className="flex items-center gap-2 text-xs">
-              <span className="text-red-500">Clear all?</span>
+              <span className="text-red-500 dark:text-red-400">Clear all?</span>
               <button onClick={()=>{clearExperience();setConfirmClear(false);}}
-                className="font-semibold text-red-600 hover:underline">Yes</button>
-              <button onClick={()=>setConfirmClear(false)} className="text-slate-400 hover:underline">Cancel</button>
+                className="font-semibold text-red-600 dark:text-red-400 hover:underline">Yes</button>
+              <button onClick={()=>setConfirmClear(false)} className="text-slate-400 dark:text-slate-500 hover:underline">Cancel</button>
             </div>
           ):(
             <button onClick={()=>setConfirmClear(true)} className="btn-ghost text-xs py-1 px-2">
@@ -380,7 +380,7 @@ export default function ExperienceStep() {
           )
         )}
       </div>
-      <p className="text-sm text-slate-500 mb-6">
+      <p className="text-sm text-slate-500 dark:text-slate-400 mb-6">
         Use ✦ to improve bullets and ABC to check grammar — free, no AI costs.
       </p>
 

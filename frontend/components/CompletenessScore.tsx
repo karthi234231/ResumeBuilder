@@ -102,9 +102,9 @@ export default function CompletenessScore() {
   const failing = checks.filter((c) => !c.done).slice(0, 3);
 
   return (
-    <div className="px-4 pt-3 pb-2 shrink-0 border-b border-slate-100">
+    <div className="px-4 pt-3 pb-2 shrink-0 border-b border-slate-100 dark:border-slate-700">
       <div className="flex items-center justify-between mb-1.5">
-        <span className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider">
+        <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
           Completeness
         </span>
         <span className={`text-xs font-bold tabular-nums ${color}`}>
@@ -113,7 +113,7 @@ export default function CompletenessScore() {
       </div>
 
       {/* Progress bar */}
-      <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden mb-2">
+      <div className="h-1.5 bg-slate-100 dark:bg-slate-700 rounded-full overflow-hidden mb-2">
         <div
           className={`h-full rounded-full transition-all duration-500 ${barColor}`}
           style={{ width: `${score}%` }}
@@ -127,8 +127,8 @@ export default function CompletenessScore() {
             <button
               key={c.label}
               onClick={() => setStep(c.step)}
-              className="text-[10px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-500
-                         hover:bg-indigo-50 hover:text-indigo-600 transition-colors"
+              className="text-[10px] px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-400
+                         hover:bg-indigo-50 dark:hover:bg-indigo-900/40 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors"
               title={`Go to step ${c.step}`}
             >
               + {c.label}

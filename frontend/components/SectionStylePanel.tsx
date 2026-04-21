@@ -57,12 +57,12 @@ function SectionRow({
   const currentScale = style.scale ?? 1.0;
 
   return (
-    <div className="border border-slate-100 rounded-xl p-3 space-y-2.5">
-      <span className="text-xs font-semibold text-slate-700">{SECTION_LABELS[id] ?? id}</span>
+    <div className="border border-slate-100 dark:border-slate-700 rounded-xl p-3 space-y-2.5">
+      <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">{SECTION_LABELS[id] ?? id}</span>
 
       {/* Scale */}
       <div>
-        <p className="text-[10px] text-slate-400 mb-1">Size</p>
+        <p className="text-[10px] text-slate-400 dark:text-slate-500 mb-1">Size</p>
         <div className="flex gap-1">
           {SCALE_OPTIONS.map((opt) => (
             <button
@@ -72,7 +72,7 @@ function SectionRow({
                 "flex-1 text-[10px] font-semibold py-1 rounded-lg transition-colors",
                 Math.abs(currentScale - opt.value) < 0.01
                   ? "bg-indigo-600 text-white"
-                  : "bg-slate-100 text-slate-500 hover:bg-slate-200",
+                  : "bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-600",
               ].join(" ")}
             >
               {opt.label}
@@ -83,7 +83,7 @@ function SectionRow({
 
       {/* Heading color */}
       <div>
-        <p className="text-[10px] text-slate-400 mb-1">Heading color</p>
+        <p className="text-[10px] text-slate-400 dark:text-slate-500 mb-1">Heading color</p>
         <div className="flex flex-wrap gap-1 mb-1.5">
           {COLOR_SWATCHES.map((hex) => (
             <button
@@ -125,7 +125,7 @@ function SectionRow({
 
       {/* Font family */}
       <div>
-        <p className="text-[10px] text-slate-400 mb-1">Font</p>
+        <p className="text-[10px] text-slate-400 dark:text-slate-500 mb-1">Font</p>
         <div className="flex gap-1">
           {FONT_OPTIONS.map((opt) => (
             <button
@@ -135,7 +135,7 @@ function SectionRow({
                 "flex-1 text-[10px] py-1 rounded-lg transition-colors",
                 style.fontFamily === opt.value
                   ? "bg-indigo-600 text-white font-semibold"
-                  : "bg-slate-100 text-slate-500 hover:bg-slate-200",
+                  : "bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-600",
               ].join(" ")}
             >
               {opt.label}
@@ -151,10 +151,10 @@ export default function SectionStylePanel() {
   const { sectionOrder, styles, setSectionStyle, resetStyles } = useResumeStore();
 
   return (
-    <div className="absolute right-0 top-full mt-1.5 z-50 bg-white border border-slate-200
+    <div className="absolute right-0 top-full mt-1.5 z-50 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700
                     rounded-2xl shadow-xl w-72 max-h-[70vh] overflow-y-auto p-4 animate-fade-in">
       <div className="flex items-center justify-between mb-3">
-        <span className="text-xs font-semibold text-slate-700">Section Styles</span>
+        <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">Section Styles</span>
         <button
           onClick={resetStyles}
           className="btn-ghost text-[10px] py-1 px-2 gap-1"
@@ -175,7 +175,7 @@ export default function SectionStylePanel() {
         ))}
       </div>
 
-      <p className="text-[10px] text-slate-400 text-center mt-3">
+      <p className="text-[10px] text-slate-400 dark:text-slate-500 text-center mt-3">
         Style changes appear in live preview instantly
       </p>
     </div>
