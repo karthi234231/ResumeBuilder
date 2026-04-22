@@ -11,6 +11,7 @@ const SECTION_LABELS: Record<string, string> = {
   skills:         "Skills",
   projects:       "Projects",
   certifications: "Certifications",
+  achievements:   "Achievements",
 };
 
 // Based on reference: 10–11pt single-page standard

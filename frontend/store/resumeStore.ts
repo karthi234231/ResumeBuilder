@@ -9,6 +9,7 @@ import {
   Skills,
   ProjectEntry,
   CertificationEntry,
+  AchievementEntry,
   TOTAL_STEPS,
   SectionStyle,
   ResumeStyles,
@@ -35,6 +36,7 @@ export const defaultResume: ResumeData = {
   skills: defaultSkills,
   projects: [],
   certifications: [],
+  achievements: [],
 };
 
 interface ResumeStore {
@@ -100,6 +102,13 @@ interface ResumeStore {
   duplicateCertification: (id: string) => void;
   clearCertifications: () => void;
 
+  // Achievements
+  addAchievement: () => void;
+  updateAchievement: (id: string, data: Partial<AchievementEntry>) => void;
+  removeAchievement: (id: string) => void;
+  duplicateAchievement: (id: string) => void;
+  clearAchievements: () => void;
+
   // Template & UI
   setTemplate: (template: TemplateId) => void;
   setTemplateSelected: (val: boolean) => void;
@@ -136,7 +145,7 @@ export const useResumeStore = create<ResumeStore>()(
       templateSelected: false,
       targetRole: "software-engineer" as TargetRole,
       sectionOrder: [...DEFAULT_SECTION_ORDER],
-      styles: {},
+      styles: { global: { scale: 1.09 } },
 
       setStep: (step) => set({ currentStep: step }),
       nextStep: () => set((s) => ({ currentStep: Math.min(s.currentStep + 1, TOTAL_STEPS) })),
@@ -408,6 +417,44 @@ export const useResumeStore = create<ResumeStore>()(
       clearCertifications: () =>
         set((s) => ({ resume: { ...s.resume, certifications: [] } })),
 
+      // ── Achievements ──
+      addAchievement: () =>
+        set((s) => ({
+          resume: {
+            ...s.resume,
+            achievements: [
+              ...s.resume.achievements,
+              { id: uid(), title: "", issuer: "", date: "", description: "" },
+            ],
+          },
+        })),
+
+      updateAchievement: (id, data) =>
+        set((s) => ({
+          resume: {
+            ...s.resume,
+            achievements: s.resume.achievements.map((a) => (a.id === id ? { ...a, ...data } : a)),
+          },
+        })),
+
+      removeAchievement: (id) =>
+        set((s) => ({
+          resume: { ...s.resume, achievements: s.resume.achievements.filter((a) => a.id !== id) },
+        })),
+
+      duplicateAchievement: (id) =>
+        set((s) => {
+          const idx = s.resume.achievements.findIndex((a) => a.id === id);
+          if (idx < 0) return s;
+          const copy = { ...s.resume.achievements[idx], id: uid() };
+          const next = [...s.resume.achievements];
+          next.splice(idx + 1, 0, copy);
+          return { resume: { ...s.resume, achievements: next } };
+        }),
+
+      clearAchievements: () =>
+        set((s) => ({ resume: { ...s.resume, achievements: [] } })),
+
       // ── Template & UI ──
       setTemplate: (template) => set({ template }),
       setTemplateSelected: (val) => set({ templateSelected: val }),
@@ -446,6 +493,7 @@ export const useResumeStore = create<ResumeStore>()(
             skills:          { ...defaultSkills, ...(data.skills ?? {}) },
             projects:       (data.projects  ?? []).map((p) => ({ ...p, id: uid() })),
             certifications: (data.certifications ?? []).map((c) => ({ ...c, id: uid() })),
+            achievements:   (data.achievements  ?? []).map((a) => ({ ...a, id: uid() })),
           },
         })),
 
@@ -460,7 +508,7 @@ export const useResumeStore = create<ResumeStore>()(
           templateSelected: false,
           targetRole: "software-engineer" as TargetRole,
           sectionOrder: [...DEFAULT_SECTION_ORDER],
-          styles: {},
+          styles: { global: { scale: 1.09 } },
         }),
     }),
     {
@@ -480,9 +528,20 @@ export const useResumeStore = create<ResumeStore>()(
         if (state) {
           const hasData = !!(state.resume?.personal?.name || (state.resume?.experience?.length ?? 0) > 0);
           state.sessionRestored = hasData;
-          // Ensure sectionOrder is always valid after rehydration
           if (!state.sectionOrder || state.sectionOrder.length === 0) {
             state.sectionOrder = [...DEFAULT_SECTION_ORDER];
+          }
+          // Backfill achievements for existing users who don't have the field yet
+          if (!state.resume.achievements) {
+            state.resume.achievements = [];
+          }
+          // Backfill sectionOrder with achievements if missing
+          if (!state.sectionOrder.includes("achievements")) {
+            state.sectionOrder = [...state.sectionOrder, "achievements"];
+          }
+          // Backfill default L scale if styles is completely empty
+          if (!state.styles || Object.keys(state.styles).length === 0) {
+            state.styles = { global: { scale: 1.09 } };
           }
         }
       },

@@ -55,6 +55,14 @@ export interface CertificationEntry {
   link: string;
 }
 
+export interface AchievementEntry {
+  id: string;
+  title: string;
+  issuer: string;
+  date: string;
+  description: string;
+}
+
 export interface ResumeData {
   personal: Personal;
   summary: string;
@@ -63,6 +71,7 @@ export interface ResumeData {
   skills: Skills;
   projects: ProjectEntry[];
   certifications: CertificationEntry[];
+  achievements: AchievementEntry[];
 }
 
 export type TemplateId =
@@ -174,9 +183,10 @@ export const STEPS = [
   { id: 5, label: "Skills"         },
   { id: 6, label: "Projects"       },
   { id: 7, label: "Certifications" },
+  { id: 8, label: "Achievements"   },
 ];
 
-export const TOTAL_STEPS = 7;
+export const TOTAL_STEPS = 8;
 
 // Re-export TargetRole here so components can import from one place
 export type { TargetRole } from "@/lib/ats/keywordDB";
@@ -197,6 +207,7 @@ export interface ResumeStyles {
   skills?: SectionStyle;
   projects?: SectionStyle;
   certifications?: SectionStyle;
+  achievements?: SectionStyle;
 }
 
 export const DEFAULT_SECTION_ORDER = [
@@ -206,6 +217,7 @@ export const DEFAULT_SECTION_ORDER = [
   "skills",
   "projects",
   "certifications",
+  "achievements",
 ] as const;
 
 export type SectionKey = (typeof DEFAULT_SECTION_ORDER)[number];

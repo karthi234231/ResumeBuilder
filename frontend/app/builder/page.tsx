@@ -10,6 +10,7 @@ import EducationStep        from "@/components/steps/EducationStep";
 import SkillsStep           from "@/components/steps/SkillsStep";
 import ProjectsStep         from "@/components/steps/ProjectsStep";
 import CertificationsStep   from "@/components/steps/CertificationsStep";
+import AchievementsStep    from "@/components/steps/AchievementsStep";
 import TemplateGate         from "@/components/TemplateGate";
 import LivePreview          from "@/components/LivePreview";
 import ATSScorecard         from "@/components/ATSScorecard";
@@ -38,6 +39,7 @@ const STEP_MAP: Record<number, JSX.Element> = {
   5: <SkillsStep />,
   6: <ProjectsStep />,
   7: <CertificationsStep />,
+  8: <AchievementsStep />,
 };
 
 // ── Custom undo/redo hook ────────────────────────────────────────────────────

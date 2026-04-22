@@ -155,6 +155,7 @@ const SEC_LABELS: Partial<Record<string, Partial<Record<string, string>>>> = {
 const DEFAULT_LABELS: Record<string, string> = {
   summary: "Summary", experience: "Experience", education: "Education",
   skills: "Skills", projects: "Projects", certifications: "Certifications",
+  achievements: "Achievements",
 };
 function secLabel(tmpl: string, key: string) {
   return SEC_LABELS[tmpl]?.[key] ?? DEFAULT_LABELS[key] ?? key;
@@ -470,6 +471,30 @@ function renderCertifications(resume: ResumeData, cfg: TC, accent: string, title
   );
 }
 
+function renderAchievements(resume: ResumeData, cfg: TC, accent: string, title: string, idx: number): JSX.Element | null {
+  const list = resume.achievements ?? [];
+  if (list.length === 0) return null;
+  return (
+    <>
+      <SectionHead title={title} cfg={cfg} accent={accent} idx={idx} />
+      {list.map((ach) => (
+        <div key={ach.id} style={{ marginBottom: cfg.entryGap, color: cfg.body }}>
+          <div style={{ display: "flex", justifyContent: "space-between", fontSize: cfg.bodySize }}>
+            <span>
+              <strong>{ach.title}</strong>
+              {ach.issuer ? ` — ${ach.issuer}` : ""}
+            </span>
+            {ach.date && <span style={{ color: cfg.muted, fontSize: cfg.smallSize }}>{ach.date}</span>}
+          </div>
+          {ach.description && (
+            <div style={{ fontSize: cfg.bodySize - 0.5, color: cfg.muted, marginTop: 1 }}>{ach.description}</div>
+          )}
+        </div>
+      ))}
+    </>
+  );
+}
+
 // ── Section dispatcher ────────────────────────────────────────────────────────
 type Renderer = (resume: ResumeData, cfg: TC, accent: string, title: string, idx: number) => JSX.Element | null;
 
@@ -480,6 +505,7 @@ const SECTION_RENDERERS: Record<string, Renderer> = {
   skills:         renderSkills,
   projects:       renderProjects,
   certifications: renderCertifications,
+  achievements:   renderAchievements,
 };
 
 // ── Public component ──────────────────────────────────────────────────────────
