@@ -537,7 +537,7 @@ export default function ResumePreview({ resume, template }: Props) {
       {effectiveOrder.map((key, idx) => {
         const renderer = SECTION_RENDERERS[key];
         if (!renderer) return null;
-        const sStyle       = styles[key as keyof ResumeStyles];
+        const sStyle       = styles[key as keyof ResumeStyles] as SectionStyle | undefined;
         const effectiveAcc = sStyle?.headingColor ?? cfg.accent;
         const content      = renderer(resume, cfg, effectiveAcc, secLabel(template, key), idx);
         if (!content) return null;

@@ -1149,35 +1149,64 @@ def parse_achievements(lines: list) -> list:
             flush()
             continue
 
-        is_bullet   = bool(BULLET_RE.match(raw))
-        clean       = re.sub(r'^[•\-–—▪▸]\s*', '', raw).strip()
+        is_bullet = bool(BULLET_RE.match(raw))
+        clean     = re.sub(r'^[•\-–—▪▸]\s*', '', raw).strip()
 
         years = YEAR_RE.findall(clean)
         date  = years[0] if years else ""
 
         lower_clean = clean.lower()
         has_signal  = any(s in lower_clean for s in ACHIEVEMENT_SIGNALS)
-        is_new_entry = (
+
+        # Improved heuristic: ANY short non-bullet line that starts with a capital
+        # letter OR contains an achievement signal is treated as a new entry title.
+        # This fixes cases like "Teaching Assistant, CS Dept" that lack signal words.
+        looks_like_title = (
             len(clean) < 120
-            and (has_signal or (date and len(clean.split()) <= 12))
             and not is_bullet
+            and (
+                has_signal
+                or date
+                or (len(clean.split()) <= 14 and clean and clean[0].isupper())
+            )
         )
 
-        if is_new_entry and (current is None or has_signal):
+        if looks_like_title and (current is None or has_signal or date):
             flush()
+            # Try to split "Title — Issuer" or "Title, Issuer" patterns
+            issuer = ""
             name = YEAR_RE.sub("", clean).strip(" –-,")
+            for sep in [" — ", " – ", " - "]:
+                if sep in name:
+                    parts = name.split(sep, 1)
+                    name = parts[0].strip()
+                    issuer = parts[1].strip()
+                    break
             current = {
-                "id": uid(), "title": name, "issuer": "", "date": date, "description": "",
+                "id": uid(), "title": name, "issuer": issuer, "date": date, "description": "",
             }
-        elif current and is_bullet and len(clean) > 3:
-            sep = "; " if current["description"] else ""
-            current["description"] = (current["description"] + sep + clean)[:300]
-        elif current and not is_bullet and len(clean) > 3 and len(clean) < 120:
-            if not current["issuer"] and len(clean.split()) <= 6:
-                current["issuer"] = clean
+        elif looks_like_title and current is not None:
+            # Short line that looks like a title but we already have one: treat as issuer or description
+            if not current["issuer"] and len(clean.split()) <= 8:
+                current["issuer"] = YEAR_RE.sub("", clean).strip(" –-,")
             else:
                 sep = ". " if current["description"] else ""
                 current["description"] = (current["description"] + sep + clean)[:300]
+        elif current and is_bullet and len(clean) > 3:
+            sep = "; " if current["description"] else ""
+            current["description"] = (current["description"] + sep + clean)[:300]
+        elif current and not is_bullet and len(clean) > 3 and len(clean) < 200:
+            if not current["issuer"] and len(clean.split()) <= 6:
+                current["issuer"] = YEAR_RE.sub("", clean).strip(" –-,")
+            else:
+                sep = ". " if current["description"] else ""
+                current["description"] = (current["description"] + sep + clean)[:300]
+        elif current is None and clean:
+            # Fallback: start an entry from any non-empty line
+            flush()
+            current = {
+                "id": uid(), "title": clean, "issuer": "", "date": date, "description": "",
+            }
 
     flush()
     return [e for e in entries if e["title"]][:10]

@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { useResumeStore } from "@/store/resumeStore";
 import { AlertCircle } from "lucide-react";
+import PhotoUpload from "@/components/PhotoUpload";
 
 interface FieldError { name?: string; email?: string; }
 
@@ -10,7 +11,7 @@ function validateEmail(e: string) {
 }
 
 export default function PersonalStep() {
-  const { resume, setPersonal } = useResumeStore();
+  const { resume, setPersonal, setPhoto } = useResumeStore();
   const p = resume.personal;
   const [errors, setErrors] = useState<FieldError>({});
 
@@ -78,7 +79,15 @@ export default function PersonalStep() {
   return (
     <div className="animate-fade-in">
       <h2 className="section-title mb-1">Personal Information</h2>
-      <p className="text-sm text-slate-500 mb-6">This appears at the top of your resume. Name and email are required.</p>
+      <p className="text-sm text-slate-500 mb-4">This appears at the top of your resume. Name and email are required.</p>
+
+      {/* Photo upload */}
+      <div className="mb-5">
+        <PhotoUpload
+          photoBase64={resume.personal.photo ?? ""}
+          onChange={setPhoto}
+        />
+      </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         {field("Full Name",  "name",      "Karthik Jogi",               { required: true })}

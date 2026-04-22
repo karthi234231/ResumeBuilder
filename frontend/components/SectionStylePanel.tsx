@@ -170,7 +170,7 @@ export default function SectionStylePanel() {
           <SectionRow
             key={id}
             id={id}
-            style={styles[id as keyof typeof styles] ?? {}}
+            style={(styles[id as keyof typeof styles] as import("@/types/resume").SectionStyle | undefined) ?? {}}
             onChange={(s) => setSectionStyle(id, s)}
           />
         ))}

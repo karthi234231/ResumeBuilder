@@ -11,6 +11,7 @@ import SkillsStep           from "@/components/steps/SkillsStep";
 import ProjectsStep         from "@/components/steps/ProjectsStep";
 import CertificationsStep   from "@/components/steps/CertificationsStep";
 import AchievementsStep    from "@/components/steps/AchievementsStep";
+import CustomSectionsStep  from "@/components/steps/CustomSectionsStep";
 import TemplateGate         from "@/components/TemplateGate";
 import LivePreview          from "@/components/LivePreview";
 import ATSScorecard         from "@/components/ATSScorecard";
@@ -18,12 +19,20 @@ import CompletenessScore    from "@/components/CompletenessScore";
 import SectionOrderPanel    from "@/components/SectionOrderPanel";
 import SectionStylePanel    from "@/components/SectionStylePanel";
 import ThemeToggle          from "@/components/ThemeToggle";
+import ResumeHealthPanel    from "@/components/ResumeHealthPanel";
+import JDAnalysisPanel      from "@/components/JDAnalysisPanel";
+import GlobalStylePanel     from "@/components/GlobalStylePanel";
+import PlainTextExportPanel from "@/components/PlainTextExportPanel";
+import SkillsGapAnalyzer    from "@/components/SkillsGapAnalyzer";
+import ShareableResumePanel from "@/components/ShareableResumePanel";
+import AnonymousModeBadge   from "@/components/AnonymousModeBadge";
 import { TEMPLATES, TemplateId, ResumeData } from "@/types/resume";
 import Link from "next/link";
 import {
   FileText, Upload, X, History, RefreshCcw, Download,
   Loader2, CheckCircle2, AlertCircle, Eye, Palette, ChevronDown,
   Undo2, Redo2, FileJson, FolderOpen, AlignJustify, Sliders,
+  LayoutDashboard, Mail, Brain, Link2,
 } from "lucide-react";
 
 const API_URL      = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
@@ -40,6 +49,7 @@ const STEP_MAP: Record<number, JSX.Element> = {
   6: <ProjectsStep />,
   7: <CertificationsStep />,
   8: <AchievementsStep />,
+  9: <CustomSectionsStep />,
 };
 
 // ── Custom undo/redo hook ────────────────────────────────────────────────────
@@ -231,7 +241,7 @@ export default function BuilderPage() {
     setGenerating, setError, loadFromParsed,
     sessionRestored, dismissSessionRestore, resetAll,
     templateSelected, setTemplateSelected, setTemplate,
-    setResume,
+    setResume, setAnonymous, styles, setStep,
   } = useResumeStore();
 
   const { undo, redo, canUndo, canRedo } = useResumeHistory(resume, setResume);
@@ -484,12 +494,30 @@ export default function BuilderPage() {
       {/* ── Sticky header ── */}
       <header className="h-14 shrink-0 bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 px-4
                          flex items-center justify-between gap-4 z-20">
-        <Link href="/" className="flex items-center gap-2 shrink-0">
-          <div className="w-7 h-7 rounded-lg bg-indigo-600 flex items-center justify-center shadow-sm">
-            <FileText className="w-4 h-4 text-white" />
-          </div>
-          <span className="font-bold text-slate-900 dark:text-slate-100 text-base hidden sm:block">ResumeForge</span>
-        </Link>
+        <div className="flex items-center gap-3 shrink-0">
+          <Link href="/" className="flex items-center gap-2">
+            <div className="w-7 h-7 rounded-lg bg-indigo-600 flex items-center justify-center shadow-sm">
+              <FileText className="w-4 h-4 text-white" />
+            </div>
+            <span className="font-bold text-slate-900 dark:text-slate-100 text-base hidden sm:block">ResumeForge</span>
+          </Link>
+
+          {/* Nav links */}
+          <nav className="hidden md:flex items-center gap-0.5">
+            <Link href="/dashboard" className="btn-ghost text-xs py-1.5 px-2.5 gap-1.5">
+              <LayoutDashboard className="w-3.5 h-3.5" />
+              <span className="hidden lg:inline">Dashboard</span>
+            </Link>
+            <Link href="/cover-letter" className="btn-ghost text-xs py-1.5 px-2.5 gap-1.5">
+              <Mail className="w-3.5 h-3.5" />
+              <span className="hidden lg:inline">Cover Letter</span>
+            </Link>
+            <Link href="/interview-prep" className="btn-ghost text-xs py-1.5 px-2.5 gap-1.5">
+              <Brain className="w-3.5 h-3.5" />
+              <span className="hidden lg:inline">Interview</span>
+            </Link>
+          </nav>
+        </div>
 
         <div className="flex items-center gap-2">
           <ThemeToggle />
@@ -529,6 +557,11 @@ export default function BuilderPage() {
           >
             <FolderOpen className="w-3.5 h-3.5" />
           </button>
+
+          <AnonymousModeBadge
+            isAnonymous={resume.isAnonymous ?? false}
+            onToggle={() => setAnonymous(!(resume.isAnonymous ?? false))}
+          />
 
           {/* Mobile: preview trigger */}
           <button
@@ -797,13 +830,54 @@ export default function BuilderPage() {
             </div>
           </div>
 
-          {/* Scrollable area: preview + ATS */}
-          <div className="flex-1 overflow-y-auto">
+          {/* Scrollable area: preview + panels */}
+          <div className="flex-1 overflow-y-auto scrollbar-none">
             <div className="p-4">
               <LivePreview resume={resume} template={template} />
             </div>
-            <div className="px-4 pb-6">
+
+            <div className="px-4 pb-2 space-y-3">
+              {/* Global style presets */}
+              <GlobalStylePanel
+                styles={styles}
+                onChange={(partial) =>
+                  useResumeStore.setState((s) => ({
+                    styles: { ...s.styles, ...partial },
+                  }))
+                }
+              />
+
+              {/* Resume health */}
+              <ResumeHealthPanel
+                resume={resume}
+                onJumpToStep={(step) => setStep(step)}
+              />
+
+              {/* ATS Scorecard */}
               <ATSScorecard />
+
+              {/* JD match analysis */}
+              <JDAnalysisPanel resume={resume} />
+
+              {/* Skills gap analyzer */}
+              <SkillsGapAnalyzer
+                userSkills={[
+                  ...(resume.skills.languages ?? []),
+                  ...(resume.skills.frameworks ?? []),
+                  ...(resume.skills.tools ?? []),
+                  ...(resume.skills.databases ?? []),
+                  ...(resume.skills.cloud ?? []),
+                ]}
+              />
+
+              {/* Plain text / ATS export */}
+              <PlainTextExportPanel resume={resume} />
+
+              {/* Shareable links */}
+              <ShareableResumePanel
+                resumeData={resume}
+                senderName={resume.personal.name}
+              />
             </div>
           </div>
         </div>

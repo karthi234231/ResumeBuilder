@@ -10,6 +10,7 @@ import {
   ProjectEntry,
   CertificationEntry,
   AchievementEntry,
+  CustomSection,
   TOTAL_STEPS,
   SectionStyle,
   ResumeStyles,
@@ -37,6 +38,8 @@ export const defaultResume: ResumeData = {
   projects: [],
   certifications: [],
   achievements: [],
+  customSections: [],
+  isAnonymous: false,
 };
 
 interface ResumeStore {
@@ -108,6 +111,16 @@ interface ResumeStore {
   removeAchievement: (id: string) => void;
   duplicateAchievement: (id: string) => void;
   clearAchievements: () => void;
+
+  // Custom sections
+  setCustomSections: (sections: CustomSection[]) => void;
+  addCustomSection: () => void;
+  updateCustomSection: (id: string, data: Partial<CustomSection>) => void;
+  removeCustomSection: (id: string) => void;
+
+  // Photo & anonymous
+  setPhoto: (photo: string) => void;
+  setAnonymous: (val: boolean) => void;
 
   // Template & UI
   setTemplate: (template: TemplateId) => void;
@@ -455,6 +468,46 @@ export const useResumeStore = create<ResumeStore>()(
       clearAchievements: () =>
         set((s) => ({ resume: { ...s.resume, achievements: [] } })),
 
+      // ── Custom Sections ──
+      setCustomSections: (sections) =>
+        set((s) => ({ resume: { ...s.resume, customSections: sections } })),
+
+      addCustomSection: () =>
+        set((s) => ({
+          resume: {
+            ...s.resume,
+            customSections: [
+              ...(s.resume.customSections ?? []),
+              { id: uid(), label: "", entries: [{ id: uid(), title: "", subtitle: "", date: "", bullets: [""] }] },
+            ],
+          },
+        })),
+
+      updateCustomSection: (id, data) =>
+        set((s) => ({
+          resume: {
+            ...s.resume,
+            customSections: (s.resume.customSections ?? []).map((cs) =>
+              cs.id === id ? { ...cs, ...data } : cs
+            ),
+          },
+        })),
+
+      removeCustomSection: (id) =>
+        set((s) => ({
+          resume: {
+            ...s.resume,
+            customSections: (s.resume.customSections ?? []).filter((cs) => cs.id !== id),
+          },
+        })),
+
+      // ── Photo & anonymous mode ──
+      setPhoto: (photo) =>
+        set((s) => ({ resume: { ...s.resume, personal: { ...s.resume.personal, photo } } })),
+
+      setAnonymous: (val) =>
+        set((s) => ({ resume: { ...s.resume, isAnonymous: val } })),
+
       // ── Template & UI ──
       setTemplate: (template) => set({ template }),
       setTemplateSelected: (val) => set({ templateSelected: val }),
@@ -467,12 +520,18 @@ export const useResumeStore = create<ResumeStore>()(
       setSectionOrder: (order) => set({ sectionOrder: order }),
 
       setSectionStyle: (section, style) =>
-        set((s) => ({
-          styles: {
-            ...s.styles,
-            [section]: { ...(s.styles[section as keyof ResumeStyles] ?? {}), ...style },
-          },
-        })),
+        set((s) => {
+          const existing = s.styles[section as keyof ResumeStyles];
+          const prev = (typeof existing === "object" && existing !== null && !Array.isArray(existing))
+            ? (existing as SectionStyle)
+            : {};
+          return {
+            styles: {
+              ...s.styles,
+              [section]: { ...prev, ...style },
+            },
+          };
+        }),
 
       resetStyles: () => set({ styles: {} }),
       resetSectionOrder: () => set({ sectionOrder: [...DEFAULT_SECTION_ORDER] }),
@@ -494,6 +553,7 @@ export const useResumeStore = create<ResumeStore>()(
             projects:       (data.projects  ?? []).map((p) => ({ ...p, id: uid() })),
             certifications: (data.certifications ?? []).map((c) => ({ ...c, id: uid() })),
             achievements:   (data.achievements  ?? []).map((a) => ({ ...a, id: uid() })),
+            customSections: (data.customSections ?? []).map((cs) => ({ ...cs, id: uid() })),
           },
         })),
 
@@ -542,6 +602,10 @@ export const useResumeStore = create<ResumeStore>()(
           // Backfill default L scale if styles is completely empty
           if (!state.styles || Object.keys(state.styles).length === 0) {
             state.styles = { global: { scale: 1.09 } };
+          }
+          // Backfill customSections for existing users
+          if (!state.resume.customSections) {
+            state.resume.customSections = [];
           }
         }
       },

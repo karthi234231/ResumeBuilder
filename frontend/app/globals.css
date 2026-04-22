@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,300..800;1,14..32,300..800&family=JetBrains+Mono:wght@400;500&family=Merriweather:wght@300;400;700&family=Lato:wght@300;400;700&family=Playfair+Display:wght@400;700&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -7,11 +7,39 @@
 :root {
   --font-sans: 'Inter', system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', monospace;
-  --ring-track: #e2e8f0;   /* SVG score-ring background track (light) */
+  --ring-track: #e2e8f0;
+
+  /* ── Design tokens ── */
+  --color-brand:        #4F46E5;
+  --color-brand-dark:   #4338CA;
+  --color-brand-light:  #EEF2FF;
+  --color-surface:      #ffffff;
+  --color-surface-2:    #f8fafc;
+  --color-border:       #e2e8f0;
+  --color-text:         #0f172a;
+  --color-text-2:       #475569;
+  --color-text-muted:   #94a3b8;
+
+  --shadow-sm:  0 1px 3px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.04);
+  --shadow-md:  0 4px 16px rgba(0,0,0,0.08), 0 2px 6px rgba(0,0,0,0.04);
+  --shadow-lg:  0 10px 40px rgba(0,0,0,0.12), 0 4px 12px rgba(0,0,0,0.06);
+  --shadow-xl:  0 20px 60px rgba(0,0,0,0.16);
+
+  --radius-sm:  8px;
+  --radius-md:  12px;
+  --radius-lg:  16px;
+  --radius-xl:  20px;
+  --radius-2xl: 24px;
 }
 
 .dark {
-  --ring-track: #334155;   /* SVG score-ring background track (dark) */
+  --ring-track: #334155;
+  --color-surface:    #1e293b;
+  --color-surface-2:  #0f172a;
+  --color-border:     #334155;
+  --color-text:       #f1f5f9;
+  --color-text-2:     #94a3b8;
+  --color-text-muted: #64748b;
 }
 
 * { box-sizing: border-box; }
@@ -163,6 +191,47 @@ body {
   }
 }
 
+  /* ── Glassmorphism card ── */
+  .card-glass {
+    @apply bg-white/80 backdrop-blur-xl rounded-2xl border border-white/20 shadow-lg
+           dark:bg-slate-800/80 dark:border-slate-700/50;
+  }
+
+  /* ── Gradient text ── */
+  .text-gradient {
+    @apply bg-gradient-to-r from-indigo-600 to-violet-600 bg-clip-text text-transparent;
+  }
+
+  /* ── Step pill indicator ── */
+  .step-pill {
+    @apply flex items-center justify-center w-7 h-7 rounded-full text-xs font-bold
+           bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-400
+           transition-all duration-200;
+  }
+  .step-pill.active {
+    @apply bg-indigo-600 text-white shadow-sm shadow-indigo-600/30;
+  }
+  .step-pill.done {
+    @apply bg-emerald-100 text-emerald-600 dark:bg-emerald-900/40 dark:text-emerald-400;
+  }
+
+  /* ── Divider ── */
+  .divider {
+    @apply border-t border-slate-200 dark:border-slate-700;
+  }
+
+  /* ── Shimmer loading skeleton ── */
+  .shimmer {
+    @apply relative overflow-hidden bg-slate-200 dark:bg-slate-700 rounded-lg;
+  }
+  .shimmer::after {
+    content: '';
+    @apply absolute inset-0;
+    background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.4) 50%, transparent 100%);
+    animation: shimmer 1.5s infinite;
+  }
+}
+
 /* ── Animations ── */
 @keyframes fadeIn {
   from { opacity: 0; transform: translateY(8px); }
@@ -179,14 +248,50 @@ body {
   50%       { opacity: 0.6; }
 }
 
-.animate-fade-in   { animation: fadeIn   0.25s ease both; }
-.animate-slide-down { animation: slideDown 0.2s ease both; }
-.animate-pulse-soft { animation: pulse-soft 2s ease infinite; }
+@keyframes fadeInScale {
+  from { opacity: 0; transform: scale(0.96) translateY(4px); }
+  to   { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+@keyframes slideUp {
+  from { opacity: 0; transform: translateY(16px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes shimmer {
+  from { transform: translateX(-100%); }
+  to   { transform: translateX(100%); }
+}
+
+.animate-fade-in     { animation: fadeIn       0.25s ease both; }
+.animate-fade-in-scale { animation: fadeInScale  0.3s ease both; }
+.animate-slide-down  { animation: slideDown    0.2s ease both; }
+.animate-slide-up    { animation: slideUp      0.25s ease both; }
+.animate-pulse-soft  { animation: pulse-soft   2s ease infinite; }
+
+/* ── Scrollbar hide utility ── */
+.scrollbar-none::-webkit-scrollbar { display: none; }
+.scrollbar-none { scrollbar-width: none; }
 
 /* ── Resume preview print styles (paper stays white always) ── */
 .resume-preview {
   font-family: 'Inter', sans-serif;
   line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+@media print {
+  .resume-preview {
+    background: white !important;
+    color: black !important;
+  }
+}
+
+/* ── Focus visible ring ── */
+:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 2px;
 }
 
 /* ── Mobile improvements ── */

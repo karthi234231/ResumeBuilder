@@ -6,6 +6,21 @@ export interface Personal {
   linkedin: string;
   github: string;
   portfolio: string;
+  photo?: string; // base64 encoded profile photo (optional)
+}
+
+export interface CustomEntry {
+  id: string;
+  title: string;
+  subtitle: string;
+  date: string;
+  bullets: string[];
+}
+
+export interface CustomSection {
+  id: string;
+  label: string;
+  entries: CustomEntry[];
 }
 
 export interface ExperienceEntry {
@@ -72,6 +87,8 @@ export interface ResumeData {
   projects: ProjectEntry[];
   certifications: CertificationEntry[];
   achievements: AchievementEntry[];
+  customSections: CustomSection[];
+  isAnonymous?: boolean;
 }
 
 export type TemplateId =
@@ -184,9 +201,10 @@ export const STEPS = [
   { id: 6, label: "Projects"       },
   { id: 7, label: "Certifications" },
   { id: 8, label: "Achievements"   },
+  { id: 9, label: "Custom"         },
 ];
 
-export const TOTAL_STEPS = 8;
+export const TOTAL_STEPS = 9;
 
 // Re-export TargetRole here so components can import from one place
 export type { TargetRole } from "@/lib/ats/keywordDB";
@@ -208,6 +226,10 @@ export interface ResumeStyles {
   projects?: SectionStyle;
   certifications?: SectionStyle;
   achievements?: SectionStyle;
+  // Global design controls
+  accentColor?: string; // hex
+  fontFamily?: string;
+  lineSpacing?: number; // 1.2 | 1.5 | 1.8
 }
 
 export const DEFAULT_SECTION_ORDER = [

@@ -1,32 +1,39 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useCallback } from "react";
 import ResumePreview from "@/components/ResumePreview";
 import { ResumeData, TemplateId } from "@/types/resume";
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle, ZoomIn, ZoomOut, RotateCcw } from "lucide-react";
 
 // A4 at 96 dpi: 210mm × 297mm = 794px × 1123px
 const A4_W = 794;
 const A4_H = 1123;
 
+const ZOOM_LEVELS = [0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0];
+
 interface Props {
   resume: ResumeData;
   template: TemplateId;
+  className?: string;
 }
 
-export default function LivePreview({ resume, template }: Props) {
-  const wrapRef    = useRef<HTMLDivElement>(null);
-  const contentRef = useRef<HTMLDivElement>(null);
-  const [scale, setScale]         = useState(0.5);
-  const [overflow, setOverflow]   = useState(false);
-  const [overflowPx, setOverflowPx] = useState(0);
+export default function LivePreview({ resume, template, className = "" }: Props) {
+  const wrapRef      = useRef<HTMLDivElement>(null);
+  const contentRef   = useRef<HTMLDivElement>(null);
+  const [autoScale, setAutoScale]       = useState(0.5);
+  const [manualZoom, setManualZoom]     = useState<number | null>(null);
+  const [overflow, setOverflow]         = useState(false);
+  const [overflowPx, setOverflowPx]     = useState(0);
+  const [pageCount, setPageCount]       = useState(1);
 
-  // Recalculate scale whenever the container resizes
+  const scale = manualZoom ?? autoScale;
+
+  // Recalculate auto-scale whenever the container resizes
   useEffect(() => {
     const el = wrapRef.current;
     if (!el) return;
     const update = () => {
-      const w = el.clientWidth;
-      if (w > 0) setScale(w / A4_W);
+      const w = el.clientWidth - 32; // subtract padding
+      if (w > 0) setAutoScale(Math.min(w / A4_W, 1.0));
     };
     update();
     const ro = new ResizeObserver(update);
@@ -42,6 +49,7 @@ export default function LivePreview({ resume, template }: Props) {
       const h = el.scrollHeight;
       setOverflow(h > A4_H);
       setOverflowPx(Math.max(0, h - A4_H));
+      setPageCount(Math.ceil(h / A4_H));
     };
     check();
     const ro = new ResizeObserver(check);
@@ -49,63 +57,141 @@ export default function LivePreview({ resume, template }: Props) {
     return () => ro.disconnect();
   }, [resume]);
 
+  const zoomIn = useCallback(() => {
+    const current = manualZoom ?? autoScale;
+    const next = ZOOM_LEVELS.find((z) => z > current);
+    if (next) setManualZoom(next);
+  }, [manualZoom, autoScale]);
+
+  const zoomOut = useCallback(() => {
+    const current = manualZoom ?? autoScale;
+    const prev = [...ZOOM_LEVELS].reverse().find((z) => z < current);
+    if (prev) setManualZoom(prev);
+  }, [manualZoom, autoScale]);
+
+  const resetZoom = useCallback(() => {
+    setManualZoom(null);
+  }, []);
+
   const scaledHeight = A4_H * scale;
 
   return (
-    <div className="flex flex-col">
+    <div className={`flex flex-col ${className}`}>
+      {/* Zoom controls */}
+      <div className="flex items-center justify-between px-1 mb-2">
+        <div className="flex items-center gap-1">
+          <button
+            onClick={zoomOut}
+            disabled={scale <= ZOOM_LEVELS[0]}
+            className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-40 transition-colors"
+            title="Zoom out"
+          >
+            <ZoomOut className="w-3.5 h-3.5 text-slate-500" />
+          </button>
+          <span className="text-xs text-slate-500 dark:text-slate-400 w-10 text-center font-mono">
+            {Math.round(scale * 100)}%
+          </span>
+          <button
+            onClick={zoomIn}
+            disabled={scale >= ZOOM_LEVELS[ZOOM_LEVELS.length - 1]}
+            className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-40 transition-colors"
+            title="Zoom in"
+          >
+            <ZoomIn className="w-3.5 h-3.5 text-slate-500" />
+          </button>
+          {manualZoom !== null && (
+            <button
+              onClick={resetZoom}
+              className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
+              title="Reset zoom"
+            >
+              <RotateCcw className="w-3 h-3 text-slate-400" />
+            </button>
+          )}
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="text-xs text-slate-400 dark:text-slate-500">
+            Page{pageCount > 1 ? `s: ${pageCount}` : ": 1"} · A4
+          </span>
+          {overflow && (
+            <span className="text-xs text-amber-600 dark:text-amber-400 font-medium">⚠ Overflow</span>
+          )}
+        </div>
+      </div>
+
       {/* Scaled A4 preview */}
-      <div ref={wrapRef} className="w-full relative">
-        {/* Outer box sets visible height, shows scroll if needed */}
-        <div style={{ height: scaledHeight, overflow: "hidden", position: "relative" }}>
+      <div
+        ref={wrapRef}
+        className="w-full relative"
+        style={{ paddingLeft: "16px", paddingRight: "16px" }}
+      >
+        {/* Paper shadow frame */}
+        <div
+          style={{
+            height: scaledHeight,
+            overflow: "hidden",
+            position: "relative",
+            boxShadow: "0 4px 24px rgba(0,0,0,0.12), 0 1px 4px rgba(0,0,0,0.08)",
+            borderRadius: "2px",
+          }}
+        >
           {/* Inner real-size A4, scaled down */}
           <div
             ref={contentRef}
             style={{
-              width:           A4_W,
-              height:          A4_H,
-              transform:       `scale(${scale})`,
+              width: A4_W,
+              height: A4_H,
+              transform: `scale(${scale})`,
               transformOrigin: "top left",
-              position:        "absolute",
+              position: "absolute",
               top: 0,
               left: 0,
-            }}
+              WebkitFontSmoothing: "antialiased",
+              MozOsxFontSmoothing: "grayscale",
+            } as React.CSSProperties}
           >
             <ResumePreview resume={resume} template={template} />
           </div>
 
-          {/* Page-break indicator line */}
-          {overflow && (
-            <div
-              style={{
-                position:  "absolute",
-                top:       A4_H * scale,
-                left:      0,
-                right:     0,
-                height:    2,
-                background: "#ef4444",
-                zIndex:    10,
-                pointerEvents: "none",
-              }}
-            />
-          )}
+          {/* Page-break indicator lines */}
+          {pageCount > 1 &&
+            Array.from({ length: pageCount - 1 }, (_, i) => (
+              <div
+                key={i}
+                style={{
+                  position: "absolute",
+                  top: A4_H * scale * (i + 1),
+                  left: 0,
+                  right: 0,
+                  height: 2,
+                  background: "rgba(239, 68, 68, 0.6)",
+                  zIndex: 10,
+                  pointerEvents: "none",
+                }}
+              />
+            ))}
         </div>
       </div>
 
       {/* Overflow warning */}
       {overflow && (
-        <div className="mx-4 mt-2 flex items-center gap-2 rounded-xl border border-red-200
-                        bg-red-50 px-3 py-2 animate-fade-in">
-          <AlertTriangle className="w-4 h-4 text-red-500 shrink-0" />
-          <p className="text-xs text-red-700 flex-1">
-            <strong>Content overflows 1 page</strong> by ~{Math.round(overflowPx * 0.264)}mm.
-            Shorten bullets or reduce the scale of some sections.
-          </p>
+        <div className="mx-4 mt-2 flex items-start gap-2 rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 px-3 py-2 animate-fade-in">
+          <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
+          <div>
+            <p className="text-xs font-semibold text-amber-700 dark:text-amber-400">
+              Content overflows onto page {pageCount}
+            </p>
+            <p className="text-xs text-amber-600 dark:text-amber-500 mt-0.5">
+              Exceeds 1 page by ~{Math.round(overflowPx * 0.264)}mm.
+              Shorten bullets, reduce scale in Section Styles, or use Compact density.
+            </p>
+          </div>
         </div>
       )}
 
       {resume.personal.name && (
         <p className="text-center text-[10px] text-slate-400 dark:text-slate-500 mt-3">
-          This preview mirrors your PDF exactly · download to get the final file
+          Preview mirrors your PDF exactly · download for the final file
         </p>
       )}
     </div>
