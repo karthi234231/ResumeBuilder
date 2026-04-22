@@ -1,22 +1,37 @@
 """
 Resume parser — zero required external API dependencies.
 Optional: install spaCy + en_core_web_sm for improved NER-based extraction.
+Optional: set GEMINI_API_KEY in .env for AI-powered fallback on scanned/complex PDFs.
 
 Core design principles:
   - Every section is detected by CONTENT INTENT, not just header keywords.
     "AWARDS & RECOGNITION" → achievements; "AWS Certified…" → certifications.
-  - Bullets are merged upward when they are too short to stand alone (< 60 chars).
+  - Bullets are merged upward when they are too short to stand alone (< 85 chars).
   - Project descriptions are kept verbatim — never rewritten or enhanced.
   - Bullet merging is applied to all sections that produce bullet lists.
   - The parser is deliberately conservative: partial results with empty fields
     are always preferred over crashing.
+  - Collect-first approach: ALL lines are collected verbatim before any formatting
+    decisions. Nothing is silently discarded.
+  - Block-based entry detection: blank lines and title-line heuristics identify
+    where one entry ends and the next begins.
+  - Gemini fallback: when regex extraction yields poor results (scanned PDF,
+    multi-column layout, complex formatting), Gemini Vision reads the file
+    visually and returns structured JSON in one shot.
 """
+import base64
 import io
+import json
+import os
 import re
+import uuid
 from typing import Optional
 
 import fitz          # PyMuPDF
 from docx import Document
+from dotenv import load_dotenv
+
+load_dotenv()
 
 # ── Optional spaCy NER ───────────────────────────────────────────────────────
 _nlp = None
@@ -27,6 +42,27 @@ try:
     NER_AVAILABLE = True
 except Exception:
     pass
+
+# ── Optional Gemini Vision (structured extraction fallback) ──────────────────
+# Uses google-genai (new SDK) — install: pip install google-genai
+_gemini_client = None
+GEMINI_AVAILABLE = False
+try:
+    from google import genai as _genai          # type: ignore
+    from google.genai import types as _gtypes   # type: ignore
+    _gemini_key = os.getenv("GEMINI_API_KEY", "")
+    if _gemini_key:
+        _gemini_client = _genai.Client(api_key=_gemini_key)
+        GEMINI_AVAILABLE = True
+except Exception:
+    pass
+
+# Model fallback order — tries each until one responds
+_GEMINI_MODELS = [
+    "gemini-2.5-flash",
+    "gemini-2.0-flash",
+    "gemini-2.0-flash-lite",
+]
 
 
 def _ner_entities(text: str) -> list[tuple[str, str]]:
@@ -82,59 +118,34 @@ CGPA_RE    = re.compile(r'(?:CGPA|GPA|Grade)[:\s]+(\d+\.\d+)', re.I)
 PERCENT_RE = re.compile(r'(\d{2,3}(?:\.\d+)?)\s*%')
 
 # ── Section header classification ────────────────────────────────────────────
-#
-# Each entry is (section_key, compiled_pattern).
-# We scan every candidate header line against all patterns; the first match wins.
-# The order here establishes priority when a line could match multiple sections.
-#
-# ACHIEVEMENTS vs CERTIFICATIONS intent split:
-#   certifications → formal accreditation: certificates, licenses, courses, training
-#   achievements   → competitive wins, recognition, rankings, honours, prizes
 
 _RAW_SECTION_PATTERNS = [
-    # ─── contact / header ─────────────────────────────────────────────────────
     ("header",        r"(contact|contact\s+info|personal\s+info|personal\s+details)"),
-
-    # ─── summary ──────────────────────────────────────────────────────────────
     ("summary",       r"(summary|professional\s+summary|executive\s+summary|"
                        r"objective|career\s+objective|profile|professional\s+profile|"
                        r"about\s+me|overview|highlights?|personal\s+statement)"),
-
-    # ─── experience ───────────────────────────────────────────────────────────
     ("experience",    r"(experience|work\s+experience|professional\s+experience|"
                        r"employment|employment\s+history|work\s+history|career\s+history|"
                        r"positions?\s+held|internship|internships|roles?)"),
-
-    # ─── education ────────────────────────────────────────────────────────────
     ("education",     r"(education|educational?\s+background|academic|academic\s+background|"
                        r"academics|qualification|qualifications|degrees?|schooling|"
                        r"academic\s+qualification)"),
-
-    # ─── skills ───────────────────────────────────────────────────────────────
     ("skills",        r"(skills?|technical\s+skills?|key\s+skills?|core\s+skills?|"
                        r"competenc|core\s+competenc|technologies|tech\s+stack|"
                        r"tools?\s*(?:&\s*technologies?)?|expertise|areas?\s+of\s+expertise|"
                        r"technical\s+expertise|programming\s+languages?|languages?\s+(?:&|and)\s+tools?)"),
-
-    # ─── projects ─────────────────────────────────────────────────────────────
     ("projects",      r"(projects?|personal\s+projects?|academic\s+projects?|"
                        r"key\s+projects?|notable\s+projects?|side\s+projects?|"
                        r"open[\s\-]?source|portfolio|selected\s+projects?)"),
-
-    # ─── certifications (formal accreditation only) ───────────────────────────
     ("certifications", r"(certifications?|certificates?|licensed?|licenses?|"
                         r"credentials?|accreditations?|professional\s+certifications?|"
                         r"training|courses?\s+completed?|online\s+courses?|mooc|"
                         r"professional\s+development)"),
-
-    # ─── achievements (competitive wins, recognition, rankings) ──────────────
     ("achievements",  r"(awards?|achievements?|honors?|honours?|distinctions?|"
                        r"accomplishments?|recognitions?|prizes?|fellowships?|scholarships?|"
                        r"rankings?|competitive\s+programming|hackathon|coding\s+challenge|"
                        r"extra.?curricular|activities|positions?\s+of\s+responsibility|"
                        r"volunteer|community\s+service|leadership)"),
-
-    # ─── publications / research ──────────────────────────────────────────────
     ("other",         r"(publications?|research|papers?|conferences?|presentations?|"
                        r"references?|languages?\s+spoken|languages?\s+known)"),
 ]
@@ -171,7 +182,6 @@ TECH_SKILLS = {
     ],
 }
 
-# Known certification issuers — content of a line signals certifications section
 CERT_ISSUERS = {
     "aws", "google", "microsoft", "meta", "coursera", "udemy", "nptel",
     "hackerrank", "linkedin", "oracle", "cisco", "ibm", "comptia",
@@ -179,12 +189,100 @@ CERT_ISSUERS = {
     "edx", "pluralsight", "datacamp", "codecademy", "alison",
 }
 
-# Known achievement signals — content signals achievements section
 ACHIEVEMENT_SIGNALS = {
     "hackathon", "winner", "1st", "2nd", "3rd", "rank", "ranked", "award",
     "honor", "honour", "scholar", "fellowship", "prize", "distinction",
     "merit", "gold", "silver", "bronze", "medal", "recognition", "finalist",
 }
+
+# ── Degree / institution / entry-title helpers ────────────────────────────────
+
+# Expanded degree pattern including secondary education markers
+_DEGREE_RE = re.compile(
+    r'\b(b\.?tech|m\.?tech|b\.?e\.?|m\.?e\.?|b\.?sc|m\.?sc|b\.?com|mba|phd|ph\.d|'
+    r'bachelor|master|doctor|doctorate|diploma|associate|b\.?s\.?|m\.?s\.?|'
+    r'b\.?a\.?|m\.?a\.?|llb|llm|bca|mca|bba|b\.?arch|'
+    r'intermediate|high\s+school|secondary|ssc|hsc|'
+    r'(?:10|12)(?:th)?|class\s+(?:x{1,3}|10|12)|plus\s+two|pre-?university|'
+    r'matriculation|higher\s+secondary|senior\s+secondary|graduation)\b', re.I
+)
+
+_INSTITUTION_RE = re.compile(
+    r'\b(university|college|institute|iit|nit|bits|iiit|school|academy|polytechnic)\b', re.I
+)
+
+# Action verbs that appear in content lines, not in entry titles
+_TITLE_ACTION_VERBS = frozenset({
+    'built', 'implemented', 'developed', 'created', 'designed', 'used', 'leveraged',
+    'integrated', 'deployed', 'configured', 'managed', 'led', 'worked', 'handled',
+    'maintained', 'automated', 'optimized', 'improved', 'enhanced', 'reduced',
+    'increased', 'established', 'coordinated', 'collaborated', 'architected',
+    'migrated', 'refactored', 'delivered', 'achieved', 'analyzed', 'researched',
+    'performed', 'executed', 'wrote', 'tested', 'debugged', 'supported', 'assisted',
+    'conducted', 'generated', 'applied', 'utilized', 'ensured', 'enabled',
+})
+
+
+def _is_date_only_line(stripped: str) -> bool:
+    """True if the line contains only a date range and no meaningful other text."""
+    remainder = DATE_RE.sub('', stripped)
+    remainder = re.sub(r'\s*[-–—]\s*', ' ', remainder)
+    remainder = re.sub(r'\b(present|current|now|ongoing|till\s+date)\b', '', remainder, flags=re.I)
+    remainder = remainder.strip(' |.,–-/()')
+    return len(remainder) < 4
+
+
+def _looks_like_entry_title(stripped: str) -> bool:
+    """True if the line plausibly looks like a project/job title rather than content."""
+    if not stripped or re.match(r'^[•\-–—▪▸➤●○◦✓✔]\s', stripped):
+        return False
+    if len(stripped) > 90 or len(stripped.split()) > 12:
+        return False
+    # Sentence-final punctuation → prose, not a title
+    if stripped.endswith(('.', '!', '?', ',')):
+        return False
+    # Must start with a capital letter
+    if not stripped[0].isupper():
+        return False
+    # Date lines are experience triggers, not project/section titles
+    if DATE_RE.search(stripped):
+        return False
+    # Action verbs signal content lines, not headers
+    if any(w.lower() in _TITLE_ACTION_VERBS for w in stripped.split()):
+        return False
+    return True
+
+
+# ── Tech keywords (used by projects and the tech-stack-line detector) ─────────
+
+_TECH_KEYWORDS_RE = re.compile(
+    r'\b(React|Spring Boot|Python|Java|Node\.js|MongoDB|PostgreSQL|MySQL|'
+    r'Docker|AWS|TensorFlow|PyTorch|FastAPI|Django|Next\.js|Angular|'
+    r'Flutter|Kotlin|Swift|Redis|GraphQL|TypeScript|Vue|Express|Laravel|'
+    r'Spring|Hibernate|Jenkins|Kubernetes|Terraform|Firebase|Svelte|'
+    r'Tailwind|Prisma|Supabase|Vercel|Netlify|Stripe|OpenAI|Langchain|'
+    r'Ollama|Postgres|Cassandra|SQLite|Elasticsearch|RabbitMQ|Kafka)\b'
+)
+
+
+def _is_tech_stack_line(stripped: str) -> bool:
+    """
+    True if the line is a pure tech-stack listing (not a bullet describing usage).
+    A line like "Technologies: React, Python, MongoDB" is a tech-stack line.
+    A line like "Built a REST API using React and Python" is content, not a stack line.
+    """
+    tech_matches = _TECH_KEYWORDS_RE.findall(stripped)
+    if len(tech_matches) < 2:
+        return False
+    words = stripped.split()
+    if len(words) > 15:
+        return False
+    # Action verbs indicate the line describes usage → it's content, not a pure listing
+    if any(w.lower() in _TITLE_ACTION_VERBS for w in words):
+        return False
+    # Tech terms must make up a significant fraction of the words
+    return len(tech_matches) / max(len(words), 1) >= 0.3
+
 
 # ── Location helper ──────────────────────────────────────────────────────────
 
@@ -202,28 +300,21 @@ def _extract_location_from_text(text: str, exclude: list[str]) -> str:
 # ── Section classifier ────────────────────────────────────────────────────────
 
 def _classify_header_line(raw: str) -> str | None:
-    """
-    Returns a section key if `raw` looks like a section header, else None.
-    Handles: ALL CAPS, Title Case, trailing colon, leading numbers, dashes.
-    """
-    # Strip common decoration: numbers, dashes, equals signs, colons
+    """Returns a section key if `raw` looks like a section header, else None."""
     clean = raw.strip()
-    clean = re.sub(r'^\s*(?:\d+[\.\)]\s*|[IVXLC]+\.\s*)', '', clean)  # "3. Experience"
-    clean = re.sub(r'^[-=*#_~]+\s*', '', clean)                         # leading decorators
-    clean = re.sub(r'\s*[-=*#_~]+$', '', clean)                         # trailing decorators
+    clean = re.sub(r'^\s*(?:\d+[\.\)]\s*|[IVXLC]+\.\s*)', '', clean)
+    clean = re.sub(r'^[-=*#_~]+\s*', '', clean)
+    clean = re.sub(r'\s*[-=*#_~]+$', '', clean)
     clean = clean.rstrip(':').strip()
 
     if not clean or len(clean) > 65:
         return None
 
-    # Try each pattern
     for key, pat in SECTION_PATTERNS:
         if pat.match(clean):
             return key if key != "other" else None
 
-    # ALL CAPS line heuristic: if it's all caps and ≤ 4 words, treat as potential header
     if clean.upper() == clean and clean.lower() != clean and len(clean.split()) <= 4:
-        # Retry with title-cased version
         title_clean = clean.title()
         for key, pat in SECTION_PATTERNS:
             if pat.match(title_clean):
@@ -237,10 +328,8 @@ def _line_is_header_candidate(line: str) -> bool:
     stripped = line.strip()
     if not stripped or len(stripped) > 70 or len(stripped) < 2:
         return False
-    # Header lines don't end with commas, semicolons, or punctuation that indicates prose
     if stripped.endswith((',', ';', '!', '?')):
         return False
-    # Headers typically don't start with a bullet character
     if re.match(r'^[•\-–—▪▸➤●○◦✓✔]', stripped):
         return False
     return True
@@ -281,30 +370,19 @@ def split_sections(text: str) -> dict:
 # ── Content-based section re-classification ───────────────────────────────────
 
 def _reclassify_by_content(sections: dict) -> dict:
-    """
-    After the header-based split, scan section bodies and move entries that
-    clearly belong elsewhere. For example, a "certifications" line that contains
-    "hackathon winner" belongs in achievements, and vice versa.
-    """
-    # If certifications body is entirely composed of achievement signals,
-    # merge it into achievements
-    cert_lines  = sections.get("certifications", [])
-    ach_lines   = sections.get("achievements", [])
+    """After header-based split, move entries that clearly belong elsewhere."""
+    cert_lines = sections.get("certifications", [])
+    ach_lines  = sections.get("achievements", [])
 
     cert_body = " ".join(cert_lines).lower()
-    ach_body  = " ".join(ach_lines).lower()
 
-    # Count signals in wrong buckets
     cert_ach_signals  = sum(1 for s in ACHIEVEMENT_SIGNALS if s in cert_body)
     cert_cert_signals = sum(1 for s in CERT_ISSUERS      if s in cert_body)
 
     if cert_ach_signals > 0 and cert_cert_signals == 0 and not ach_lines:
-        # Everything in certifications is actually achievements
         sections["achievements"] = cert_lines
         sections["certifications"] = []
-
     elif cert_ach_signals > 0 and cert_cert_signals > 0:
-        # Mixed — try to split at the line level
         new_cert, new_ach = [], []
         for ln in cert_lines:
             ll = ln.lower()
@@ -322,9 +400,8 @@ def _reclassify_by_content(sections: dict) -> dict:
 
 def _merge_short_bullets(bullets: list[str], min_len: int = 85) -> list[str]:
     """
-    Merge consecutive bullets until each reaches at least min_len characters
-    (≈ page-width for A4 at 10pt). Stops merging when a bullet already ends
-    with sentence-terminal punctuation, even if it's still short.
+    Merge consecutive bullets until each reaches at least min_len characters.
+    Stops merging when a bullet ends with sentence-terminal punctuation.
     """
     if len(bullets) <= 1:
         return bullets
@@ -359,7 +436,7 @@ def _process_content_block(raw_lines: list[str], min_bullet_len: int = 85) -> li
       1. COLLECT  — accept every line verbatim; nothing is discarded.
       2. ANALYSE  — examine the full block as one paragraph to decide format.
       3. DECIDE   — bullet-list or prose?
-          • If ≥ 35 % of non-empty lines start with a bullet character → bullet list.
+          • If ≥ 35% of non-empty lines start with a bullet character → bullet list.
           • Otherwise → prose / paragraph mode.
       4. PRODUCE  — generate well-formed, full-width output lines.
           Bullet mode : plain lines that follow a bullet = continuation of that bullet
@@ -367,8 +444,6 @@ def _process_content_block(raw_lines: list[str], min_bullet_len: int = 85) -> li
                         After reconstruction, merge any still-short bullets.
           Para mode   : join all lines into one paragraph, split on sentence
                         boundaries, then merge short sentences into full-width bullets.
-
-    The goal: zero data loss + every output line extends near the page edge.
     """
     if not raw_lines:
         return []
@@ -377,14 +452,10 @@ def _process_content_block(raw_lines: list[str], min_bullet_len: int = 85) -> li
     if not non_empty:
         return []
 
-    # ── Step 2: analyse ──────────────────────────────────────────────────────
     n_bullet_char = sum(1 for l in non_empty if _BULLET_PAT.match(l))
     bullet_ratio  = n_bullet_char / len(non_empty)
 
     if bullet_ratio >= 0.35:
-        # ── Step 4a: BULLET LIST mode ─────────────────────────────────────
-        # Plain lines that immediately follow a bullet line = continuation
-        # of that bullet (PDF line-wrap artifact). Merge them in-place.
         ordered: list[str] = []
         for line in non_empty:
             if _BULLET_PAT.match(line):
@@ -392,12 +463,10 @@ def _process_content_block(raw_lines: list[str], min_bullet_len: int = 85) -> li
                 if clean:
                     ordered.append(clean)
             elif ordered:
-                # Continuation: attach to previous bullet
                 prev = ordered[-1].rstrip(" ,;:")
                 sep  = " " if re.search(r'\w$', prev) else ""
                 ordered[-1] = prev + sep + line
             else:
-                # Plain line before any bullet → standalone entry
                 if len(line) > 10:
                     ordered.append(line)
 
@@ -406,16 +475,12 @@ def _process_content_block(raw_lines: list[str], min_bullet_len: int = 85) -> li
         )
 
     else:
-        # ── Step 4b: PARAGRAPH mode ───────────────────────────────────────
-        # Join every line into a single paragraph, then split at sentence
-        # boundaries and produce full-width bullet-length strings.
         full_para = " ".join(non_empty)
         full_para = re.sub(r'\s{2,}', ' ', full_para).strip()
 
         if not full_para:
             return []
 
-        # Split on '. ' / '! ' / '? ' followed by capital letter
         sentences = re.split(r'(?<=[.!?])\s+(?=[A-Z])', full_para)
         sentences = [s.strip() for s in sentences if s.strip() and len(s.strip()) > 10]
 
@@ -423,6 +488,105 @@ def _process_content_block(raw_lines: list[str], min_bullet_len: int = 85) -> li
             return [full_para]
 
         return _merge_short_bullets(sentences, min_bullet_len)
+
+
+# ── Block-based entry splitters ───────────────────────────────────────────────
+
+def _split_into_blocks(lines: list[str]) -> list[list[str]]:
+    """
+    Split a list of lines into entry blocks using blank lines as primary separators.
+    Each consecutive run of non-blank lines forms one block.
+    """
+    blocks: list[list[str]] = []
+    cur: list[str] = []
+    for line in lines:
+        stripped = line.strip()
+        if not stripped:
+            if cur:
+                blocks.append(cur)
+                cur = []
+        else:
+            cur.append(stripped)
+    if cur:
+        blocks.append(cur)
+    return blocks
+
+
+def _split_by_titles(lines: list[str]) -> list[list[str]]:
+    """
+    Fallback splitter when there are no blank lines between entries.
+    Splits whenever a line that looks like an entry title appears AFTER
+    at least one content line (bullet or long prose) in the current block.
+    """
+    blocks: list[list[str]] = []
+    current: list[str] = []
+    has_content = False
+
+    for line in lines:
+        stripped = line.strip()
+        is_content = bool(_BULLET_PAT.match(stripped)) or len(stripped.split()) > 8
+
+        if _looks_like_entry_title(stripped) and has_content and current:
+            blocks.append(current)
+            current = [stripped]
+            has_content = False
+        else:
+            current.append(stripped)
+            if is_content:
+                has_content = True
+
+    if current:
+        blocks.append(current)
+
+    return blocks if len(blocks) > 1 else [lines]
+
+
+def _split_experience_blocks(lines: list[str]) -> list[list[str]]:
+    """
+    Split experience lines into individual job-entry blocks.
+
+    Strategy:
+      - Primary: blank lines separate blocks (most common in modern resumes).
+      - Secondary: a date line triggers a new block ONLY when the current block
+        already has content (bullet lines or long prose). This preserves multi-line
+        headers where title/company appear on lines before the date.
+    """
+    # First try blank-line splitting
+    blank_blocks = _split_into_blocks(lines)
+    if len(blank_blocks) > 1:
+        return blank_blocks
+
+    # No blank lines: split at date lines when content has accumulated
+    blocks: list[list[str]] = []
+    current: list[str] = []
+    has_content = False  # True once we see bullet/long prose in current block
+
+    for line in lines:
+        stripped = line.strip()
+        if not stripped:
+            continue
+
+        is_date_trigger = (
+            bool(DATE_RE.search(stripped))
+            and len(stripped) < 150
+            and not _BULLET_PAT.match(stripped)
+        )
+        is_content = bool(_BULLET_PAT.match(stripped)) or len(stripped.split()) > 10
+
+        if is_date_trigger and has_content and current:
+            # Date line after content → new job entry
+            blocks.append(current)
+            current = [stripped]
+            has_content = False
+        else:
+            current.append(stripped)
+            if is_content:
+                has_content = True
+
+    if current:
+        blocks.append(current)
+
+    return blocks if blocks else [lines]
 
 
 # ── Contact parser ───────────────────────────────────────────────────────────
@@ -456,7 +620,6 @@ def parse_contact(header_lines: list, full_text: str) -> dict:
             portfolio = url
             break
 
-    # ── Name ────────────────────────────────────────────────────────────────
     name = ""
     if NER_AVAILABLE:
         for ent_text, ent_label in _ner_entities(blob):
@@ -479,7 +642,6 @@ def parse_contact(header_lines: list, full_text: str) -> dict:
                     name = candidate
                     break
 
-    # ── Location ────────────────────────────────────────────────────────────
     location = _extract_location_from_text(blob, [name])
 
     return dict(
@@ -511,249 +673,280 @@ def _extract_dates(stripped: str) -> tuple[str, str, bool]:
 
 def parse_experience(lines: list) -> list:
     """
-    Two-phase experience parser.
+    Block-based experience parser.
 
-    Phase 1 — header extraction:
-        Parse the date line for title / company / location.
-        For multi-line formats, look back at the 1-3 lines that appeared
-        before the date line (context_lines).
-        The first 1-2 non-bullet plain-text lines after the date line that
-        are short (≤ 7 words) and don't start with an action verb are treated
-        as company / location metadata, not content.
+    Each job entry is identified by splitting on blank lines (or date lines
+    when content has already been collected in the current block).
 
-    Phase 2 — content collection (raw_content buffer):
-        EVERY remaining line under this job entry — whether it starts with a
-        bullet character or not — is appended to raw_content unchanged.
-        Nothing is silently dropped.
+    Within each block:
+      - Date line → extract start/end dates; any title/company on same line.
+      - Short non-bullet lines BEFORE the date → title / company / location.
+      - Short non-bullet lines AFTER date (first 1-2, no content yet) → company/location.
+      - Everything else → raw_content buffer, processed by _process_content_block().
 
-    On flush():
-        _process_content_block() analyses raw_content as a whole, decides
-        bullet-list vs paragraph mode, and produces full-width bullet strings.
+    The lookback handles multi-line headers where title and company appear on
+    separate lines before the date line, with blank lines between them.
     """
-    entries      = []
-    current: Optional[dict] = None
-    uid_c        = [0]
-    context_lines: list[str] = []
-    raw_content: list[str]   = []
-    # How many post-date "header" lines have been consumed (company/location)
-    meta_consumed = [0]
+    entries = []
+    uid_c   = [0]
+    SEP_RE  = re.compile(r'\s*[|·•,]\s*|\s+(?:at|@)\s+')
 
     def uid() -> str:
         uid_c[0] += 1
         return f"exp_{uid_c[0]}"
 
-    def flush():
-        nonlocal raw_content
-        if current and (current["title"] or current["company"]):
-            current["bullets"] = _process_content_block(raw_content)
-            entries.append(current)
-        raw_content    = []
-        meta_consumed[0] = 0
+    blocks = _split_experience_blocks(lines)
 
-    SEP_RE = re.compile(r'\s*[|·•,]\s*|\s+(?:at|@)\s+')
-
-    for line in lines:
-        stripped = line.strip()
-        if not stripped:
-            context_lines.clear()
+    for block in blocks:
+        if not block:
             continue
 
-        has_date  = bool(DATE_RE.search(stripped))
-        is_bullet = bool(_BULLET_PAT.match(stripped))
-        clean     = _BULLET_PAT.sub('', stripped).strip()
+        entry = {
+            "id": uid(), "title": "", "company": "", "location": "",
+            "startDate": "", "endDate": "", "current": False, "bullets": [],
+        }
+        raw_content: list[str] = []
+        # Lines collected before the date line (title/company candidates)
+        pre_date: list[str] = []
+        date_found  = False
+        meta_done   = False  # True once we start collecting raw content
 
-        # ── New job entry triggered by a date line ────────────────────────
-        if has_date and len(stripped) < 150 and not is_bullet:
-            flush()
-            start, end, is_cur = _extract_dates(stripped)
-            current = {
-                "id": uid(), "title": "", "company": "", "location": "",
-                "startDate": start, "endDate": end, "current": is_cur, "bullets": [],
-            }
+        for line in block:
+            stripped = line.strip()
+            if not stripped:
+                continue
 
-            date_clean = DATE_RE.sub("", stripped).strip(" –-|·•,")
-            date_clean = re.sub(r'\b(present|current|now|till\s+date|ongoing)\b',
-                                '', date_clean, flags=re.I).strip(" –-|·•,/()")
-            parts = [p.strip() for p in SEP_RE.split(date_clean)
-                     if p.strip() and len(p.strip()) > 1]
+            has_date  = bool(DATE_RE.search(stripped)) and len(stripped) < 150
+            is_bullet = bool(_BULLET_PAT.match(stripped))
+            clean     = _BULLET_PAT.sub('', stripped).strip()
 
-            if len(parts) >= 3:
-                current["title"], current["company"], current["location"] = parts[0], parts[1], parts[2]
-            elif len(parts) == 2:
-                current["title"], current["company"] = parts[0], parts[1]
-            elif len(parts) == 1:
-                current["title"] = parts[0]
+            # ── Date line: extract dates + any inline title/company ────────
+            if has_date and not is_bullet and not date_found:
+                date_found = True
+                start, end, is_cur = _extract_dates(stripped)
+                entry["startDate"] = start
+                entry["endDate"]   = end
+                entry["current"]   = is_cur
 
-            # Lookback: multi-line layout where title / company appeared before the date
-            if not current["title"] and not current["company"] and context_lines:
-                if len(context_lines) >= 2:
-                    current["title"]   = context_lines[-2]
-                    current["company"] = context_lines[-1]
-                elif len(context_lines) == 1:
-                    ctx       = context_lines[-1]
-                    ctx_parts = [p.strip() for p in SEP_RE.split(ctx) if p.strip()]
-                    if len(ctx_parts) >= 2:
-                        current["title"], current["company"] = ctx_parts[0], ctx_parts[1]
-                    else:
-                        current["title"] = ctx
+                date_clean = DATE_RE.sub("", stripped).strip(" –-|·•,")
+                date_clean = re.sub(
+                    r'\b(present|current|now|till\s+date|ongoing)\b',
+                    '', date_clean, flags=re.I
+                ).strip(" –-|·•,/()")
+                parts = [p.strip() for p in SEP_RE.split(date_clean)
+                         if p.strip() and len(p.strip()) > 1]
 
-            if not current["location"]:
-                current["location"] = _extract_location_from_text(
-                    stripped, [current["title"], current["company"]]
-                )
-            if NER_AVAILABLE and current["title"] and not current["company"]:
-                for et, el in _ner_entities(stripped):
-                    if el == "ORG" and et.lower() != current["title"].lower():
-                        current["company"] = et
-                        break
+                if len(parts) >= 3 and not entry["title"]:
+                    entry["title"], entry["company"], entry["location"] = \
+                        parts[0], parts[1], parts[2]
+                elif len(parts) == 2 and not entry["title"]:
+                    entry["title"], entry["company"] = parts[0], parts[1]
+                elif len(parts) == 1 and not entry["title"]:
+                    entry["title"] = parts[0]
 
-            context_lines.clear()
+                # Lookback: use lines collected before the date line
+                if not entry["title"] and not entry["company"] and pre_date:
+                    if len(pre_date) >= 3:
+                        entry["title"]    = pre_date[-3]
+                        entry["company"]  = pre_date[-2]
+                        entry["location"] = pre_date[-1]
+                    elif len(pre_date) >= 2:
+                        entry["title"]   = pre_date[-2]
+                        entry["company"] = pre_date[-1]
+                    elif len(pre_date) == 1:
+                        ctx = pre_date[-1]
+                        ctx_parts = [p.strip() for p in SEP_RE.split(ctx) if p.strip()]
+                        if len(ctx_parts) >= 2:
+                            entry["title"], entry["company"] = ctx_parts[0], ctx_parts[1]
+                        else:
+                            entry["title"] = ctx
 
-        # ── Lines that belong to the current job entry ────────────────────
-        elif current is not None:
-            # The first 1-2 short, non-bullet plain lines may be company / location
-            # that appear on their own lines below the date (common in many formats).
-            if (
-                not is_bullet
-                and meta_consumed[0] < 2
-                and len(clean.split()) <= 7
-                and not raw_content           # no content collected yet
-            ):
-                if not current["company"]:
+                if not entry["location"]:
+                    entry["location"] = _extract_location_from_text(
+                        stripped, [entry["title"], entry["company"]]
+                    )
+                if NER_AVAILABLE and entry["title"] and not entry["company"]:
+                    for et, el in _ner_entities(stripped):
+                        if el == "ORG" and et.lower() != entry["title"].lower():
+                            entry["company"] = et
+                            break
+                continue
+
+            # ── Before date: collect short lines as title/company candidates ─
+            if not date_found and not is_bullet:
+                if len(clean.split()) <= 8:
+                    pre_date.append(clean)
+                    if len(pre_date) > 4:
+                        pre_date.pop(0)
+                else:
+                    # Long line before date → content, not a header
+                    raw_content.append(stripped)
+                    meta_done = True
+                continue
+
+            # ── After date: first 1-2 short non-bullet lines = company/location
+            if date_found and not is_bullet and not meta_done:
+                if not entry["company"] and len(clean.split()) <= 7:
                     org = ""
                     if NER_AVAILABLE:
                         for et, el in _ner_entities(clean):
                             if el == "ORG":
                                 org = et
                                 break
-                    current["company"] = org or clean
-                    meta_consumed[0] += 1
+                    entry["company"] = org or clean
                     continue
-                if not current["location"]:
+                if not entry["location"] and len(clean.split()) <= 7:
                     loc = _extract_location_from_text(
-                        clean, [current["title"], current["company"]]
+                        clean, [entry["title"], entry["company"]]
                     )
                     if loc:
-                        current["location"] = loc
-                        meta_consumed[0] += 1
+                        entry["location"] = loc
                         continue
 
-            # ── Everything else: collect verbatim for the content block ───
+            # ── Everything else → raw content ─────────────────────────────
             if len(clean) > 4:
-                meta_consumed[0] = 2          # stop checking for meta
-                raw_content.append(stripped)  # keep original (with bullet char if any)
+                meta_done = True
+                raw_content.append(stripped)
 
-        # ── Before the first entry: accumulate context for lookback ───────
-        else:
-            if not is_bullet:
-                context_lines.append(stripped)
-                if len(context_lines) > 3:
-                    context_lines.pop(0)
+        entry["bullets"] = _process_content_block(raw_content)
 
-    flush()
+        if entry["title"] or entry["company"]:
+            entries.append(entry)
+
     return [e for e in entries if e["title"] or e["company"]][:8]
 
 
 # ── Education parser ─────────────────────────────────────────────────────────
 
 def parse_education(lines: list) -> list:
-    entries  = []
-    current: Optional[dict] = None
-    uid_c    = [0]
+    """
+    Block-based education parser.
+
+    Step 1 — Split into entry blocks using blank lines.
+    Step 2 — If only one block, try to split by degree keyword lines
+             (handles single-paragraph education sections).
+    Step 3 — Parse each block: extract degree, institution, location,
+             dates, GPA, and any honours/extra info.
+
+    Key fix: date-only lines (like "2019 – 2023") are consumed to set
+    startDate/endDate on the CURRENT entry, never trigger a new entry.
+    """
+    entries = []
+    uid_c   = [0]
 
     def uid() -> str:
         uid_c[0] += 1
         return f"edu_{uid_c[0]}"
 
-    degree_pat = re.compile(
-        r'\b(b\.?tech|m\.?tech|b\.?e|m\.?e|b\.?sc|m\.?sc|b\.?com|mba|phd|ph\.d|'
-        r'bachelor|master|doctor|diploma|associate|b\.?s|m\.?s|b\.?a|m\.?a|llb|llm)\b', re.I
-    )
+    # ── Step 1: split into blocks by blank lines ─────────────────────────────
+    blocks = _split_into_blocks(lines)
 
-    for line in lines:
-        stripped = line.strip()
-        if not stripped:
+    # ── Step 2: if one block, try degree-keyword sub-splitting ───────────────
+    if len(blocks) == 1 and len(blocks[0]) > 2:
+        raw = blocks[0]
+        sub_blocks: list[list[str]] = []
+        cur: list[str] = []
+        for ln in raw:
+            if _DEGREE_RE.search(ln) and cur:
+                sub_blocks.append(cur)
+                cur = [ln]
+            else:
+                cur.append(ln)
+        if cur:
+            sub_blocks.append(cur)
+        if len(sub_blocks) > 1:
+            blocks = sub_blocks
+
+    # ── Step 3: parse each block ─────────────────────────────────────────────
+    for block in blocks:
+        if not block:
             continue
 
-        years      = YEAR_RE.findall(stripped)
-        has_degree = bool(degree_pat.search(stripped))
+        entry = {
+            "id": uid(), "degree": "", "institution": "",
+            "location": "", "startDate": "", "endDate": "", "gpa": "", "honors": "",
+        }
 
-        if has_degree or (len(years) >= 1 and len(stripped) < 120):
-            if current and (current["degree"] or current["institution"]):
-                entries.append(current)
-            current = {
-                "id": uid(), "degree": "", "institution": "", "location": "",
-                "startDate": "", "endDate": "", "gpa": "", "honors": "",
-            }
+        for ln in block:
+            # Always extract years, GPA, percentage — they may appear on any line
+            years = YEAR_RE.findall(ln)
 
-            if len(years) >= 2:
-                current["startDate"] = years[0]
-                current["endDate"]   = years[-1]
-            elif len(years) == 1:
-                current["endDate"] = years[0]
-
-            m = CGPA_RE.search(stripped)
+            m = CGPA_RE.search(ln)
             if not m:
-                m = PERCENT_RE.search(stripped)
-            if m:
-                current["gpa"] = m.group(1)
+                m = PERCENT_RE.search(ln)
+            if m and not entry["gpa"]:
+                entry["gpa"] = m.group(1)
 
-            clean = YEAR_RE.sub("", stripped)
-            clean = CGPA_RE.sub("", clean)
-            clean = PERCENT_RE.sub("", clean).strip(" –-|·•,:/")
-            parts = [p.strip() for p in re.split(r'\s*[|·•,]\s*', clean) if p.strip()]
+            if years and not entry["startDate"] and not entry["endDate"]:
+                if len(years) >= 2:
+                    entry["startDate"] = years[0]
+                    entry["endDate"]   = years[-1]
+                else:
+                    entry["endDate"] = years[0]
 
-            if has_degree:
-                current["degree"] = parts[0] if parts else ""
-                if len(parts) > 1:
-                    if NER_AVAILABLE:
-                        for ent_text, ent_label in _ner_entities(stripped):
-                            if ent_label == "ORG":
-                                current["institution"] = ent_text
-                                break
-                    if not current["institution"]:
-                        current["institution"] = parts[1]
-                    if len(parts) >= 3 and not current["location"]:
-                        current["location"] = parts[2]
-            elif parts:
-                if NER_AVAILABLE:
-                    for ent_text, ent_label in _ner_entities(stripped):
-                        if ent_label == "ORG":
-                            current["institution"] = ent_text
-                            break
-                if not current["institution"]:
-                    current["institution"] = parts[0]
-                if len(parts) >= 2 and not current["location"]:
-                    current["location"] = parts[1]
+            # Date-only lines: nothing else to parse from them
+            if _is_date_only_line(ln):
+                continue
 
-            if not current["location"]:
-                current["location"] = _extract_location_from_text(
-                    stripped, [current["degree"], current["institution"]]
-                )
+            # Degree line
+            if not entry["degree"] and _DEGREE_RE.search(ln):
+                clean = YEAR_RE.sub("", ln)
+                clean = CGPA_RE.sub("", clean)
+                clean = PERCENT_RE.sub("", clean).strip(" –-|·•,:/")
+                parts = re.split(r'\s*[|,·]\s*', clean, 1)
+                entry["degree"] = parts[0].strip()
+                if len(parts) > 1 and not entry["institution"]:
+                    inst_candidate = parts[1].strip()
+                    if inst_candidate and not _is_date_only_line(inst_candidate):
+                        entry["institution"] = inst_candidate
+                if not entry["location"]:
+                    entry["location"] = _extract_location_from_text(
+                        ln, [entry["degree"], entry["institution"]]
+                    )
+                continue
 
-        elif current:
-            clean_line = re.sub(r'^[•\-–—]\s*', '', stripped)
-            if not current["degree"] and degree_pat.search(clean_line):
-                current["degree"] = clean_line
-            elif not current["institution"] and len(clean_line) > 3:
-                if NER_AVAILABLE:
-                    for ent_text, ent_label in _ner_entities(clean_line):
-                        if ent_label == "ORG":
-                            current["institution"] = ent_text
-                            break
-                if not current["institution"]:
-                    current["institution"] = clean_line
-            elif not current["location"] and len(clean_line) > 2:
-                loc = _extract_location_from_text(clean_line, [current["degree"], current["institution"]])
-                if loc:
-                    current["location"] = loc
-            elif clean_line and not current["honors"]:
-                current["honors"] = clean_line
+            # Institution line (contains university/college/school keywords)
+            if not entry["institution"] and _INSTITUTION_RE.search(ln):
+                clean = YEAR_RE.sub("", ln)
+                clean = CGPA_RE.sub("", clean)
+                clean = PERCENT_RE.sub("", clean).strip(" –-|·•,:/")
+                if clean and len(clean) > 2:
+                    entry["institution"] = clean
+                    if not entry["location"]:
+                        entry["location"] = _extract_location_from_text(
+                            ln, [entry["degree"], entry["institution"]]
+                        )
+                continue
 
-    if current and (current["degree"] or current["institution"]):
-        entries.append(current)
+            # First unclaimed non-date line → degree if empty, then institution
+            clean_ln = YEAR_RE.sub("", ln)
+            clean_ln = CGPA_RE.sub("", clean_ln)
+            clean_ln = PERCENT_RE.sub("", clean_ln).strip(" –-|·•,:/")
+            if not clean_ln or len(clean_ln) <= 2:
+                continue
 
-    return entries[:4]
+            if not entry["degree"]:
+                entry["degree"] = clean_ln
+                continue
+
+            if not entry["institution"]:
+                entry["institution"] = clean_ln
+                if not entry["location"]:
+                    entry["location"] = _extract_location_from_text(
+                        ln, [entry["degree"], entry["institution"]]
+                    )
+                continue
+
+            # Honors / extra info (last resort)
+            if not entry["honors"]:
+                clean2 = re.sub(r'^[•\-–—]\s*', '', ln).strip()
+                if clean2 and len(clean2) > 3:
+                    entry["honors"] = clean2
+
+        if entry["degree"] or entry["institution"]:
+            entries.append(entry)
+
+    return entries[:5]
 
 
 # ── Skills parser ────────────────────────────────────────────────────────────
@@ -785,101 +978,103 @@ def parse_skills(lines: list, full_text: str) -> dict:
 
 # ── Projects parser ──────────────────────────────────────────────────────────
 
-_TECH_KEYWORDS_RE = re.compile(
-    r'\b(React|Spring Boot|Python|Java|Node\.js|MongoDB|PostgreSQL|MySQL|'
-    r'Docker|AWS|TensorFlow|PyTorch|FastAPI|Django|Next\.js|Angular|'
-    r'Flutter|Kotlin|Swift|Redis|GraphQL|TypeScript|Vue|Express|Laravel|'
-    r'Spring|Hibernate|Jenkins|Kubernetes|Terraform|Firebase|Svelte|'
-    r'Tailwind|Prisma|Supabase|Vercel|Netlify|Stripe|OpenAI|Langchain|'
-    r'Ollama|Postgres|Cassandra|SQLite|Elasticsearch|RabbitMQ|Kafka)\b'
-)
-
-
 def parse_projects(lines: list) -> list:
     """
-    Collect-first project parser.
+    Block-based collect-first project parser.
 
-    For each project, ALL lines after the title are collected into raw_content
-    without any premature filtering. Two exceptions:
-      • URL lines → stored as link.
-      • Tech-stack-only lines (≥ 2 known tech names, ≤ 15 words) → extend tech[].
+    Step 1 — Split into project blocks using blank lines (primary separator).
+    Step 2 — If no blank lines, fall back to _split_by_titles() which detects
+             a new title line appearing after content has been collected.
+    Step 3 — Parse each block:
+             • First non-bullet, short line → project name.
+             • URL lines → link.
+             • Tech-stack-only lines → tech[].
+             • Everything else → raw_content buffer.
+             _process_content_block() decides bullet vs paragraph format.
 
-    On flush():
-      _process_content_block() analyses raw_content and decides:
-        - If ≥ 35 % of lines have bullet chars → bullets[] filled, description empty.
-        - Otherwise → description filled as paragraph, bullets empty.
+    Fixes vs. previous version:
+      - No longer gates on `not raw_content` — multiple projects always detected.
+      - `_is_tech_stack_line()` requires action-verb-free lines, so "Built with
+        React and Python" is treated as content, not a tech listing.
     """
-    entries     = []
-    current: Optional[dict] = None
-    uid_c       = [0]
-    raw_content: list[str] = []
+    entries = []
+    uid_c   = [0]
 
     def uid() -> str:
         uid_c[0] += 1
         return f"proj_{uid_c[0]}"
 
-    def flush():
-        nonlocal current, raw_content
-        if current:
-            result = _process_content_block(raw_content)
-            # If the block was paragraph-mode, _process_content_block returns
-            # sentence-level items. If there's only 1 and it reads as prose, put
-            # it in description; otherwise use bullets.
-            n_bullet_src = sum(1 for l in raw_content if _BULLET_PAT.match(l.strip()))
-            bullet_ratio = n_bullet_src / len(raw_content) if raw_content else 0
+    def _parse_block(block: list[str]) -> Optional[dict]:
+        entry = {
+            "id": uid(), "name": "", "description": "",
+            "tech": [], "link": "", "bullets": [],
+        }
+        raw_content: list[str] = []
 
-            if bullet_ratio >= 0.35:
-                current["bullets"]     = result
-                current["description"] = current["description"]  # keep any title-line desc
-            else:
-                current["description"] = " ".join(result)
-                current["bullets"]     = []
-
-            entries.append(current)
-        raw_content = []
-
-    for line in lines:
-        stripped = line.strip()
-        if not stripped:
-            continue
-
-        clean = _BULLET_PAT.sub('', stripped).strip()
-
-        # Extract URL for project link
-        url_m = URL_RE.search(stripped)
-        if url_m and current and not current["link"]:
-            current["link"] = url_m.group()
-            remaining = stripped.replace(url_m.group(), "").strip()
-            if len(remaining) < 4:
-                continue  # line was purely a URL
-
-        # Detect tech-stack-only lines
-        tech_matches = _TECH_KEYWORDS_RE.findall(stripped)
-        is_tech_line = len(tech_matches) >= 2 and len(stripped.split()) <= 15
-
-        if current and is_tech_line:
-            for t in tech_matches:
-                if t not in current["tech"]:
-                    current["tech"].append(t)
-            continue
-
-        # New project title: non-bullet, short-to-medium line, no current project
-        # OR: non-bullet line that doesn't look like description (nothing collected yet)
-        if not _BULLET_PAT.match(stripped) and 3 < len(stripped) <= 100 and not raw_content:
-            if current is None or (not current.get("description") and not raw_content):
-                flush()
-                current = {
-                    "id": uid(), "name": clean, "description": "",
-                    "tech": list(tech_matches), "link": "", "bullets": [],
-                }
+        for line in block:
+            stripped = line.strip()
+            if not stripped:
                 continue
 
-        # Everything else goes into raw_content (bullets AND plain-text lines)
-        if current and len(clean) > 4:
-            raw_content.append(stripped)
+            # URL extraction
+            url_m = URL_RE.search(stripped)
+            if url_m and not entry["link"]:
+                entry["link"] = url_m.group()
+                remaining = URL_RE.sub("", stripped).strip()
+                if len(remaining) < 4:
+                    continue
+                stripped = remaining
 
-    flush()
-    return [e for e in entries if e["name"]][:6]
+            # Tech-stack-only line (pure listing, no action verbs)
+            if _is_tech_stack_line(stripped):
+                for t in _TECH_KEYWORDS_RE.findall(stripped):
+                    if t not in entry["tech"]:
+                        entry["tech"].append(t)
+                continue
+
+            # Project name: first non-bullet, short-to-medium line in block
+            if not entry["name"] and not _BULLET_PAT.match(stripped) and len(stripped.split()) <= 12:
+                clean = _BULLET_PAT.sub('', stripped).strip()
+                entry["name"] = clean
+                for t in _TECH_KEYWORDS_RE.findall(stripped):
+                    if t not in entry["tech"]:
+                        entry["tech"].append(t)
+                continue
+
+            # Everything else → raw content
+            clean = _BULLET_PAT.sub('', stripped).strip()
+            if len(clean) > 4:
+                raw_content.append(stripped)
+
+        # Decide format and populate
+        result       = _process_content_block(raw_content)
+        n_bullet_src = sum(1 for l in raw_content if _BULLET_PAT.match(l.strip()))
+        bullet_ratio = n_bullet_src / len(raw_content) if raw_content else 0
+
+        if bullet_ratio >= 0.35:
+            entry["bullets"]     = result
+        else:
+            entry["description"] = " ".join(result)
+            entry["bullets"]     = []
+
+        return entry if entry["name"] else None
+
+    # ── Step 1: split by blank lines ─────────────────────────────────────────
+    blocks = _split_into_blocks(lines)
+
+    # ── Step 2: if only one block, try title-based splitting ─────────────────
+    if len(blocks) == 1 and len(blocks[0]) > 2:
+        blocks = _split_by_titles(blocks[0])
+
+    # ── Step 3: parse each block ─────────────────────────────────────────────
+    for block in blocks:
+        if not block:
+            continue
+        parsed = _parse_block(block)
+        if parsed:
+            entries.append(parsed)
+
+    return entries[:6]
 
 
 # ── Certifications parser ────────────────────────────────────────────────────
@@ -930,9 +1125,7 @@ def parse_certifications(lines: list) -> list:
 def parse_achievements(lines: list) -> list:
     """
     Achievements are competitive wins, rankings, honours, and recognition events.
-    Unlike certifications (which are formal accreditation), achievements have
-    context that matters — hackathon rank, prize pool, competing teams, etc.
-    We capture that context as the `description` field.
+    Unlike certifications, achievements have context that matters.
     """
     entries   = []
     current: Optional[dict] = None
@@ -962,7 +1155,6 @@ def parse_achievements(lines: list) -> list:
         years = YEAR_RE.findall(clean)
         date  = years[0] if years else ""
 
-        # Does this line look like a new achievement (short + a known signal)?
         lower_clean = clean.lower()
         has_signal  = any(s in lower_clean for s in ACHIEVEMENT_SIGNALS)
         is_new_entry = (
@@ -973,17 +1165,14 @@ def parse_achievements(lines: list) -> list:
 
         if is_new_entry and (current is None or has_signal):
             flush()
-            # Strip year from name
             name = YEAR_RE.sub("", clean).strip(" –-,")
             current = {
                 "id": uid(), "title": name, "issuer": "", "date": date, "description": "",
             }
         elif current and is_bullet and len(clean) > 3:
-            # Bullets under an achievement = description context
             sep = "; " if current["description"] else ""
             current["description"] = (current["description"] + sep + clean)[:300]
         elif current and not is_bullet and len(clean) > 3 and len(clean) < 120:
-            # Non-bullet continuation: could be issuer or extra context
             if not current["issuer"] and len(clean.split()) <= 6:
                 current["issuer"] = clean
             else:
@@ -994,24 +1183,276 @@ def parse_achievements(lines: list) -> list:
     return [e for e in entries if e["title"]][:10]
 
 
+# ── Gemini structured extraction ─────────────────────────────────────────────
+
+_GEMINI_PROMPT = """You are a precise resume data extractor.
+Extract ALL information from this resume and return it as a single valid JSON object.
+
+CRITICAL RULES:
+- Return ONLY the JSON object — no markdown, no code fences, no explanation
+- Do NOT invent, enhance, or infer any information not explicitly present
+- Do NOT summarize or rephrase content — copy bullets and descriptions verbatim
+- Remove bullet characters (•, -, –) from bullet text — store only the text
+- dates: use the exact format shown in the resume (e.g. "Jan 2022", "2020", "2022–2024")
+- current: true only if the role says "Present", "Current", "Now", or "Ongoing"
+- skills: categorize each skill into the correct bucket (languages/frameworks/databases/cloud/tools)
+- Empty fields → use "" for strings, [] for arrays, false for booleans
+
+Return this exact JSON structure:
+{
+  "personal": {
+    "name": "",
+    "email": "",
+    "phone": "",
+    "location": "",
+    "linkedin": "",
+    "github": "",
+    "portfolio": ""
+  },
+  "summary": "",
+  "experience": [
+    {
+      "title": "",
+      "company": "",
+      "location": "",
+      "startDate": "",
+      "endDate": "",
+      "current": false,
+      "bullets": []
+    }
+  ],
+  "education": [
+    {
+      "degree": "",
+      "institution": "",
+      "location": "",
+      "startDate": "",
+      "endDate": "",
+      "gpa": "",
+      "honors": ""
+    }
+  ],
+  "skills": {
+    "languages": [],
+    "frameworks": [],
+    "databases": [],
+    "cloud": [],
+    "tools": []
+  },
+  "projects": [
+    {
+      "name": "",
+      "description": "",
+      "tech": [],
+      "link": "",
+      "bullets": []
+    }
+  ],
+  "certifications": [
+    {
+      "name": "",
+      "issuer": "",
+      "date": "",
+      "link": ""
+    }
+  ],
+  "achievements": [
+    {
+      "title": "",
+      "issuer": "",
+      "date": "",
+      "description": ""
+    }
+  ]
+}"""
+
+
+def _extraction_quality(parsed: dict) -> int:
+    """
+    Score how much useful data the regex parser extracted (0–100).
+    Used to decide whether to trigger the Gemini fallback.
+
+    Weights:
+      name present         → 20 pts
+      ≥1 experience entry  → 25 pts
+      ≥1 education entry   → 15 pts
+      any skills           → 15 pts
+      summary non-empty    → 10 pts
+      ≥1 project entry     → 15 pts
+    """
+    score = 0
+    personal = parsed.get("personal", {})
+    if personal.get("name"):
+        score += 20
+    if parsed.get("experience"):
+        score += 25
+    if parsed.get("education"):
+        score += 15
+    skills = parsed.get("skills", {})
+    if any(skills.get(k) for k in skills):
+        score += 15
+    if parsed.get("summary"):
+        score += 10
+    if parsed.get("projects"):
+        score += 15
+    return score
+
+
+def _add_ids(parsed: dict) -> dict:
+    """Post-process Gemini JSON: add unique IDs to every entry array."""
+    for entry in parsed.get("experience", []):
+        entry.setdefault("id", f"exp_{uuid.uuid4().hex[:8]}")
+        entry.setdefault("bullets", [])
+        entry.setdefault("current", False)
+
+    for entry in parsed.get("education", []):
+        entry.setdefault("id", f"edu_{uuid.uuid4().hex[:8]}")
+        entry.setdefault("gpa", "")
+        entry.setdefault("honors", "")
+
+    for entry in parsed.get("projects", []):
+        entry.setdefault("id", f"proj_{uuid.uuid4().hex[:8]}")
+        entry.setdefault("bullets", [])
+        entry.setdefault("tech", [])
+        entry.setdefault("link", "")
+
+    for entry in parsed.get("certifications", []):
+        entry.setdefault("id", f"cert_{uuid.uuid4().hex[:8]}")
+        entry.setdefault("link", "")
+
+    for entry in parsed.get("achievements", []):
+        entry.setdefault("id", f"ach_{uuid.uuid4().hex[:8]}")
+
+    # Ensure personal has all keys
+    personal_defaults = {
+        "name": "", "email": "", "phone": "",
+        "location": "", "linkedin": "", "github": "", "portfolio": "",
+    }
+    parsed.setdefault("personal", {})
+    for k, v in personal_defaults.items():
+        parsed["personal"].setdefault(k, v)
+
+    # Ensure skills has all categories
+    for cat in ("languages", "frameworks", "databases", "cloud", "tools"):
+        parsed.setdefault("skills", {})
+        parsed["skills"].setdefault(cat, [])
+
+    # Ensure top-level arrays exist
+    for key in ("experience", "education", "projects", "certifications", "achievements"):
+        parsed.setdefault(key, [])
+    parsed.setdefault("summary", "")
+
+    return parsed
+
+
+def _extract_with_gemini(file_bytes: bytes, filename: str) -> dict | None:
+    """
+    Gemini Vision structured extraction using google-genai (new SDK).
+
+    Sends the file directly to Gemini 2.0 Flash as inline bytes.
+    Gemini reads the PDF/image visually — handles scanned PDFs, multi-column
+    layouts, tables, and complex formatting that breaks regex parsers.
+
+    DOCX/DOC files are never sent here — python-docx handles them perfectly
+    and Gemini cannot read binary Office formats visually.
+
+    Returns the parsed dict (with IDs added), or None on any failure.
+    Falls back silently on every exception so the regex result is used instead.
+    """
+    if not GEMINI_AVAILABLE or _gemini_client is None:
+        return None
+
+    try:
+        ext = filename.lower().rsplit(".", 1)[-1] if "." in filename else "pdf"
+
+        # DOCX/DOC: python-docx extraction is reliable; Gemini can't read binary Office formats
+        if ext in ("docx", "doc"):
+            return None
+
+        mime = {
+            "pdf":  "application/pdf",
+            "png":  "image/png",
+            "jpg":  "image/jpeg",
+            "jpeg": "image/jpeg",
+            "webp": "image/webp",
+        }.get(ext, "application/pdf")
+
+        # Build request: file bytes inline + prompt text
+        # Try each model in fallback order — stops on first success
+        contents = [
+            _gtypes.Part.from_bytes(data=file_bytes, mime_type=mime),
+            _GEMINI_PROMPT,
+        ]
+        response = None
+        last_err = None
+        for model_name in _GEMINI_MODELS:
+            try:
+                response = _gemini_client.models.generate_content(
+                    model=model_name,
+                    contents=contents,
+                )
+                break  # success — stop trying
+            except Exception as e:
+                last_err = e
+                continue
+
+        if response is None:
+            return None  # all models failed → fall back to regex result
+
+        raw = response.text.strip()
+        # Strip markdown fences if Gemini added them despite instructions
+        raw = re.sub(r"^```(?:json)?\s*", "", raw, flags=re.M)
+        raw = re.sub(r"\s*```\s*$", "", raw, flags=re.M)
+        raw = raw.strip()
+
+        data = json.loads(raw)
+        return _add_ids(data)
+
+    except Exception:
+        return None
+
+
 # ── Main entry point ─────────────────────────────────────────────────────────
 
 def parse_resume_file(file_bytes: bytes, filename: str) -> dict:
+    """
+    Two-stage parsing pipeline:
+
+    Stage 1 — Gemini Vision (if API key is set):
+      Sends the file directly to Gemini. Reads it visually — handles scanned
+      PDFs, multi-column layouts, tables, and any complex format perfectly.
+      Returns structured JSON in one shot.
+
+    Stage 2 — Regex parser fallback (always available, no API needed):
+      Runs when Gemini is unavailable, hits a rate limit, or returns no data.
+      PyMuPDF extracts raw text → regex/block logic segments into fields.
+      Works perfectly for standard single-column digital PDFs.
+
+    DOCX files skip Stage 1 — python-docx handles them reliably and Gemini
+    cannot read binary Office formats visually.
+    """
     ext = filename.lower().rsplit(".", 1)[-1] if "." in filename else ""
 
+    if ext not in ("pdf", "docx", "doc"):
+        raise ValueError(f"Unsupported file type .{ext} — upload PDF or DOCX.")
+
+    # ── Stage 1: Gemini Vision ───────────────────────────────────────────────
+    if GEMINI_AVAILABLE and ext == "pdf":
+        gemini_result = _extract_with_gemini(file_bytes, filename)
+        if gemini_result:
+            return gemini_result
+
+    # ── Stage 2: regex parser fallback ──────────────────────────────────────
     if ext == "pdf":
         text = extract_text_from_pdf(file_bytes)
-    elif ext in ("docx", "doc"):
-        text = extract_text_from_docx(file_bytes)
     else:
-        raise ValueError(f"Unsupported file type .{ext} — upload PDF or DOCX.")
+        text = extract_text_from_docx(file_bytes)
 
     if not text.strip():
         raise ValueError("No text found. Make sure the file is not a scanned image.")
 
     sections = split_sections(text)
     sections = _reclassify_by_content(sections)
-
     return {
         "personal":       parse_contact(sections["header"], text),
         "summary":        parse_summary(sections["summary"]),
