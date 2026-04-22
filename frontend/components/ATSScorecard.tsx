@@ -9,10 +9,12 @@ import { matchJD, JDMatchResult } from "@/lib/jdMatcher";
 import { getMissingKeywords, ROLE_LABELS, TargetRole } from "@/lib/ats/keywordDB";
 import { scoreBullet } from "@/lib/ats/bulletScorer";
 import { getBenchmarkText, getBenchmarkPct } from "@/lib/ats/benchmarks";
+import { computeReadability } from "@/lib/ats/readability";
+import { analyzeWritingQuality } from "@/lib/ats/passiveVoice";
 import {
   Shield, ChevronDown, ChevronUp, CheckCircle2, XCircle,
   AlertCircle, Sparkles, X, FileText, TrendingUp,
-  Zap, Target, BookOpen,
+  Zap, Target, BookOpen, PenLine,
 } from "lucide-react";
 
 // ─────────────────────────────────────────
@@ -440,11 +442,13 @@ function JDMatchPanel({ resume }: { resume: ReturnType<typeof useResumeStore.get
 export default function ATSScorecard() {
   const { resume, targetRole, setTargetRole, setSkillCategory } = useResumeStore();
   const [show, setShow]     = useState(false);
-  const [tab,  setTab]      = useState<"overview" | "bullets" | "jd">("overview");
+  const [tab,  setTab]      = useState<"overview" | "bullets" | "jd" | "writing">("overview");
 
-  const categories = useMemo(() => runAllRules(resume), [resume]);
-  const overall    = useMemo(() => computeOverallScore(categories), [categories]);
-  const resumeText = useMemo(() => resumeToText(resume), [resume]);
+  const categories     = useMemo(() => runAllRules(resume), [resume]);
+  const overall        = useMemo(() => computeOverallScore(categories), [categories]);
+  const resumeText     = useMemo(() => resumeToText(resume), [resume]);
+  const readability    = useMemo(() => computeReadability(resumeText), [resumeText]);
+  const writingQuality = useMemo(() => analyzeWritingQuality(resumeText), [resumeText]);
 
   const totalFailed = categories.flatMap((c) => c.rules).filter((r) => !r.passed).length;
   const critFailed  = categories.flatMap((c) => c.rules).filter((r) => !r.passed && r.severity === "critical").length;
@@ -587,9 +591,9 @@ export default function ATSScorecard() {
 
           {/* ── Tabs ── */}
           <div className="flex rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 p-1 gap-1">
-            {(["overview", "bullets", "jd"] as const).map((t) => {
-              const labels = { overview: "Category Scores", bullets: "Bullet Impact", jd: "JD Match" };
-              const icons  = { overview: <BookOpen className="w-3.5 h-3.5" />, bullets: <Zap className="w-3.5 h-3.5" />, jd: <FileText className="w-3.5 h-3.5" /> };
+            {(["overview", "bullets", "jd", "writing"] as const).map((t) => {
+              const labels = { overview: "Category Scores", bullets: "Bullet Impact", jd: "JD Match", writing: "Writing" };
+              const icons  = { overview: <BookOpen className="w-3.5 h-3.5" />, bullets: <Zap className="w-3.5 h-3.5" />, jd: <FileText className="w-3.5 h-3.5" />, writing: <PenLine className="w-3.5 h-3.5" /> };
               return (
                 <button
                   key={t}
@@ -669,6 +673,106 @@ export default function ATSScorecard() {
           )}
 
           {tab === "jd" && <JDMatchPanel resume={resume} />}
+
+          {tab === "writing" && (
+            <div className="space-y-4 animate-fade-in">
+
+              {/* Readability */}
+              <div className="card p-4">
+                <div className="flex items-center gap-4">
+                  <ScoreRing score={readability.score} size={76} />
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">Readability Score</p>
+                    <p className="text-xs font-medium mt-0.5"
+                      style={{ color: readability.score >= 70 ? "#059669" : readability.score >= 50 ? "#d97706" : "#dc2626" }}>
+                      {readability.label}
+                    </p>
+                    <p className="text-[11px] text-slate-400 mt-1">
+                      {readability.wordCount} words · {readability.sentenceCount} sentences · ~{readability.avgWordsPerSentence} words/sentence
+                    </p>
+                    {readability.suggestion && (
+                      <p className="text-[11px] text-indigo-600 dark:text-indigo-400 mt-1.5 font-medium">→ {readability.suggestion}</p>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* Writing quality */}
+              <div className="card p-4">
+                <div className="flex items-center justify-between mb-3">
+                  <div className="flex items-center gap-2">
+                    <PenLine className="w-4 h-4 text-indigo-500" />
+                    <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">Writing Quality</p>
+                  </div>
+                  <span
+                    className="text-lg font-black tabular-nums"
+                    style={{ color: writingQuality.score >= 80 ? "#059669" : writingQuality.score >= 60 ? "#d97706" : "#dc2626" }}
+                  >
+                    {writingQuality.score}<span className="text-xs font-normal text-slate-400">/100</span>
+                  </span>
+                </div>
+
+                {writingQuality.matches.length === 0 ? (
+                  <div className="flex items-center gap-2 p-3 rounded-xl bg-emerald-50 dark:bg-emerald-900/30 border border-emerald-100 dark:border-emerald-800">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                    <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                      Clean writing — no passive voice, buzzwords, or weak phrases detected.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    {writingQuality.passiveCount > 0 && (
+                      <div>
+                        <p className="text-[11px] font-semibold text-red-600 flex items-center gap-1 mb-2">
+                          <XCircle className="w-3.5 h-3.5" /> Passive Voice ({writingQuality.passiveCount})
+                        </p>
+                        <div className="space-y-2">
+                          {writingQuality.matches.filter((m) => m.type === "passive").map((m, i) => (
+                            <div key={i} className="p-2.5 rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-100 dark:border-red-800">
+                              <p className="text-xs text-red-700 dark:text-red-300 font-medium">"{m.text}"</p>
+                              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">→ {m.suggestion}</p>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {writingQuality.buzzwordCount > 0 && (
+                      <div>
+                        <p className="text-[11px] font-semibold text-amber-600 flex items-center gap-1 mb-2">
+                          <AlertCircle className="w-3.5 h-3.5" /> Buzzwords ({writingQuality.buzzwordCount})
+                        </p>
+                        <div className="flex flex-wrap gap-1.5">
+                          {writingQuality.matches.filter((m) => m.type === "buzzword").map((m, i) => (
+                            <span key={i} className="text-[11px] px-2.5 py-1 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700 text-amber-700 dark:text-amber-300 rounded-full font-medium">
+                              {m.text}
+                            </span>
+                          ))}
+                        </div>
+                        <p className="text-[10px] text-slate-400 mt-1.5">Replace with specific, concrete language</p>
+                      </div>
+                    )}
+
+                    {writingQuality.weakPhraseCount > 0 && (
+                      <div>
+                        <p className="text-[11px] font-semibold text-orange-600 flex items-center gap-1 mb-2">
+                          <AlertCircle className="w-3.5 h-3.5" /> Weak Phrases ({writingQuality.weakPhraseCount})
+                        </p>
+                        <div className="flex flex-wrap gap-1.5">
+                          {writingQuality.matches.filter((m) => m.type === "weak_phrase").map((m, i) => (
+                            <span key={i} className="text-[11px] px-2.5 py-1 bg-orange-50 dark:bg-orange-900/20 border border-orange-200 dark:border-orange-700 text-orange-700 dark:text-orange-300 rounded-full font-medium">
+                              {m.text}
+                            </span>
+                          ))}
+                        </div>
+                        <p className="text-[10px] text-slate-400 mt-1.5">Start bullets with strong action verbs instead</p>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
         </div>
       )}
     </div>

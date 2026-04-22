@@ -7,6 +7,9 @@ load_dotenv()
 
 from routes.generate import router as generate_router
 from routes.parse    import router as parse_router
+from routes.export   import router as export_router
+from routes.enhance  import router as enhance_router
+from routes.match    import router as match_router
 
 app = FastAPI(
     title="ResumeForge API",
@@ -27,6 +30,9 @@ app.add_middleware(
 
 app.include_router(generate_router, prefix="/api", tags=["Resume"])
 app.include_router(parse_router,    prefix="/api", tags=["Parse"])
+app.include_router(export_router,   prefix="/api", tags=["Export"])
+app.include_router(enhance_router,  prefix="/api", tags=["Enhance"])
+app.include_router(match_router,    prefix="/api", tags=["Match"])
 
 
 @app.get("/")

@@ -2,118 +2,8 @@
 import { useState } from "react";
 import { useResumeStore } from "@/store/resumeStore";
 import { Skills } from "@/types/resume";
-import { X, RotateCcw } from "lucide-react";
-
-// Auto-suggest category for common skills
-const SKILL_MAP: Record<string, keyof Skills> = {
-  java: "languages", python: "languages", sql: "languages", typescript: "languages",
-  javascript: "languages", "c++": "languages", kotlin: "languages", go: "languages",
-  "spring boot": "frameworks", react: "frameworks", "next.js": "frameworks", angular: "frameworks",
-  "node.js": "frameworks", express: "frameworks", django: "frameworks", fastapi: "frameworks",
-  "spring batch": "frameworks", "spring security": "frameworks", hibernate: "frameworks",
-  postgresql: "databases", mysql: "databases", mongodb: "databases", redis: "databases",
-  oracle: "databases", sqlite: "databases", cassandra: "databases",
-  aws: "cloud", docker: "cloud", kubernetes: "cloud", "ci/cd": "cloud", gcp: "cloud",
-  azure: "cloud", terraform: "cloud", jenkins: "cloud", "github actions": "cloud",
-  git: "tools", jira: "tools", agile: "tools", scrum: "tools", junit: "tools",
-  mockito: "tools", postman: "tools", maven: "tools", gradle: "tools", linux: "tools",
-};
-
-const CATEGORY_LABELS: Record<keyof Skills, string> = {
-  languages: "Languages",
-  frameworks: "Frameworks & Libraries",
-  databases: "Databases",
-  cloud: "Cloud & DevOps",
-  tools: "Tools & Practices",
-};
-
-interface TagInputProps {
-  category: keyof Skills;
-  label: string;
-  placeholder: string;
-  values: string[];
-  onChange: (values: string[]) => void;
-  hint?: string;
-  onSuggest?: (skill: string, suggestedCategory: keyof Skills) => void;
-}
-
-function TagInput({ category, label, placeholder, values, onChange, hint, onSuggest }: TagInputProps) {
-  const [draft, setDraft] = useState("");
-  const [suggestion, setSuggestion] = useState<{ skill: string; category: keyof Skills } | null>(null);
-
-  const checkSuggestion = (raw: string) => {
-    const key = raw.trim().toLowerCase();
-    const suggested = SKILL_MAP[key];
-    if (suggested && suggested !== category && raw.trim()) {
-      setSuggestion({ skill: raw.trim(), category: suggested });
-    } else {
-      setSuggestion(null);
-    }
-  };
-
-  const addTag = (raw: string) => {
-    const tags = raw.split(",").map((t) => t.trim()).filter(Boolean);
-    const unique = tags.filter((t) => !values.includes(t));
-    if (unique.length) onChange([...values, ...unique]);
-    setDraft("");
-    setSuggestion(null);
-  };
-
-  const handleKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Enter" || e.key === ",") { e.preventDefault(); addTag(draft); }
-    if (e.key === "Backspace" && !draft && values.length) onChange(values.slice(0, -1));
-    if (e.key === "Escape") setSuggestion(null);
-  };
-
-  const removeTag = (idx: number) => onChange(values.filter((_, i) => i !== idx));
-
-  return (
-    <div>
-      <label className="label-base">{label}</label>
-      {hint && <p className="text-xs text-slate-400 mb-2">{hint}</p>}
-      <div
-        className="min-h-[46px] w-full rounded-xl border border-slate-200 bg-white px-3 py-2
-                   flex flex-wrap gap-1.5 items-center cursor-text
-                   focus-within:ring-2 focus-within:ring-indigo-500/30 focus-within:border-indigo-500 transition-all"
-        onClick={() => document.getElementById(`tag-${category}`)?.focus()}
-      >
-        {values.map((v, i) => (
-          <span key={i} className="tag-pill">
-            {v}
-            <button onClick={() => removeTag(i)} className="hover:text-indigo-900 transition-colors ml-0.5">
-              <X className="w-3 h-3" />
-            </button>
-          </span>
-        ))}
-        <input
-          id={`tag-${category}`}
-          className="flex-1 min-w-[120px] text-sm outline-none bg-transparent placeholder:text-slate-400 py-0.5"
-          placeholder={values.length === 0 ? placeholder : "Add more..."}
-          value={draft}
-          onChange={(e) => { setDraft(e.target.value); checkSuggestion(e.target.value); }}
-          onKeyDown={handleKey}
-          onBlur={() => { if (draft.trim()) addTag(draft); setSuggestion(null); }}
-        />
-      </div>
-      {suggestion && (
-        <div className="mt-1.5 flex items-center gap-2 text-xs animate-fade-in">
-          <span className="text-amber-600">
-            💡 "{suggestion.skill}" is usually under <strong>{CATEGORY_LABELS[suggestion.category]}</strong>
-          </span>
-          <button
-            onClick={() => { onSuggest?.(suggestion.skill, suggestion.category); setSuggestion(null); }}
-            className="text-indigo-600 font-medium hover:underline"
-          >
-            Move there
-          </button>
-          <button onClick={() => setSuggestion(null)} className="text-slate-400 hover:underline">
-            Keep here
-          </button>
-        </div>
-      )}
-    </div>
-  );
-}
+import { RotateCcw } from "lucide-react";
+import SkillTagInput from "@/components/ui/SkillTagInput";
 
 export default function SkillsStep() {
   const { resume, setSkillCategory, clearSkills } = useResumeStore();
@@ -170,20 +60,20 @@ export default function SkillsStep() {
       </p>
 
       <div className="space-y-4">
-        <TagInput category="languages" label="Languages" placeholder="Java, Python, SQL, TypeScript..."
+        <SkillTagInput category="languages" label="Languages" placeholder="Java, Python, SQL, TypeScript..."
           values={skills.languages} onChange={update("languages")}
           hint="Programming languages you code in"
           onSuggest={handleSuggest} />
-        <TagInput category="frameworks" label="Frameworks & Libraries" placeholder="Spring Boot, React, Next.js..."
+        <SkillTagInput category="frameworks" label="Frameworks & Libraries" placeholder="Spring Boot, React, Next.js..."
           values={skills.frameworks} onChange={update("frameworks")}
           onSuggest={handleSuggest} />
-        <TagInput category="databases" label="Databases" placeholder="PostgreSQL, MySQL, Redis, MongoDB..."
+        <SkillTagInput category="databases" label="Databases" placeholder="PostgreSQL, MySQL, Redis, MongoDB..."
           values={skills.databases} onChange={update("databases")}
           onSuggest={handleSuggest} />
-        <TagInput category="cloud" label="Cloud & DevOps" placeholder="AWS, Docker, CI/CD, Kubernetes..."
+        <SkillTagInput category="cloud" label="Cloud & DevOps" placeholder="AWS, Docker, CI/CD, Kubernetes..."
           values={skills.cloud} onChange={update("cloud")}
           onSuggest={handleSuggest} />
-        <TagInput category="tools" label="Tools & Practices" placeholder="Git, Jira, Agile, JUnit, Scrum..."
+        <SkillTagInput category="tools" label="Tools & Practices" placeholder="Git, Jira, Agile, JUnit, Scrum..."
           values={skills.tools} onChange={update("tools")}
           hint="Version control, project management, testing, IDEs"
           onSuggest={handleSuggest} />

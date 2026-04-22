@@ -18,6 +18,8 @@ import {
 import { enhanceBullet }  from "@/lib/bulletEnhancer";
 import { checkGrammar }   from "@/lib/grammarCheck";
 
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+
 // ── Date normalizer ──────────────────────────────────────────────────────────
 const SHORT = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 const FULL  = ["january","february","march","april","may","june","july","august",
@@ -74,11 +76,12 @@ function SmartBullet({
   canUp: boolean;
   canDown: boolean;
 }) {
-  const [ui, setUi]         = useState<BulletUI>("idle");
-  const [issues, setIssues] = useState<string[]>([]);
+  const [ui, setUi]               = useState<BulletUI>("idle");
+  const [issues, setIssues]       = useState<string[]>([]);
   const [corrected, setCorrected] = useState("");
-  const [prev, setPrev]     = useState("");
-  const [tip, setTip]       = useState("");
+  const [prev, setPrev]           = useState("");
+  const [tip, setTip]             = useState("");
+  const [aiSource, setAiSource]   = useState<"ai" | "local">("local");
   const timerRef = useRef<ReturnType<typeof setTimeout>>();
 
   const clearAfter = (ms=5000) => {
@@ -86,24 +89,45 @@ function SmartBullet({
     timerRef.current = setTimeout(()=>{ setUi("idle"); setIssues([]); setTip(""); },ms);
   };
 
-  const enhance = useCallback(()=>{
+  const enhance = useCallback(async ()=>{
     if (!bullet.trim()) return;
     setUi("enhancing");
-    setTimeout(()=>{
-      const result = enhanceBullet(bullet);
-      if (result.changes.length > 0 || result.enhanced !== bullet) {
-        setPrev(bullet);
-        onChange(result.enhanced);
-        setTip(result.tipToAdd || "");
-        setUi("enhanced");
-        clearAfter(6000);
-      } else {
-        setTip(result.tipToAdd || "");
-        setUi(result.tipToAdd ? "enhanced" : "idle");
-        if (result.tipToAdd) clearAfter(8000);
+    try {
+      const res = await fetch(`${API_URL}/api/enhance-bullet`, {
+        method:  "POST",
+        headers: { "Content-Type": "application/json" },
+        body:    JSON.stringify({ bullet, job_title: jobTitle }),
+        signal:  AbortSignal.timeout(8000),
+      });
+      if (res.ok) {
+        const data: { enhanced: string; source: "ai" | "local" } = await res.json();
+        setAiSource(data.source);
+        if (data.enhanced && data.enhanced !== bullet) {
+          setPrev(bullet);
+          onChange(data.enhanced);
+          setTip(data.source === "ai" ? "✦ AI enhanced" : "");
+          setUi("enhanced");
+          clearAfter(6000);
+          return;
+        }
       }
-    }, 300);
-  },[bullet, onChange]);
+    } catch { /* fall through to local */ }
+
+    // Local fallback
+    const result = enhanceBullet(bullet);
+    setAiSource("local");
+    if (result.changes.length > 0 || result.enhanced !== bullet) {
+      setPrev(bullet);
+      onChange(result.enhanced);
+      setTip(result.tipToAdd || "");
+      setUi("enhanced");
+      clearAfter(6000);
+    } else {
+      setTip(result.tipToAdd || "");
+      setUi(result.tipToAdd ? "enhanced" : "idle");
+      if (result.tipToAdd) clearAfter(8000);
+    }
+  },[bullet, jobTitle, onChange]);
 
   const checkGram = useCallback(async ()=>{
     if (!bullet.trim()||bullet.length<5) return;
@@ -199,8 +223,11 @@ function SmartBullet({
 
       {ui==="enhanced" && (
         <div className="ml-9 flex flex-wrap items-center gap-2 animate-fade-in">
-          {tip && <p className="text-xs text-indigo-600 dark:text-indigo-400">{tip}</p>}
-          {!tip && prev && <p className="text-xs text-emerald-600 dark:text-emerald-400">✓ Bullet improved</p>}
+          {aiSource === "ai" && (
+            <span className="text-[10px] font-semibold bg-indigo-100 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-300 px-1.5 py-0.5 rounded-full">AI</span>
+          )}
+          {tip && tip !== "✦ AI enhanced" && <p className="text-xs text-indigo-600 dark:text-indigo-400">{tip}</p>}
+          {(!tip || tip === "✦ AI enhanced") && prev && <p className="text-xs text-emerald-600 dark:text-emerald-400">✓ Bullet improved</p>}
           {prev && (
             <button onClick={revert} className="text-xs text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 underline">Undo</button>
           )}
@@ -381,7 +408,7 @@ export default function ExperienceStep() {
         )}
       </div>
       <p className="text-sm text-slate-500 dark:text-slate-400 mb-6">
-        Use ✦ to improve bullets and ABC to check grammar — free, no AI costs.
+        Use ✦ to AI-enhance bullets (Gemini-powered, falls back to local) · ABC checks grammar.
       </p>
 
       <div className="space-y-5">

@@ -333,6 +333,36 @@ export default function BuilderPage() {
     }
   }, [resume, template, setError, setGenerating]);
 
+  // ── DOCX download ──
+  const [isDownloadingDocx, setDownloadingDocx] = useState(false);
+  const handleDownloadDOCX = useCallback(async () => {
+    setDownloadingDocx(true);
+    try {
+      const res = await fetch(`${API_URL}/api/export/docx`, {
+        method:  "POST",
+        headers: { "Content-Type": "application/json" },
+        body:    JSON.stringify({ resume }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ detail: "Unknown error" }));
+        throw new Error(err.detail || `Server error: ${res.status}`);
+      }
+      const blob = await res.blob();
+      const url  = URL.createObjectURL(blob);
+      const a    = document.createElement("a");
+      a.href     = url;
+      a.download = `resume_${(resume.personal.name || "resume").replace(/\s+/g, "_")}.docx`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "DOCX export failed.");
+    } finally {
+      setDownloadingDocx(false);
+    }
+  }, [resume]);
+
   // ── JSON export ──
   const handleExportJSON = useCallback(() => {
     const { sectionOrder, styles } = useResumeStore.getState();
@@ -525,6 +555,18 @@ export default function BuilderPage() {
             {isGenerating
               ? <><Loader2 className="w-4 h-4 animate-spin" /> Generating…</>
               : <><Download className="w-4 h-4" /> Download PDF</>
+            }
+          </button>
+
+          <button
+            onClick={handleDownloadDOCX}
+            disabled={isDownloadingDocx}
+            title="Download as Word document (.docx)"
+            className="hidden lg:inline-flex btn-secondary text-sm py-2 px-4"
+          >
+            {isDownloadingDocx
+              ? <><Loader2 className="w-4 h-4 animate-spin" /> Exporting…</>
+              : <><FileText className="w-4 h-4" /> DOCX</>
             }
           </button>
         </div>
