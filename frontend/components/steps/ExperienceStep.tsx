@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { enhanceBullet }  from "@/lib/bulletEnhancer";
 import { checkGrammar }   from "@/lib/grammarCheck";
+import type { ExperienceEntry } from "@/types/resume";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
@@ -339,10 +340,14 @@ function SortableJobCard({
   updateExperience, removeExperience, duplicateExperience,
   addExperienceBullet, updateExperienceBullet, removeExperienceBullet, moveExperienceBullet,
 }: {
-  job: any; jobIdx: number;
-  updateExperience: any; removeExperience: any; duplicateExperience: any;
-  addExperienceBullet: any; updateExperienceBullet: any;
-  removeExperienceBullet: any; moveExperienceBullet: any;
+  job: ExperienceEntry; jobIdx: number;
+  updateExperience: (id: string, data: Partial<ExperienceEntry>) => void;
+  removeExperience: (id: string) => void;
+  duplicateExperience: (id: string) => void;
+  addExperienceBullet: (id: string) => void;
+  updateExperienceBullet: (id: string, idx: number, value: string) => void;
+  removeExperienceBullet: (id: string, idx: number) => void;
+  moveExperienceBullet: (id: string, from: number, to: number) => void;
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
     useSortable({ id: job.id });
@@ -379,19 +384,19 @@ function SortableJobCard({
         <div>
           <label className="label-base">Job Title</label>
           <input className="input-base" placeholder="Software Engineer" value={job.title}
-            onChange={(e:any)=>updateExperience(job.id,{title:e.target.value})}/>
+            onChange={(e)=>updateExperience(job.id,{title:e.target.value})}/>
         </div>
         <div>
           <label className="label-base">Company</label>
           <input className="input-base" placeholder="Cognizant" value={job.company}
-            onChange={(e:any)=>updateExperience(job.id,{company:e.target.value})}/>
+            onChange={(e)=>updateExperience(job.id,{company:e.target.value})}/>
         </div>
         <div>
           <label className="label-base">
             Location <span className="text-slate-400 dark:text-slate-500 font-normal">(optional)</span>
           </label>
           <input className="input-base" placeholder="Hyderabad, India" value={job.location}
-            onChange={(e:any)=>updateExperience(job.id,{location:e.target.value})}/>
+            onChange={(e)=>updateExperience(job.id,{location:e.target.value})}/>
         </div>
         <div className="flex gap-3">
           <div className="flex-1">
@@ -411,7 +416,7 @@ function SortableJobCard({
 
       <label className="flex items-center gap-2 cursor-pointer w-fit">
         <input type="checkbox" checked={job.current}
-          onChange={(e:any)=>updateExperience(job.id,{current:e.target.checked})}
+          onChange={(e)=>updateExperience(job.id,{current:e.target.checked})}
           className="w-4 h-4 rounded border-slate-300 dark:border-slate-500 text-indigo-600 focus:ring-indigo-500 focus:ring-offset-0 dark:bg-slate-700"/>
         <span className="text-sm text-slate-600 dark:text-slate-300 font-medium">I currently work here</span>
       </label>

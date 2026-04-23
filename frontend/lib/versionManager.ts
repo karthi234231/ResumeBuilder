@@ -107,7 +107,11 @@ export function cloneVersion(id: string): ResumeVersion | null {
   localStorage.setItem(VERSION_PREFIX + newId, JSON.stringify(copy));
   const index = getIndex();
   const origIdx = index.indexOf(id);
-  index.splice(origIdx + 1, 0, newId);
+  if (origIdx >= 0) {
+    index.splice(origIdx + 1, 0, newId);
+  } else {
+    index.unshift(newId);
+  }
   setIndex(index);
   return copy;
 }

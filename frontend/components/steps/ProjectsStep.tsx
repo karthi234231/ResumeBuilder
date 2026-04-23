@@ -15,6 +15,7 @@ import {
   GripVertical, Wand2, CheckCircle2, Copy, ChevronUp, ChevronDown,
 } from "lucide-react";
 import { enhanceBullet } from "@/lib/bulletEnhancer";
+import type { ProjectEntry } from "@/types/resume";
 
 function TechTags({ values, onChange }: { values: string[]; onChange: (v: string[]) => void }) {
   const [draft, setDraft] = useState("");
@@ -29,11 +30,11 @@ function TechTags({ values, onChange }: { values: string[]; onChange: (v: string
     if (e.key === "Backspace" && !draft && values.length) onChange(values.slice(0, -1));
   };
   return (
-    <div className="min-h-[42px] w-full rounded-xl border border-slate-200 bg-white px-3 py-2
+    <div className="min-h-[42px] w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 px-3 py-2
                     flex flex-wrap gap-1.5 items-center focus-within:ring-2
-                    focus-within:ring-indigo-500/30 focus-within:border-indigo-500 transition-all">
+                    focus-within:ring-indigo-500/30 focus-within:border-indigo-500 dark:focus-within:border-indigo-400 transition-all">
       {values.map((v, i) => (
-        <span key={i} className="inline-flex items-center gap-1 bg-slate-100 text-slate-600
+        <span key={i} className="inline-flex items-center gap-1 bg-slate-100 dark:bg-slate-600 text-slate-600 dark:text-slate-200
                                   text-xs font-medium px-2.5 py-1 rounded-full">
           {v}
           <button onClick={() => onChange(values.filter((_, j) => j !== i))}
@@ -43,7 +44,7 @@ function TechTags({ values, onChange }: { values: string[]; onChange: (v: string
         </span>
       ))}
       <input
-        className="flex-1 min-w-[100px] text-sm outline-none bg-transparent placeholder:text-slate-400 py-0.5"
+        className="flex-1 min-w-[100px] text-sm outline-none bg-transparent placeholder:text-slate-400 dark:placeholder:text-slate-500 text-slate-900 dark:text-slate-100 py-0.5"
         placeholder={values.length === 0 ? "Spring Boot, React, PostgreSQL..." : "Add more..."}
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
@@ -89,15 +90,15 @@ function BulletRow({
       {/* Up/down */}
       <div className="flex flex-col shrink-0">
         <button onClick={onMoveUp} disabled={!canUp}
-          className="text-slate-300 hover:text-slate-500 disabled:opacity-20 disabled:cursor-not-allowed transition-colors">
+          className="text-slate-300 dark:text-slate-600 hover:text-slate-500 dark:hover:text-slate-400 disabled:opacity-20 disabled:cursor-not-allowed transition-colors">
           <ChevronUp className="w-3 h-3" />
         </button>
         <button onClick={onMoveDown} disabled={!canDown}
-          className="text-slate-300 hover:text-slate-500 disabled:opacity-20 disabled:cursor-not-allowed transition-colors">
+          className="text-slate-300 dark:text-slate-600 hover:text-slate-500 dark:hover:text-slate-400 disabled:opacity-20 disabled:cursor-not-allowed transition-colors">
           <ChevronDown className="w-3 h-3" />
         </button>
       </div>
-      <span className="text-slate-300 text-base shrink-0">•</span>
+      <span className="text-slate-300 dark:text-slate-600 text-base shrink-0">•</span>
       <input
         className="input-base flex-1"
         placeholder="Reduced API calls by 40% via WebSocket real-time updates..."
@@ -106,13 +107,13 @@ function BulletRow({
       />
       <button onClick={enhance} disabled={!bullet.trim()} title="Improve bullet"
         className={`p-1.5 rounded-lg transition-all shrink-0 ${
-          done ? "bg-emerald-50 text-emerald-600" : "text-slate-400 hover:text-indigo-600 hover:bg-indigo-50"
+          done ? "bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400" : "text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/30"
         } disabled:opacity-40 disabled:cursor-not-allowed`}>
         {done ? <CheckCircle2 className="w-3.5 h-3.5" /> : <Wand2 className="w-3.5 h-3.5" />}
       </button>
       {canRemove && (
         <button onClick={onRemove}
-          className="text-slate-300 hover:text-red-400 transition-colors shrink-0">
+          className="text-slate-300 dark:text-slate-600 hover:text-red-400 dark:hover:text-red-400 transition-colors shrink-0">
           <XCircle className="w-4 h-4" />
         </button>
       )}
@@ -124,7 +125,16 @@ function SortableProjectCard({
   proj, idx,
   updateProject, removeProject, duplicateProject,
   addProjectBullet, updateProjectBullet, removeProjectBullet, moveProjectBullet,
-}: any) {
+}: {
+  proj: ProjectEntry; idx: number;
+  updateProject: (id: string, data: Partial<ProjectEntry>) => void;
+  removeProject: (id: string) => void;
+  duplicateProject: (id: string) => void;
+  addProjectBullet: (id: string) => void;
+  updateProjectBullet: (id: string, idx: number, value: string) => void;
+  removeProjectBullet: (id: string, idx: number) => void;
+  moveProjectBullet: (id: string, from: number, to: number) => void;
+}) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
     useSortable({ id: proj.id });
   const style = { transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.5 : 1 };
@@ -159,18 +169,18 @@ function SortableProjectCard({
         <div>
           <label className="label-base">Project Name</label>
           <input className="input-base" placeholder="Edify E-Learning Platform"
-            value={proj.name} onChange={(e: any) => updateProject(proj.id, { name: e.target.value })} />
+            value={proj.name} onChange={(e) => updateProject(proj.id, { name: e.target.value })} />
         </div>
         <div>
           <label className="label-base">
             Link <span className="text-slate-400 font-normal">(optional)</span>
           </label>
           <input className="input-base" placeholder="github.com/user/project"
-            value={proj.link} onChange={(e: any) => updateProject(proj.id, { link: e.target.value })} />
+            value={proj.link} onChange={(e) => updateProject(proj.id, { link: e.target.value })} />
         </div>
         <div className="sm:col-span-2">
           <label className="label-base">Tech Stack</label>
-          <TechTags values={proj.tech} onChange={(v: string[]) => updateProject(proj.id, { tech: v })} />
+          <TechTags values={proj.tech} onChange={(v) => updateProject(proj.id, { tech: v })} />
         </div>
         <div className="sm:col-span-2">
           <label className="label-base">
@@ -179,7 +189,7 @@ function SortableProjectCard({
           <input className="input-base"
             placeholder="Full-stack e-learning platform supporting 5K+ users"
             value={proj.description}
-            onChange={(e: any) => updateProject(proj.id, { description: e.target.value })} />
+            onChange={(e) => updateProject(proj.id, { description: e.target.value })} />
         </div>
       </div>
 
@@ -189,7 +199,7 @@ function SortableProjectCard({
           What did you build? What impact did it have? ✨ enhances · ↑↓ reorders.
         </p>
         <div className="space-y-2">
-          {proj.bullets.map((bullet: string, bIdx: number) => (
+          {proj.bullets.map((bullet, bIdx) => (
             <BulletRow
               key={bIdx}
               bullet={bullet}
@@ -247,11 +257,11 @@ export default function ProjectsStep() {
         {projects.length > 0 && (
           confirmClear ? (
             <div className="flex items-center gap-2 text-xs">
-              <span className="text-red-500">Clear all?</span>
+              <span className="text-red-500 dark:text-red-400">Clear all?</span>
               <button onClick={() => { clearProjects(); setConfirmClear(false); }}
-                className="font-semibold text-red-600 hover:underline">Yes</button>
+                className="font-semibold text-red-600 dark:text-red-400 hover:underline">Yes</button>
               <button onClick={() => setConfirmClear(false)}
-                className="text-slate-400 hover:underline">Cancel</button>
+                className="text-slate-400 dark:text-slate-500 hover:underline">Cancel</button>
             </div>
           ) : (
             <button onClick={() => setConfirmClear(true)} className="btn-ghost text-xs py-1 px-2">
@@ -260,14 +270,14 @@ export default function ProjectsStep() {
           )
         )}
       </div>
-      <p className="text-sm text-slate-500 mb-6">
+      <p className="text-sm text-slate-500 dark:text-slate-400 mb-6">
         Showcase your best work. Add numbers and outcomes to bullets.
       </p>
 
       <div className="space-y-5">
         {projects.length === 0 && (
           <div className="empty-state">
-            <p className="font-medium text-slate-500 mb-1">No projects added yet</p>
+            <p className="font-medium text-slate-500 dark:text-slate-400 mb-1">No projects added yet</p>
             <p className="text-xs">Click below to add your first project</p>
           </div>
         )}

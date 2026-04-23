@@ -89,6 +89,7 @@ async def compile_local(tex_content: str) -> bytes:
             f.write(tex_content)
 
         # Try tectonic first, fall back to pdflatex
+        last_error: Exception | None = None
         for compiler in ["tectonic", "pdflatex"]:
             proc = None
             try:
@@ -116,6 +117,9 @@ async def compile_local(tex_content: str) -> bytes:
                         await proc.wait()
                     except Exception:
                         pass
+                    last_error = Exception(
+                        f"LaTeX compiler ({compiler}) timed out after 60 seconds."
+                    )
                     continue  # try next compiler
 
                 if proc.returncode == 0 and os.path.exists(pdf_path):
@@ -133,19 +137,23 @@ async def compile_local(tex_content: str) -> bytes:
                     if line.strip().startswith("!")
                 ]
                 if latex_errors:
-                    raise Exception(
+                    last_error = Exception(
                         f"LaTeX compilation error ({compiler}): {latex_errors[0]}"
                     )
-                if proc.returncode != 0:
-                    raise Exception(
+                elif proc.returncode != 0:
+                    last_error = Exception(
                         f"LaTeX compiler ({compiler}) exited with code {proc.returncode}. "
                         f"Output: {combined[:500]}"
                     )
+                # Continue to try next compiler even on failure
 
             except FileNotFoundError:
                 # Compiler binary not installed — try next
                 continue
 
+        # All compilers tried — raise the last meaningful error or a generic one
+        if last_error:
+            raise last_error
         raise Exception("No LaTeX compiler available locally (tectonic or pdflatex).")
 
 

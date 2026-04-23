@@ -415,7 +415,7 @@ export default function BuilderPage() {
     } finally {
       setDownloadingDocx(false);
     }
-  }, [resume]);
+  }, [resume, setError]);
 
   // ── JSON export ──
   const handleExportJSON = useCallback(() => {

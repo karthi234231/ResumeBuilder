@@ -564,20 +564,12 @@ export default function ATSScorecard() {
                 {/* Issue breakdown */}
                 <div className="grid grid-cols-3 gap-1.5 mt-3">
                   {[
-                    { label: "Critical", count: critFailed, cls: "text-red-600 bg-red-50" },
-                    {
-                      label: "Important",
-                      count: categories.flatMap((c) => c.rules).filter((r) => !r.passed && r.severity === "important").length,
-                      cls: "text-amber-600 bg-amber-50",
-                    },
-                    {
-                      label: "Minor",
-                      count: categories.flatMap((c) => c.rules).filter((r) => !r.passed && r.severity === "minor").length,
-                      cls: "text-slate-500 bg-slate-50",
-                    },
+                    { label: "Critical",  count: critFailed,                                                                                                         bgCls: "bg-red-50 dark:bg-red-900/20",    textCls: "text-red-600 dark:text-red-400"   },
+                    { label: "Important", count: categories.flatMap((c) => c.rules).filter((r) => !r.passed && r.severity === "important").length,                   bgCls: "bg-amber-50 dark:bg-amber-900/20", textCls: "text-amber-600 dark:text-amber-400" },
+                    { label: "Minor",     count: categories.flatMap((c) => c.rules).filter((r) => !r.passed && r.severity === "minor").length,                       bgCls: "bg-slate-50 dark:bg-slate-700",   textCls: "text-slate-500 dark:text-slate-400" },
                   ].map((item) => (
-                    <div key={item.label} className={`rounded-lg p-2 text-center ${item.cls.split(" ")[1]}`}>
-                      <p className={`text-base font-black ${item.cls.split(" ")[0]}`}>{item.count}</p>
+                    <div key={item.label} className={`rounded-lg p-2 text-center ${item.bgCls}`}>
+                      <p className={`text-base font-black ${item.textCls}`}>{item.count}</p>
                       <p className="text-[10px] text-slate-400 dark:text-slate-500">{item.label}</p>
                     </div>
                   ))}

@@ -479,7 +479,7 @@ async def _enhance_with_gemini(
     """
     if not GEMINI_AVAILABLE or _gemini_client is None:
         return None
-    loop = asyncio.get_event_loop()
+    loop = asyncio.get_running_loop()
     try:
         return await asyncio.wait_for(
             loop.run_in_executor(

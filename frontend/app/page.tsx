@@ -142,7 +142,7 @@ export default function HomePage() {
               <div key={f.title} className="card p-5 hover:shadow-md transition-shadow">
                 <div className="flex items-start justify-between mb-3">
                   <div className="w-9 h-9 rounded-lg bg-indigo-50 flex items-center justify-center">
-                    <f.icon className="w-4.5 h-4.5 text-indigo-600" />
+                    <f.icon className="w-5 h-5 text-indigo-600" />
                   </div>
                   {f.badge && (
                     <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-600">

@@ -106,8 +106,8 @@ export default function PersonalStep() {
       </div>
 
       <div className="mt-5 info-box">
-        <p className="text-xs font-medium text-indigo-700 mb-1">💡 Tips</p>
-        <ul className="text-xs text-indigo-600 space-y-0.5 list-disc list-inside">
+        <p className="text-xs font-medium text-indigo-700 dark:text-indigo-300 mb-1">💡 Tips</p>
+        <ul className="text-xs text-indigo-600 dark:text-indigo-400 space-y-0.5 list-disc list-inside">
           <li>Use a professional email — avoid nicknames</li>
           <li>LinkedIn and GitHub links open directly from PDF</li>
         </ul>

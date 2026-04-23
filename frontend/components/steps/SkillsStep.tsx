@@ -50,10 +50,10 @@ export default function SkillsStep() {
         {totalSkills > 0 && (
           confirmClear ? (
             <div className="flex items-center gap-2 text-xs">
-              <span className="text-red-500">Clear all skills?</span>
+              <span className="text-red-500 dark:text-red-400">Clear all skills?</span>
               <button onClick={() => { clearSkills(); setConfirmClear(false); }}
-                className="font-semibold text-red-600 hover:underline">Yes</button>
-              <button onClick={() => setConfirmClear(false)} className="text-slate-400 hover:underline">Cancel</button>
+                className="font-semibold text-red-600 dark:text-red-400 hover:underline">Yes</button>
+              <button onClick={() => setConfirmClear(false)} className="text-slate-400 dark:text-slate-500 hover:underline">Cancel</button>
             </div>
           ) : (
             <button onClick={() => setConfirmClear(true)} className="btn-ghost text-xs py-1 px-2">
@@ -63,8 +63,8 @@ export default function SkillsStep() {
         )}
       </div>
       <p className="text-sm text-slate-500 mb-2">
-        Press <kbd className="px-1.5 py-0.5 rounded-md bg-slate-100 text-xs font-mono border border-slate-200">Enter</kbd> or{" "}
-        <kbd className="px-1.5 py-0.5 rounded-md bg-slate-100 text-xs font-mono border border-slate-200">,</kbd> to add each skill.
+        Press <kbd className="px-1.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-700 text-xs font-mono border border-slate-200 dark:border-slate-600 dark:text-slate-300">Enter</kbd> or{" "}
+        <kbd className="px-1.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-700 text-xs font-mono border border-slate-200 dark:border-slate-600 dark:text-slate-300">,</kbd> to add each skill.
         Paste a comma-separated list too.
       </p>
       <p className="text-xs text-slate-400 mb-6">

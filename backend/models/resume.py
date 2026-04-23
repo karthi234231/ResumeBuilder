@@ -75,7 +75,10 @@ class ResumeData(BaseModel):
 
 class GenerateRequest(BaseModel):
     resume: ResumeData
-    template: str = Field(default="modern", pattern="^(minimal|modern|classic)$")
+    template: str = Field(
+        default="modern",
+        pattern="^(minimal|modern|classic|bold|academic|compact|elegant|executive|sharp|stellar|swiss|tech)$",
+    )
 
 
 class GenerateResponse(BaseModel):

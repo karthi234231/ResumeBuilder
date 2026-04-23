@@ -33,7 +33,7 @@ export default function SharedResumePage() {
         }
         setResumeData(parsed);
       } catch {
-        setResumeData({});
+        setResumeData(null);
       }
     }
   }, [slug]);

@@ -54,7 +54,7 @@ function calcScore(resume: ResumeData): { score: number; checks: Check[] } {
     },
     {
       label: "3+ technical skills",
-      done: resume.skills.languages.length >= 3,
+      done: Object.values(resume.skills).flat().length >= 3,
       points: 10,
       step: 5,
     },

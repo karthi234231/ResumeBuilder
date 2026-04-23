@@ -97,7 +97,7 @@ export default function ResumeHealthPanel({ resume, onJumpToStep }: Props) {
       </button>
 
       {expanded && (
-        <div className="px-5 pb-5 space-y-4 border-t border-current/10 pt-4">
+        <div className="px-5 pb-5 space-y-4 border-t border-slate-200/50 dark:border-slate-700/50 pt-4">
           {/* Score ring + summary */}
           <div className="flex items-center gap-4">
             <div className="relative flex-shrink-0">
@@ -144,7 +144,7 @@ export default function ResumeHealthPanel({ resume, onJumpToStep }: Props) {
             {filtered.map((item) => (
               <div
                 key={item.id}
-                className={`flex items-start gap-3 p-3 rounded-xl bg-white/60 dark:bg-black/20 border border-current/10 ${
+                className={`flex items-start gap-3 p-3 rounded-xl bg-white/60 dark:bg-black/20 border border-slate-200/60 dark:border-slate-600/40 ${
                   item.step !== undefined && onJumpToStep ? "cursor-pointer hover:bg-white/80 dark:hover:bg-black/30 transition-colors" : ""
                 }`}
                 onClick={() => item.step !== undefined && onJumpToStep?.(item.step)}

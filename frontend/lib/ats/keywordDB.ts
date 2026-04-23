@@ -36,7 +36,7 @@ export const KEYWORD_DB: Record<TargetRole, RoleKeywords> = {
   "fullstack-developer": {
     critical: ["React", "Node.js", "SQL", "REST API", "Git", "JavaScript", "TypeScript", "database"],
     important: ["Next.js", "PostgreSQL", "Docker", "AWS", "MongoDB", "Redis", "CI/CD", "authentication", "API design"],
-    bonus: ["GraphQL", "Kubernetes", "microservices", "WebSockets", "Redis", "Terraform", "system design"],
+    bonus: ["GraphQL", "Kubernetes", "microservices", "WebSockets", "Terraform", "system design"],
   },
   "data-scientist": {
     critical: ["Python", "machine learning", "SQL", "pandas", "NumPy", "scikit-learn", "statistics", "data analysis"],

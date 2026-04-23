@@ -118,7 +118,6 @@ export function checkResumeHealth(resume: Record<string, any>): HealthResult {
     ...(skills.tools ?? []),
     ...(skills.databases ?? []),
     ...(skills.cloud ?? []),
-    ...(skills.softSkills ?? []),
   ].filter(Boolean).length;
 
   if (skillCount === 0) {

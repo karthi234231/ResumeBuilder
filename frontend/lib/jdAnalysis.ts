@@ -164,7 +164,6 @@ export function resumeToText(resume: Record<string, unknown>): string {
   const parts: string[] = [];
   const p = (resume.personal ?? {}) as Record<string, string>;
   if (p.name) parts.push(p.name);
-  if (p.title) parts.push(p.title);
   if (resume.summary) parts.push(resume.summary as string);
 
   const skills = (resume.skills ?? {}) as Record<string, string[]>;

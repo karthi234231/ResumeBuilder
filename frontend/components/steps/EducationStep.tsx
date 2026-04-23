@@ -18,11 +18,11 @@ export default function EducationStep() {
         {education.length > 0 && (
           confirmClear ? (
             <div className="flex items-center gap-2 text-xs">
-              <span className="text-red-500">Clear all?</span>
+              <span className="text-red-500 dark:text-red-400">Clear all?</span>
               <button onClick={() => { clearEducation(); setConfirmClear(false); }}
-                className="font-semibold text-red-600 hover:underline">Yes</button>
+                className="font-semibold text-red-600 dark:text-red-400 hover:underline">Yes</button>
               <button onClick={() => setConfirmClear(false)}
-                className="text-slate-400 hover:underline">Cancel</button>
+                className="text-slate-400 dark:text-slate-500 hover:underline">Cancel</button>
             </div>
           ) : (
             <button onClick={() => setConfirmClear(true)} className="btn-ghost text-xs py-1 px-2">
@@ -31,12 +31,12 @@ export default function EducationStep() {
           )
         )}
       </div>
-      <p className="text-sm text-slate-500 mb-6">Most recent degree first.</p>
+      <p className="text-sm text-slate-500 dark:text-slate-400 mb-6">Most recent degree first.</p>
 
       <div className="space-y-5">
         {education.length === 0 && (
           <div className="empty-state">
-            <p className="font-medium text-slate-500 mb-1">No education added yet</p>
+            <p className="font-medium text-slate-500 dark:text-slate-400 mb-1">No education added yet</p>
             <p className="text-xs">Click below to add your degree</p>
           </div>
         )}
@@ -44,7 +44,7 @@ export default function EducationStep() {
         {education.map((edu, idx) => (
           <div key={edu.id} className="card p-5">
             <div className="flex items-center justify-between mb-4">
-              <span className="text-xs font-semibold text-indigo-600 uppercase tracking-wider">
+              <span className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 uppercase tracking-wider">
                 Degree {idx + 1}
               </span>
               <div className="flex items-center gap-1.5">
@@ -77,7 +77,7 @@ export default function EducationStep() {
               </div>
               <div>
                 <label className="label-base">
-                  Location <span className="text-slate-400 font-normal">(optional)</span>
+                  Location <span className="text-slate-400 dark:text-slate-500 font-normal">(optional)</span>
                 </label>
                 <input className="input-base" placeholder="Bhimavaram, India"
                   value={edu.location}
@@ -97,7 +97,7 @@ export default function EducationStep() {
               </div>
               <div>
                 <label className="label-base">
-                  GPA / Percentage <span className="text-slate-400 font-normal">(optional)</span>
+                  GPA / Percentage <span className="text-slate-400 dark:text-slate-500 font-normal">(optional)</span>
                 </label>
                 <input className="input-base" placeholder="9.1 / 10"
                   value={edu.gpa}
@@ -105,7 +105,7 @@ export default function EducationStep() {
               </div>
               <div>
                 <label className="label-base">
-                  Honors / Specialization <span className="text-slate-400 font-normal">(optional)</span>
+                  Honors / Specialization <span className="text-slate-400 dark:text-slate-500 font-normal">(optional)</span>
                 </label>
                 <input className="input-base" placeholder="Honors in Artificial Intelligence"
                   value={edu.honors}

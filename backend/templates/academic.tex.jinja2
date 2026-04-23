@@ -133,4 +133,14 @@
 \end{itemize}
 \BLOCK{ endif }
 
+\BLOCK{ if achievements }
+\section{Achievements}
+\begin{itemize}
+%% for ach in achievements
+  \item \textbf{\VAR{ach.title}}\BLOCK{ if ach.issuer } --- \VAR{ach.issuer}\BLOCK{ endif }\BLOCK{ if ach.date } (\VAR{ach.date})\BLOCK{ endif }
+\BLOCK{ if ach.description }\\{\small\VAR{ach.description}}\BLOCK{ endif }
+%% endfor
+\end{itemize}
+\BLOCK{ endif }
+
 \end{document}

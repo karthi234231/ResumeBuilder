@@ -3,7 +3,8 @@
     "allow": [
       "Bash(python3:*)",
       "Bash(powershell:*)",
-      "Bash(npx tsc:*)"
+      "Bash(npx tsc:*)",
+      "Bash(python:*)"
     ]
   }
 }

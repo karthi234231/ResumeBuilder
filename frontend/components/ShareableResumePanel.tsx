@@ -29,9 +29,8 @@ interface Props {
 export default function ShareableResumePanel({ resumeData, senderName }: Props) {
   const [shares, setShares] = useState<ShareRecord[]>([]);
   const [creating, setCreating] = useState(false);
-  const [newLabel, setNewLabel] = useState(
-    senderName ? `${senderName}'s Resume` : "My Resume"
-  );
+  const defaultLabel = senderName ? `${senderName}'s Resume` : "My Resume";
+  const [newLabel, setNewLabel] = useState(defaultLabel);
   const [isAnonymous, setIsAnonymous] = useState(false);
   const [expiry, setExpiry] = useState<"never" | "7" | "30" | "90">("never");
   const [copiedSlug, setCopiedSlug] = useState<string | null>(null);
@@ -40,6 +39,14 @@ export default function ShareableResumePanel({ resumeData, senderName }: Props) 
   useEffect(() => {
     setShares(getAllShares());
   }, []);
+
+  // Sync label when senderName updates (only when showCreate is closed and
+  // the user hasn't typed a custom label yet)
+  useEffect(() => {
+    if (!showCreate) {
+      setNewLabel(senderName ? `${senderName}'s Resume` : "My Resume");
+    }
+  }, [senderName, showCreate]);
 
   const handleCreate = () => {
     setCreating(true);

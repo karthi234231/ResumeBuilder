@@ -19,11 +19,11 @@ export default function CertificationsStep() {
         {certifications.length > 0 && (
           confirmClear ? (
             <div className="flex items-center gap-2 text-xs">
-              <span className="text-red-500">Clear all?</span>
+              <span className="text-red-500 dark:text-red-400">Clear all?</span>
               <button onClick={() => { clearCertifications(); setConfirmClear(false); }}
-                className="font-semibold text-red-600 hover:underline">Yes</button>
+                className="font-semibold text-red-600 dark:text-red-400 hover:underline">Yes</button>
               <button onClick={() => setConfirmClear(false)}
-                className="text-slate-400 hover:underline">Cancel</button>
+                className="text-slate-400 dark:text-slate-500 hover:underline">Cancel</button>
             </div>
           ) : (
             <button onClick={() => setConfirmClear(true)} className="btn-ghost text-xs py-1 px-2">
@@ -32,14 +32,14 @@ export default function CertificationsStep() {
           )
         )}
       </div>
-      <p className="text-sm text-slate-500 mb-6">
+      <p className="text-sm text-slate-500 dark:text-slate-400 mb-6">
         Certifications, competitive rankings, awards, and hackathon wins.
       </p>
 
       <div className="space-y-4">
         {certifications.length === 0 && (
           <div className="empty-state">
-            <p className="font-medium text-slate-500 mb-1">No certifications added yet</p>
+            <p className="font-medium text-slate-500 dark:text-slate-400 mb-1">No certifications added yet</p>
             <p className="text-xs">Click below to add one</p>
           </div>
         )}
@@ -47,7 +47,7 @@ export default function CertificationsStep() {
         {certifications.map((cert, idx) => (
           <div key={cert.id} className="card p-5">
             <div className="flex items-center justify-between mb-4">
-              <span className="text-xs font-semibold text-indigo-600 uppercase tracking-wider">
+              <span className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 uppercase tracking-wider">
                 Entry {idx + 1}
               </span>
               <div className="flex items-center gap-1.5">
@@ -78,7 +78,7 @@ export default function CertificationsStep() {
               </div>
               <div>
                 <label className="label-base">
-                  Date <span className="text-slate-400 font-normal">(optional)</span>
+                  Date <span className="text-slate-400 dark:text-slate-500 font-normal">(optional)</span>
                 </label>
                 <input className="input-base" placeholder="Jan 2025"
                   value={cert.date}
@@ -94,8 +94,8 @@ export default function CertificationsStep() {
       </div>
 
       <div className="mt-6 info-box">
-        <p className="text-xs font-medium text-indigo-700 mb-1.5">💡 What to include</p>
-        <ul className="text-xs text-indigo-600 space-y-1 list-disc list-inside">
+        <p className="text-xs font-medium text-indigo-700 dark:text-indigo-300 mb-1.5">💡 What to include</p>
+        <ul className="text-xs text-indigo-600 dark:text-indigo-400 space-y-1 list-disc list-inside">
           <li>Cloud certifications — AWS, GCP, Azure</li>
           <li>Course completions — Coursera, NPTEL, Udemy</li>
           <li>Competitive rankings — HackerRank stars, GFG Top 1%</li>
