@@ -4,7 +4,8 @@
       "Bash(python3:*)",
       "Bash(powershell:*)",
       "Bash(npx tsc:*)",
-      "Bash(python:*)"
+      "Bash(python:*)",
+      "Bash(echo \"exit:$?\")"
     ]
   }
 }

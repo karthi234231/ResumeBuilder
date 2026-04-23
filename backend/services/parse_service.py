@@ -100,6 +100,95 @@ def extract_text_from_docx(file_bytes: bytes) -> str:
     return "\n".join(parts).strip()
 
 
+def extract_pdf_with_layout(file_bytes: bytes) -> tuple[str, list[dict]]:
+    """
+    Extract text AND layout metadata (font_size, is_bold, bounding boxes) from PDF.
+    Uses PyMuPDF rawdict for rich per-span metadata.
+    Returns (plain_text, layout_blocks).
+    Falls back to plain text extraction if rawdict fails.
+    """
+    try:
+        doc = fitz.open(stream=file_bytes, filetype="pdf")
+    except Exception:
+        return extract_text_from_pdf(file_bytes), []
+    try:
+        all_blocks: list[dict] = []
+        pages_text: list[str] = []
+        for page_num, page in enumerate(doc):
+            try:
+                rawdict = page.get_text("rawdict")
+                page_lines: list[str] = []
+                for block in rawdict.get("blocks", []):
+                    if block.get("type") != 0:
+                        continue
+                    for line in block.get("lines", []):
+                        line_parts: list[str] = []
+                        for span in line.get("spans", []):
+                            text = span.get("text", "").strip()
+                            if not text:
+                                continue
+                            bbox = span.get("bbox", [0, 0, 0, 0])
+                            all_blocks.append({
+                                "text":      text,
+                                "x0":        bbox[0],
+                                "y0":        bbox[1],
+                                "x1":        bbox[2],
+                                "y1":        bbox[3],
+                                "page":      page_num,
+                                "font_size": round(span.get("size", 11.0), 1),
+                                "is_bold":   (
+                                    "bold" in span.get("font", "").lower()
+                                    or bool(span.get("flags", 0) & 16)
+                                ),
+                            })
+                            line_parts.append(text)
+                        if line_parts:
+                            page_lines.append(" ".join(line_parts))
+                pages_text.append("\n".join(page_lines))
+            except Exception:
+                pages_text.append(page.get_text("text"))
+        plain = "\n".join(pages_text).strip()
+        return plain, all_blocks
+    except Exception:
+        return extract_text_from_pdf(file_bytes), []
+    finally:
+        doc.close()
+
+
+def detect_columns(blocks: list[dict]) -> list[list[dict]]:
+    """
+    Detect multi-column layout using KMeans on x-coordinate centers.
+    Returns list of columns, each sorted top-to-bottom.
+    Returns single-element list for single-column layouts.
+    """
+    if not blocks or len(blocks) < 10:
+        return [sorted(blocks, key=lambda b: (b["page"], b["y0"]))]
+    try:
+        import numpy as np
+        from sklearn.cluster import KMeans
+        x_centers = np.array(
+            [(b["x0"] + b["x1"]) / 2 for b in blocks]
+        ).reshape(-1, 1)
+        k1_inertia = KMeans(n_clusters=1, n_init=5, random_state=0).fit(x_centers).inertia_
+        k2_model   = KMeans(n_clusters=2, n_init=5, random_state=0).fit(x_centers)
+        k2_inertia = k2_model.inertia_
+        # Split only if two clusters explain >40% more variance
+        if k1_inertia > 0 and (k1_inertia - k2_inertia) / k1_inertia > 0.40:
+            labels = k2_model.labels_
+            col0 = sorted(
+                [b for b, l in zip(blocks, labels) if l == 0],
+                key=lambda b: (b["page"], b["y0"])
+            )
+            col1 = sorted(
+                [b for b, l in zip(blocks, labels) if l == 1],
+                key=lambda b: (b["page"], b["y0"])
+            )
+            return [col0, col1]
+    except Exception:
+        pass
+    return [sorted(blocks, key=lambda b: (b["page"], b["y0"]))]
+
+
 # ── Regex helpers ────────────────────────────────────────────────────────────
 
 EMAIL_RE    = re.compile(r'[\w.+-]+@[\w-]+\.[\w.]+')
@@ -119,6 +208,44 @@ DATE_RE = re.compile(
     re.I,
 )
 YEAR_RE    = re.compile(r'\b(19|20)\d{2}\b')
+
+_MONTHS_SHORT = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"]
+_MONTHS_LONG  = ["january","february","march","april","may","june",
+                 "july","august","september","october","november","december"]
+_MONTHS_SHORT_LOWER = [m.lower() for m in _MONTHS_SHORT]
+_CURRENT_INDICATORS_NORM = {"present","current","now","ongoing","till date","to date","till now"}
+
+def normalize_date(raw: str) -> str:
+    """Normalize any date string to 'Mon YYYY' format. Returns input unchanged if unrecognized."""
+    if not raw:
+        return raw
+    cleaned = raw.strip().lower().rstrip(".")
+    if cleaned in _CURRENT_INDICATORS_NORM:
+        return "Present"
+    # "MM/YYYY" or "M/YYYY"
+    m = re.match(r'^(\d{1,2})[/\-](\d{4})$', cleaned)
+    if m:
+        idx = int(m.group(1)) - 1
+        if 0 <= idx < 12:
+            return f"{_MONTHS_SHORT[idx]} {m.group(2)}"
+    # "YYYY-MM"
+    m = re.match(r'^(\d{4})-(\d{2})$', cleaned)
+    if m:
+        idx = int(m.group(2)) - 1
+        if 0 <= idx < 12:
+            return f"{_MONTHS_SHORT[idx]} {m.group(1)}"
+    # "Jan 2023" or "January 2023"
+    for i, month in enumerate(_MONTHS_LONG):
+        if cleaned.startswith(month) or cleaned.startswith(_MONTHS_SHORT_LOWER[i]):
+            year_m = re.search(r'\b((?:19|20)\d{2})\b', raw)
+            if year_m:
+                return f"{_MONTHS_SHORT[i]} {year_m.group(1)}"
+            break
+    # Pure year "2023"
+    if re.match(r'^(19|20)\d{2}$', cleaned):
+        return raw.strip()
+    return raw.strip()
+
 CGPA_RE    = re.compile(r'(?:CGPA|GPA|Grade)[:\s]+(\d+\.\d+)', re.I)
 PERCENT_RE = re.compile(r'(\d{2,3}(?:\.\d+)?)\s*%')
 
@@ -192,6 +319,50 @@ CERT_ISSUERS = {
     "hackerrank", "linkedin", "oracle", "cisco", "ibm", "comptia",
     "salesforce", "infosys", "tcs", "red hat", "mongodb", "scrum",
     "edx", "pluralsight", "datacamp", "codecademy", "alison",
+}
+
+# Normalization map: lowercased variant → canonical display name
+SKILL_ALIASES: dict[str, str] = {
+    # Node.js
+    "node js": "Node.js", "nodejs": "Node.js", "node.js": "Node.js",
+    # React
+    "react js": "React", "reactjs": "React", "react.js": "React",
+    # Vue
+    "vue": "Vue.js", "vuejs": "Vue.js", "vue js": "Vue.js", "vue.js": "Vue.js",
+    # Angular
+    "angularjs": "Angular",
+    # Next.js
+    "next js": "Next.js", "nextjs": "Next.js",
+    # Databases
+    "postgres": "PostgreSQL", "psql": "PostgreSQL",
+    "mongo": "MongoDB", "mongo db": "MongoDB",
+    "mssql": "SQL Server",
+    "redis cache": "Redis",
+    "elastic": "Elasticsearch",
+    # Cloud/DevOps
+    "k8s": "Kubernetes",
+    "google cloud": "GCP",
+    "gh actions": "GitHub Actions",
+    "ci/cd": "CI/CD", "cicd": "CI/CD",
+    # Languages
+    "js": "JavaScript", "ts": "TypeScript",
+    "py": "Python",
+    "c plus plus": "C++", "cpp": "C++",
+    "c sharp": "C#",
+    "golang": "Go",
+    # ML/AI
+    "tf": "TensorFlow",
+    "sk-learn": "scikit-learn", "sklearn": "scikit-learn",
+    "llm": "LLM", "llms": "LLM",
+    "genai": "Generative AI", "gen ai": "Generative AI",
+    "rag": "RAG",
+    # Frameworks
+    "fast api": "FastAPI",
+    "spring boot": "Spring Boot",
+    "express js": "Express", "expressjs": "Express",
+    "nest js": "NestJS", "nestjs": "NestJS",
+    "django rest": "Django",
+    "flask api": "Flask",
 }
 
 ACHIEVEMENT_SIGNALS = {
@@ -669,10 +840,23 @@ def _extract_dates(stripped: str) -> tuple[str, str, bool]:
     all_dates  = DATE_RE.findall(stripped)
     start, end = "", ""
     if len(all_dates) >= 2:
-        start = str(all_dates[0]).strip()
-        end   = "" if is_current else str(all_dates[1]).strip()
+        start = normalize_date(str(all_dates[0]).strip())
+        end   = "Present" if is_current else normalize_date(str(all_dates[1]).strip())
     elif len(all_dates) == 1:
-        start = str(all_dates[0]).strip()
+        raw_match = str(all_dates[0]).strip()
+        # A single DATE_RE match like "2020 – 2023" or "2020-present" is itself a range
+        range_parts = re.split(r'\s*[-–—]\s*', raw_match, maxsplit=1)
+        if len(range_parts) == 2:
+            start = normalize_date(range_parts[0])
+            end_raw = range_parts[1].strip().lower()
+            end = "Present" if end_raw in _CURRENT_INDICATORS_NORM else normalize_date(range_parts[1])
+            is_current = end == "Present"
+        else:
+            start = normalize_date(raw_match)
+            if is_current:
+                end = "Present"
+    elif is_current:
+        end = "Present"
     return start, end, is_current
 
 
@@ -957,9 +1141,11 @@ def parse_education(lines: list) -> list:
 # ── Skills parser ────────────────────────────────────────────────────────────
 
 def parse_skills(lines: list, full_text: str) -> dict:
+    from difflib import get_close_matches
     skills: dict = {k: [] for k in TECH_SKILLS}
     combined_lower = (full_text + "\n" + "\n".join(lines)).lower()
 
+    # Step 1: exact match against TECH_SKILLS dict
     for category, skill_list in TECH_SKILLS.items():
         found: list[str] = []
         for skill in skill_list:
@@ -968,15 +1154,43 @@ def parse_skills(lines: list, full_text: str) -> dict:
                 found.append(skill.title() if skill.islower() else skill)
         skills[category] = list(dict.fromkeys(found))
 
+    # Step 2: tokenize skills section, apply aliases + fuzzy matching
     skills_text = " ".join(lines).lower()
-    tokens = re.split(r'[,|/•;\n]+', skills_text)
+    tokens = re.split(r'[,|/•;\n\t]+', skills_text)
+
+    # Flatten all known skills for fuzzy matching
+    all_known_lower = [(s.lower(), cat) for cat, sl in TECH_SKILLS.items() for s in sl]
+    known_strs = [s for s, _ in all_known_lower]
+
     for token in tokens:
-        token = token.strip()
-        if 2 < len(token) < 30:
-            for category, skill_list in TECH_SKILLS.items():
-                for skill in skill_list:
-                    if skill in token and skill.title() not in skills[category]:
-                        skills[category].append(skill.title())
+        token_clean = token.strip().strip("()[]").lower()
+        if not 1 < len(token_clean) < 40:
+            continue
+
+        # Check alias map first
+        if token_clean in SKILL_ALIASES:
+            canonical = SKILL_ALIASES[token_clean]
+            # Find its category
+            cat_found = "tools"
+            for cat, sl in TECH_SKILLS.items():
+                if any(s.lower() == canonical.lower() for s in sl):
+                    cat_found = cat
+                    break
+            if canonical not in skills[cat_found]:
+                skills[cat_found].append(canonical)
+            continue
+
+        # Fuzzy match against known skills (0.88 cutoff = tight, avoids false positives)
+        close = get_close_matches(token_clean, known_strs, n=1, cutoff=0.88)
+        if close:
+            matched = close[0]
+            for s_lower, cat in all_known_lower:
+                if s_lower == matched:
+                    # Use alias if available, else title-case
+                    display = SKILL_ALIASES.get(token_clean, matched.title() if matched.islower() else matched)
+                    if display not in skills[cat]:
+                        skills[cat].append(display)
+                    break
 
     return skills
 
@@ -1448,6 +1662,69 @@ def _extract_with_gemini(file_bytes: bytes, filename: str) -> dict | None:
 
 # ── Main entry point ─────────────────────────────────────────────────────────
 
+def score_parsed_resume(result: dict) -> dict:
+    """
+    Compute per-field confidence scores (0.0–1.0) and add as '_confidence' key.
+    Does not modify any existing fields.
+    """
+    personal = result.get("personal", {})
+    conf: dict[str, float] = {}
+
+    name = personal.get("name", "")
+    if re.match(r'^[A-Z][a-z]+ [A-Z]', name):
+        conf["name"] = 0.92
+    elif name and len(name.split()) >= 2:
+        conf["name"] = 0.65
+    else:
+        conf["name"] = 0.0
+
+    email = personal.get("email", "")
+    conf["email"] = 0.98 if email and EMAIL_RE.match(email) else 0.0
+
+    conf["phone"] = 0.90 if personal.get("phone") else 0.0
+
+    # Experience: average completeness across all entries
+    exp_list = result.get("experience", [])
+    if exp_list:
+        exp_scores = [
+            (0.30 if e.get("title")    else 0) +
+            (0.30 if e.get("company")  else 0) +
+            (0.20 if e.get("startDate") else 0) +
+            (0.20 if e.get("bullets")  else 0)
+            for e in exp_list
+        ]
+        conf["experience"] = round(sum(exp_scores) / len(exp_scores), 2)
+    else:
+        conf["experience"] = 0.0
+
+    # Skills: fraction of categories that have ≥1 skill
+    skills = result.get("skills", {})
+    filled_cats = sum(1 for v in skills.values() if v)
+    conf["skills"] = round(filled_cats / max(len(skills), 1), 2)
+
+    # Education
+    edu_list = result.get("education", [])
+    if edu_list:
+        edu_scores = [
+            (0.40 if e.get("degree") else 0) +
+            (0.40 if e.get("institution") else 0) +
+            (0.20 if e.get("endDate") else 0)
+            for e in edu_list
+        ]
+        conf["education"] = round(sum(edu_scores) / len(edu_scores), 2)
+    else:
+        conf["education"] = 0.0
+
+    # Overall: weighted average of key fields
+    weights = {"name": 2, "email": 2, "experience": 3, "skills": 2, "education": 1}
+    total_w = sum(weights.values())
+    weighted = sum(conf.get(k, 0) * w for k, w in weights.items())
+    conf["overall"] = round(weighted / total_w, 2)
+
+    result["_confidence"] = conf
+    return result
+
+
 def parse_resume_file(file_bytes: bytes, filename: str) -> dict:
     """
     Two-stage parsing pipeline:
@@ -1477,17 +1754,28 @@ def parse_resume_file(file_bytes: bytes, filename: str) -> dict:
             return gemini_result
 
     # ── Stage 2: regex parser fallback ──────────────────────────────────────
+    layout_blocks: list[dict] = []
     if ext == "pdf":
-        text = extract_text_from_pdf(file_bytes)
+        text, layout_blocks = extract_pdf_with_layout(file_bytes)
     else:
         text = extract_text_from_docx(file_bytes)
 
     if not text.strip():
         raise ValueError("No text found. Make sure the file is not a scanned image.")
 
+    # Multi-column reordering: read each column top-to-bottom before the next
+    if layout_blocks:
+        columns = detect_columns(layout_blocks)
+        if len(columns) > 1:
+            # Reconstruct text: left column fully, then right column fully
+            text = "\n".join(
+                "\n".join(b["text"] for b in col)
+                for col in columns
+            )
+
     sections = split_sections(text)
     sections = _reclassify_by_content(sections)
-    return {
+    result = {
         "personal":       parse_contact(sections["header"], text),
         "summary":        parse_summary(sections["summary"]),
         "experience":     parse_experience(sections["experience"]),
@@ -1497,3 +1785,4 @@ def parse_resume_file(file_bytes: bytes, filename: str) -> dict:
         "certifications": parse_certifications(sections["certifications"]),
         "achievements":   parse_achievements(sections["achievements"]),
     }
+    return score_parsed_resume(result)

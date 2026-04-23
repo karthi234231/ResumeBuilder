@@ -17,11 +17,9 @@ import LivePreview          from "@/components/LivePreview";
 import ATSScorecard         from "@/components/ATSScorecard";
 import CompletenessScore    from "@/components/CompletenessScore";
 import SectionOrderPanel    from "@/components/SectionOrderPanel";
-import SectionStylePanel    from "@/components/SectionStylePanel";
 import ThemeToggle          from "@/components/ThemeToggle";
 import ResumeHealthPanel    from "@/components/ResumeHealthPanel";
 import JDAnalysisPanel      from "@/components/JDAnalysisPanel";
-import GlobalStylePanel     from "@/components/GlobalStylePanel";
 import PlainTextExportPanel from "@/components/PlainTextExportPanel";
 import SkillsGapAnalyzer    from "@/components/SkillsGapAnalyzer";
 import ShareableResumePanel from "@/components/ShareableResumePanel";
@@ -31,7 +29,7 @@ import Link from "next/link";
 import {
   FileText, Upload, X, History, RefreshCcw, Download,
   Loader2, CheckCircle2, AlertCircle, Eye, Palette, ChevronDown,
-  Undo2, Redo2, FileJson, FolderOpen, AlignJustify, Sliders,
+  Undo2, Redo2, FileJson, FolderOpen, AlignJustify,
   LayoutDashboard, Mail, Brain, Link2,
 } from "lucide-react";
 
@@ -267,14 +265,15 @@ export default function BuilderPage() {
 
   const [showUploadModal,    setShowUploadModal]   = useState(false);
   const [showMobilePreview,  setShowMobilePreview]  = useState(false);
-  const [uploadStatus,       setUploadStatus]       = useState<"idle"|"parsing"|"done"|"error">("idle");
+  const [uploadStatus,       setUploadStatus]       = useState<"idle"|"parsing"|"filling"|"done"|"error">("idle");
   const [uploadError,        setUploadError]        = useState("");
+  const [fillStages,         setFillStages]         = useState<{label: string; count?: number; done: boolean}[]>([]);
+  const [parseConfidence,    setParseConfidence]    = useState<number | null>(null);
   const [retryCount,         setRetryCount]         = useState(0);
   const [pdfFailCount,       setPdfFailCount]       = useState(0);
   const [retryCountdown,     setRetryCountdown]     = useState(0);
   const retryTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const [showOrderPanel,     setShowOrderPanel]     = useState(false);
-  const [showStylePanel,     setShowStylePanel]     = useState(false);
   const [jsonImportStatus,   setJsonImportStatus]   = useState<"idle"|"done"|"error">("idle");
 
   const jsonInputRef = useRef<HTMLInputElement>(null);
@@ -288,6 +287,52 @@ export default function BuilderPage() {
     return () => window.removeEventListener("beforeunload", onUnload);
   }, [resume]);
 
+  // ── Progressive fill animation helper ──
+  const runProgressiveFill = useCallback(async (data: Record<string, unknown>) => {
+    const delay = (ms: number) => new Promise(res => setTimeout(res, ms));
+
+    const stages = [
+      { key: "personal",       label: "Personal info" },
+      { key: "summary",        label: "Professional summary" },
+      { key: "experience",     label: "Work experience",   count: (data.experience as unknown[])?.length },
+      { key: "education",      label: "Education",          count: (data.education  as unknown[])?.length },
+      { key: "skills",         label: "Skills" },
+      { key: "projects",       label: "Projects",           count: (data.projects as unknown[])?.length },
+      { key: "certifications", label: "Certifications",     count: (data.certifications as unknown[])?.length },
+    ].filter(s => {
+      const v = data[s.key];
+      if (Array.isArray(v)) return v.length > 0;
+      if (typeof v === "object" && v !== null) return Object.values(v as Record<string, unknown>).some(Boolean);
+      return typeof v === "string" ? v.length > 0 : false;
+    });
+
+    // Show stages list before any fill
+    setFillStages(stages.map(s => ({ label: s.label, count: s.count, done: false })));
+    setUploadStatus("filling");
+
+    // Tick each stage
+    for (let i = 0; i < stages.length; i++) {
+      await delay(i === 0 ? 150 : 200);
+      setFillStages(prev => prev.map((s, idx) => idx === i ? { ...s, done: true } : s));
+    }
+
+    await delay(200);
+
+    // Extract confidence before loading (remove _confidence from data passed to store)
+    const { _confidence, ...resumeData } = data as Record<string, unknown>;
+    if (_confidence && typeof (_confidence as Record<string, number>).overall === "number") {
+      setParseConfidence(Math.round((_confidence as Record<string, number>).overall * 100));
+    }
+
+    loadFromParsed(resumeData as Parameters<typeof loadFromParsed>[0]);
+    setUploadStatus("done");
+    setTimeout(() => {
+      setUploadStatus("idle");
+      setFillStages([]);
+      setParseConfidence(null);
+    }, 4000);
+  }, [loadFromParsed]);
+
   // ── File upload handler ──
   const handleUploadFile = useCallback(async (file: File) => {
     setShowUploadModal(false);
@@ -299,14 +344,12 @@ export default function BuilderPage() {
       const res  = await fetch(`${API_URL}/api/parse-resume`, { method: "POST", body: form });
       const json = await res.json();
       if (!res.ok) throw new Error(json.detail || `Server error ${res.status}`);
-      loadFromParsed(json.data);
-      setUploadStatus("done");
-      setTimeout(() => setUploadStatus("idle"), 5000);
+      await runProgressiveFill(json.data);
     } catch (err) {
       setUploadStatus("error");
       setUploadError(err instanceof Error ? err.message : "Upload failed");
     }
-  }, [loadFromParsed]);
+  }, [runProgressiveFill]);
 
   // ── Auto-retry countdown helper ──
   const startRetryCountdown = useCallback((seconds: number, onFire: () => void) => {
@@ -479,14 +522,46 @@ export default function BuilderPage() {
     <div className="h-screen flex flex-col overflow-hidden bg-slate-100 dark:bg-slate-900">
 
       {/* ── Parsing overlay ── */}
-      {uploadStatus === "parsing" && (
+      {(uploadStatus === "parsing" || uploadStatus === "filling") && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
-          <div className="card p-8 flex flex-col items-center gap-4 animate-fade-in">
-            <Loader2 className="w-10 h-10 text-indigo-600 animate-spin" />
-            <div className="text-center">
-              <p className="font-semibold text-slate-900 dark:text-slate-100">Analysing your resume…</p>
-              <p className="text-sm text-slate-400 dark:text-slate-500 mt-1">Extracting your details from the file</p>
-            </div>
+          <div className="card p-8 flex flex-col items-center gap-4 animate-fade-in min-w-[260px]">
+            {uploadStatus === "parsing" ? (
+              <>
+                <Loader2 className="w-10 h-10 text-indigo-600 animate-spin" />
+                <div className="text-center">
+                  <p className="font-semibold text-slate-900 dark:text-slate-100">Analysing your resume…</p>
+                  <p className="text-sm text-slate-400 dark:text-slate-500 mt-1">Extracting your details from the file</p>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="text-center">
+                  <p className="font-semibold text-slate-900 dark:text-slate-100">Filling your resume…</p>
+                  <p className="text-sm text-slate-400 dark:text-slate-500 mt-1">Populating each section</p>
+                </div>
+                {fillStages.length > 0 && (
+                  <div className="w-full space-y-1.5">
+                    {fillStages.map((stage, i) => (
+                      <div key={i} className="flex items-center gap-2 text-sm">
+                        {stage.done ? (
+                          <svg className="w-4 h-4 text-emerald-500 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                          </svg>
+                        ) : (
+                          <div className="w-4 h-4 border-2 border-indigo-400 border-t-transparent rounded-full animate-spin flex-shrink-0" />
+                        )}
+                        <span className={stage.done ? "text-slate-700 dark:text-slate-300" : "text-slate-400 dark:text-slate-500"}>
+                          {stage.label}
+                          {stage.count != null && stage.count > 0 && (
+                            <span className="ml-1 text-xs text-slate-400 dark:text-slate-500">({stage.count})</span>
+                          )}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </>
+            )}
           </div>
         </div>
       )}
@@ -703,12 +778,26 @@ export default function BuilderPage() {
             )}
 
             {uploadStatus === "done" && (
-              <div className="flex items-center gap-2 rounded-xl border border-emerald-200 dark:border-emerald-700
+              <div className="flex items-start gap-2 rounded-xl border border-emerald-200 dark:border-emerald-700
                               bg-emerald-50 dark:bg-emerald-900/30 px-3 py-2.5 animate-slide-down">
-                <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                <p className="text-xs text-emerald-700 dark:text-emerald-300 flex-1">
-                  <strong>Resume imported!</strong> Review and edit below.
-                </p>
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                <div className="flex-1 min-w-0">
+                  <p className="text-xs text-emerald-700 dark:text-emerald-300">
+                    <strong>Resume imported!</strong> Review and edit below.
+                  </p>
+                  {parseConfidence !== null && (
+                    <div className="mt-2 flex items-center gap-1.5">
+                      <span className="text-xs text-slate-500 dark:text-slate-400">Parse quality:</span>
+                      <span className={`text-xs font-semibold px-1.5 py-0.5 rounded ${
+                        parseConfidence >= 80 ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400"
+                        : parseConfidence >= 60 ? "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400"
+                        : "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400"
+                      }`}>
+                        {parseConfidence}%
+                      </span>
+                    </div>
+                  )}
+                </div>
                 <button onClick={() => setUploadStatus("idle")}
                   className="text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 shrink-0">
                   <X className="w-4 h-4" />
@@ -880,7 +969,7 @@ export default function BuilderPage() {
               {/* Section order */}
               <div className="relative">
                 <button
-                  onClick={() => { setShowOrderPanel((v) => !v); setShowStylePanel(false); }}
+                  onClick={() => { setShowOrderPanel((v) => !v); }}
                   className={`btn-ghost text-xs py-1.5 px-2.5 gap-1.5 border ${
                     showOrderPanel
                       ? "border-indigo-300 dark:border-indigo-600 bg-indigo-50 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300"
@@ -896,30 +985,6 @@ export default function BuilderPage() {
                     <div className="fixed inset-0 z-30" onClick={() => setShowOrderPanel(false)} />
                     <div className="relative z-40">
                       <SectionOrderPanel onClose={() => setShowOrderPanel(false)} />
-                    </div>
-                  </>
-                )}
-              </div>
-
-              {/* Section styles */}
-              <div className="relative">
-                <button
-                  onClick={() => { setShowStylePanel((v) => !v); setShowOrderPanel(false); }}
-                  className={`btn-ghost text-xs py-1.5 px-2.5 gap-1.5 border ${
-                    showStylePanel
-                      ? "border-indigo-300 dark:border-indigo-600 bg-indigo-50 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300"
-                      : "border-slate-200 dark:border-slate-600"
-                  }`}
-                  title="Style sections"
-                >
-                  <Sliders className="w-3.5 h-3.5" />
-                  Style
-                </button>
-                {showStylePanel && (
-                  <>
-                    <div className="fixed inset-0 z-30" onClick={() => setShowStylePanel(false)} />
-                    <div className="relative z-40">
-                      <SectionStylePanel />
                     </div>
                   </>
                 )}
@@ -952,16 +1017,6 @@ export default function BuilderPage() {
             </div>
 
             <div className="px-4 pb-2 space-y-3">
-              {/* Global style presets */}
-              <GlobalStylePanel
-                styles={styles}
-                onChange={(partial) =>
-                  useResumeStore.setState((s) => ({
-                    styles: { ...s.styles, ...partial },
-                  }))
-                }
-              />
-
               {/* Resume health */}
               <ResumeHealthPanel
                 resume={resume}
