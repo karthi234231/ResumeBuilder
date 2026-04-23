@@ -1,5 +1,5 @@
 "use client";
-import { useState, useCallback, useRef } from "react";
+import { useState, useCallback, useRef, useEffect } from "react";
 import { useResumeStore } from "@/store/resumeStore";
 import {
   DndContext, closestCenter, KeyboardSensor, PointerSensor,
@@ -62,7 +62,25 @@ function DateInput({ value, onChange, placeholder }: { value:string; onChange:(v
 }
 
 // ── Smart bullet ─────────────────────────────────────────────────────────────
-type BulletUI = "idle"|"enhancing"|"checking"|"grammar-ok"|"grammar-issues"|"enhanced";
+type BulletUI = "idle"|"enhancing"|"checking"|"grammar-ok"|"grammar-issues"|"enhanced"|"alternatives";
+
+interface BulletAlternative {
+  enhanced: string;
+  angle: "impact" | "leadership" | "technical";
+  source: "ai" | "local";
+}
+
+const ANGLE_LABELS: Record<string, string> = {
+  impact:     "Impact",
+  leadership: "Leadership",
+  technical:  "Technical",
+};
+
+const ANGLE_COLORS: Record<string, string> = {
+  impact:     "bg-emerald-50 dark:bg-emerald-900/30 border-emerald-200 dark:border-emerald-700 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 text-emerald-800 dark:text-emerald-200",
+  leadership: "bg-purple-50 dark:bg-purple-900/30 border-purple-200 dark:border-purple-700 hover:bg-purple-100 dark:hover:bg-purple-900/50 text-purple-800 dark:text-purple-200",
+  technical:  "bg-blue-50 dark:bg-blue-900/30 border-blue-200 dark:border-blue-700 hover:bg-blue-100 dark:hover:bg-blue-900/50 text-blue-800 dark:text-blue-200",
+};
 
 function SmartBullet({
   bullet, jobTitle, onChange, onRemove, onMoveUp, onMoveDown, canRemove, canUp, canDown,
@@ -76,58 +94,92 @@ function SmartBullet({
   canUp: boolean;
   canDown: boolean;
 }) {
-  const [ui, setUi]               = useState<BulletUI>("idle");
-  const [issues, setIssues]       = useState<string[]>([]);
-  const [corrected, setCorrected] = useState("");
-  const [prev, setPrev]           = useState("");
-  const [tip, setTip]             = useState("");
-  const [aiSource, setAiSource]   = useState<"ai" | "local">("local");
+  const [ui, setUi]                         = useState<BulletUI>("idle");
+  const [issues, setIssues]                 = useState<string[]>([]);
+  const [corrected, setCorrected]           = useState("");
+  const [prev, setPrev]                     = useState("");
+  const [tip, setTip]                       = useState("");
+  const [aiSource, setAiSource]             = useState<"ai" | "local">("local");
+  const [alternatives, setAlternatives]     = useState<BulletAlternative[]>([]);
   const timerRef = useRef<ReturnType<typeof setTimeout>>();
+
+  useEffect(() => {
+    return () => { clearTimeout(timerRef.current); };
+  }, []);
 
   const clearAfter = (ms=5000) => {
     clearTimeout(timerRef.current);
-    timerRef.current = setTimeout(()=>{ setUi("idle"); setIssues([]); setTip(""); },ms);
+    timerRef.current = setTimeout(()=>{ setUi("idle"); setIssues([]); setTip(""); setAlternatives([]); },ms);
   };
 
   const enhance = useCallback(async ()=>{
     if (!bullet.trim()) return;
     setUi("enhancing");
+    setAlternatives([]);
+
+    // ── 1. Try AI single-enhance ─────────────────────────────────────────────
     try {
       const res = await fetch(`${API_URL}/api/enhance-bullet`, {
         method:  "POST",
         headers: { "Content-Type": "application/json" },
         body:    JSON.stringify({ bullet, job_title: jobTitle }),
-        signal:  AbortSignal.timeout(8000),
+        signal:  AbortSignal.timeout(15000),  // 15s for cold backend starts
       });
       if (res.ok) {
         const data: { enhanced: string; source: "ai" | "local" } = await res.json();
         setAiSource(data.source);
-        if (data.enhanced && data.enhanced !== bullet) {
+        const improved = data.enhanced?.trim();
+        if (improved && improved.toLowerCase() !== bullet.toLowerCase()) {
           setPrev(bullet);
-          onChange(data.enhanced);
+          onChange(improved);
           setTip(data.source === "ai" ? "✦ AI enhanced" : "");
           setUi("enhanced");
           clearAfter(6000);
+
+          // ── 2. After primary enhance succeeds, silently fetch 3 alternatives
+          try {
+            const altRes = await fetch(`${API_URL}/api/enhance-bullet/alternatives`, {
+              method:  "POST",
+              headers: { "Content-Type": "application/json" },
+              body:    JSON.stringify({ bullet, job_title: jobTitle }),
+              signal:  AbortSignal.timeout(15000),
+            });
+            if (altRes.ok) {
+              const altData: { alternatives: BulletAlternative[] } = await altRes.json();
+              if (altData.alternatives?.length) {
+                setAlternatives(altData.alternatives);
+                setUi("alternatives");
+                clearTimeout(timerRef.current); // keep open until user picks
+              }
+            }
+          } catch { /* alternatives are optional – swallow error */ }
+
           return;
         }
+        // AI returned same text — fall through to strong local
       }
-    } catch { /* fall through to local */ }
+    } catch { /* network / timeout — fall through */ }
 
-    // Local fallback
+    // ── 3. Local fallback — always produces a meaningful improvement ─────────
     const result = enhanceBullet(bullet);
     setAiSource("local");
-    if (result.changes.length > 0 || result.enhanced !== bullet) {
-      setPrev(bullet);
-      onChange(result.enhanced);
-      setTip(result.tipToAdd || "");
-      setUi("enhanced");
-      clearAfter(6000);
-    } else {
-      setTip(result.tipToAdd || "");
-      setUi(result.tipToAdd ? "enhanced" : "idle");
-      if (result.tipToAdd) clearAfter(8000);
-    }
+    // Local enhancer should always produce a change; force-apply even if text
+    // is identical to surface a metric tip
+    setPrev(bullet);
+    onChange(result.enhanced);
+    setTip(result.tipToAdd ?? "");
+    setUi("enhanced");
+    clearAfter(7000);
   },[bullet, jobTitle, onChange]);
+
+  const pickAlternative = (alt: BulletAlternative) => {
+    onChange(alt.enhanced);
+    setAiSource(alt.source);
+    setTip(alt.source === "ai" ? "✦ AI enhanced" : "");
+    setAlternatives([]);
+    setUi("enhanced");
+    clearAfter(5000);
+  };
 
   const checkGram = useCallback(async ()=>{
     if (!bullet.trim()||bullet.length<5) return;
@@ -148,7 +200,7 @@ function SmartBullet({
   },[bullet]);
 
   const applyFix = ()=>{ setPrev(bullet); onChange(corrected); setUi("enhanced"); setIssues([]); clearAfter(5000); };
-  const revert   = ()=>{ if(prev){ onChange(prev); setPrev(""); } setUi("idle"); };
+  const revert   = ()=>{ if(prev){ onChange(prev); setPrev(""); } setUi("idle"); setAlternatives([]); };
   const isLoading = ui==="enhancing"||ui==="checking";
 
   return (
@@ -170,17 +222,18 @@ function SmartBullet({
           className={`input-base flex-1 text-sm ${ui==="grammar-issues"?"border-amber-400 focus:ring-amber-400/30":""}`}
           placeholder="Reduced query time by 35% by optimising database indexes"
           value={bullet}
-          onChange={(e)=>{ onChange(e.target.value); if(ui!=="idle"){ setUi("idle"); setIssues([]); }}}
+          onChange={(e)=>{ onChange(e.target.value); if(ui!=="idle"){ setUi("idle"); setIssues([]); setAlternatives([]); }}}
         />
         <div className="flex items-center gap-0.5 shrink-0">
           <button onClick={enhance} disabled={isLoading||!bullet.trim()} title="Improve bullet"
             className={`p-1.5 rounded-lg transition-all ${
-              ui==="enhanced"?"bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400":
+              ui==="enhanced"||ui==="alternatives"
+                ?"bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400":
               "text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/30"
             } disabled:opacity-40 disabled:cursor-not-allowed`}>
-            {ui==="enhancing"?<Loader2 className="w-3.5 h-3.5 animate-spin"/>:
-             ui==="enhanced" ?<CheckCircle2 className="w-3.5 h-3.5"/>:
-                              <Wand2 className="w-3.5 h-3.5"/>}
+            {ui==="enhancing"                    ?<Loader2 className="w-3.5 h-3.5 animate-spin"/>:
+             ui==="enhanced"||ui==="alternatives"?<CheckCircle2 className="w-3.5 h-3.5"/>:
+                                                  <Wand2 className="w-3.5 h-3.5"/>}
           </button>
           <button onClick={checkGram} disabled={isLoading||bullet.length<5} title="Check grammar"
             className={`p-1.5 rounded-lg transition-all text-[10px] font-bold ${
@@ -201,6 +254,7 @@ function SmartBullet({
         </div>
       </div>
 
+      {/* Grammar issues panel */}
       {ui==="grammar-issues"&&issues.length>0 && (
         <div className="ml-9 p-2.5 rounded-xl bg-amber-50 dark:bg-amber-900/30 border border-amber-200 dark:border-amber-700 animate-fade-in">
           <p className="text-xs font-semibold text-amber-700 dark:text-amber-300 mb-1">Grammar issues found:</p>
@@ -221,6 +275,45 @@ function SmartBullet({
         </div>
       )}
 
+      {/* Three-alternative picker — shown when AI returns alternatives */}
+      {ui==="alternatives" && alternatives.length > 0 && (
+        <div className="ml-9 animate-fade-in space-y-1.5">
+          <div className="flex items-center justify-between">
+            <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">
+              Pick a style
+            </p>
+            <div className="flex items-center gap-2">
+              {prev && (
+                <button onClick={revert}
+                  className="text-xs text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 underline">
+                  Undo
+                </button>
+              )}
+              <button onClick={()=>{ setUi("enhanced"); clearAfter(5000); }}
+                className="text-xs text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300">
+                Keep current
+              </button>
+            </div>
+          </div>
+          {alternatives.map((alt) => (
+            <button
+              key={alt.angle}
+              onClick={()=>pickAlternative(alt)}
+              className={`w-full text-left px-3 py-2 rounded-lg border text-xs leading-relaxed transition-all ${ANGLE_COLORS[alt.angle]}`}
+            >
+              <span className="font-semibold text-[10px] uppercase tracking-wider opacity-70 block mb-0.5">
+                {ANGLE_LABELS[alt.angle]}
+                {alt.source === "ai" && (
+                  <span className="ml-1.5 bg-indigo-100 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-300 px-1 py-0.5 rounded-full normal-case">AI</span>
+                )}
+              </span>
+              {alt.enhanced}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* Simple enhanced confirmation */}
       {ui==="enhanced" && (
         <div className="ml-9 flex flex-wrap items-center gap-2 animate-fade-in">
           {aiSource === "ai" && (

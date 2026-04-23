@@ -27,6 +27,7 @@ const SECTION_LABELS: Record<string, string> = {
   skills:         "Skills",
   projects:       "Projects",
   certifications: "Certifications",
+  achievements:   "Achievements",
 };
 
 function SortableChip({ id }: { id: string }) {

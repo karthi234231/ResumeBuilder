@@ -73,6 +73,14 @@ def _prepare_context(resume: ResumeData) -> dict:
         cert["name"]   = escape_latex(cert.get("name", ""))
         cert["issuer"] = escape_latex(cert.get("issuer", ""))
         cert["date"]   = escape_latex(cert.get("date", ""))
+        cert["link"]   = escape_latex(cert.get("link", ""))
+
+    # Escape achievements
+    for ach in raw.get("achievements", []):
+        ach["title"]       = escape_latex(ach.get("title", ""))
+        ach["issuer"]      = escape_latex(ach.get("issuer", ""))
+        ach["date"]        = escape_latex(ach.get("date", ""))
+        ach["description"] = escape_latex(ach.get("description", ""))
 
     return raw
 

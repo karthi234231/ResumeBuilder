@@ -1,6 +1,6 @@
 import io
 from fastapi import APIRouter, HTTPException
-from fastapi.responses import StreamingResponse
+from fastapi.responses import Response
 from pydantic import BaseModel
 from docx import Document
 from docx.shared import Pt, Inches, RGBColor
@@ -267,7 +267,8 @@ def _build_document(resume: ResumeData) -> bytes:
             cert_para.paragraph_format.space_before = Pt(3)
             cert_para.paragraph_format.space_after = Pt(1)
 
-            cert_run = cert_para.add_run(f"{entry.name}  —  {entry.issuer}")
+            issuer_part = f"  —  {entry.issuer}" if entry.issuer and entry.issuer.strip() else ""
+            cert_run = cert_para.add_run(f"{entry.name}{issuer_part}")
             _set_run_font(cert_run, 9.5, bold=True, color=_NAVY)
 
             meta_parts = []
@@ -280,6 +281,34 @@ def _build_document(resume: ResumeData) -> bytes:
                 cert_para.add_run("  ")
                 meta_run = cert_para.add_run("  ·  ".join(meta_parts))
                 _set_run_font(meta_run, 9, color=_GRAY)
+
+    # --- Achievements ---
+    if resume.achievements:
+        _section_header(doc, "Achievements")
+        for entry in resume.achievements:
+            ach_para = doc.add_paragraph()
+            ach_para.paragraph_format.space_before = Pt(3)
+            ach_para.paragraph_format.space_after = Pt(1)
+
+            issuer_part = f"  —  {entry.issuer}" if entry.issuer and entry.issuer.strip() else ""
+            ach_run = ach_para.add_run(f"{entry.title}{issuer_part}")
+            _set_run_font(ach_run, 9.5, bold=True, color=_NAVY)
+
+            meta_parts = []
+            if entry.date and entry.date.strip():
+                meta_parts.append(entry.date.strip())
+
+            if meta_parts:
+                ach_para.add_run("  ")
+                meta_run = ach_para.add_run("  ·  ".join(meta_parts))
+                _set_run_font(meta_run, 9, color=_GRAY)
+
+            if entry.description and entry.description.strip():
+                desc_para = doc.add_paragraph()
+                desc_para.paragraph_format.space_before = Pt(1)
+                desc_para.paragraph_format.space_after = Pt(1)
+                desc_run = desc_para.add_run(entry.description.strip())
+                _set_run_font(desc_run, 9.5, color=_BLACK)
 
     # --- Serialise to bytes ---
     buffer = io.BytesIO()
@@ -299,11 +328,11 @@ async def export_docx(request: ExportRequest):
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"DOCX generation failed: {str(e)}")
 
-    safe_name = request.resume.personal.name.strip().replace(" ", "_") or "resume"
+    safe_name = (request.resume.personal.name or "").strip().replace(" ", "_") or "resume"
     filename = f"resume_{safe_name}.docx"
 
-    return StreamingResponse(
-        io.BytesIO(docx_bytes),
+    return Response(
+        content=docx_bytes,
         media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
         headers={
             "Content-Disposition": f'attachment; filename="{filename}"',

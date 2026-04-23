@@ -209,7 +209,7 @@ function BulletScoreList({ bullets, label }: { bullets: string[]; label: string 
               {score}/10
             </span>
             {score < 6 && (
-              <div className="hidden group-hover:block absolute z-10 mt-1 p-2 bg-slate-800 text-white text-[10px] rounded-lg max-w-[200px] shadow-lg pointer-events-none">
+              <div className="hidden group-hover:block absolute z-10 top-full left-0 mt-1 p-2 bg-slate-800 text-white text-[10px] rounded-lg max-w-[200px] shadow-lg pointer-events-none">
                 {tip}
               </div>
             )}
@@ -651,24 +651,24 @@ export default function ATSScorecard() {
                   Add experience and project bullets to see impact scores.
                 </p>
               )}
-              {resume.experience.map((exp) => (
-                exp.bullets.filter((b) => b.trim()).length > 0 && (
+              {resume.experience.map((exp) =>
+                exp.bullets.filter((b) => b.trim()).length > 0 ? (
                   <BulletScoreList
                     key={exp.id}
                     label={`${exp.title || "Experience"} @ ${exp.company || "Company"}`}
                     bullets={exp.bullets}
                   />
-                )
-              ))}
-              {resume.projects.map((proj) => (
-                proj.bullets.filter((b) => b.trim()).length > 0 && (
+                ) : null
+              )}
+              {resume.projects.map((proj) =>
+                proj.bullets.filter((b) => b.trim()).length > 0 ? (
                   <BulletScoreList
                     key={proj.id}
                     label={`Project: ${proj.name || "Untitled"}`}
                     bullets={proj.bullets}
                   />
-                )
-              ))}
+                ) : null
+              )}
             </div>
           )}
 

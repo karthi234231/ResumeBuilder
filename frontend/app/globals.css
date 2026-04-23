@@ -191,6 +191,7 @@ body {
   }
 }
 
+@layer components {
   /* ── Glassmorphism card ── */
   .card-glass {
     @apply bg-white/80 backdrop-blur-xl rounded-2xl border border-white/20 shadow-lg

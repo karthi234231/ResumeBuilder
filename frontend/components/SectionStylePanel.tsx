@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useResumeStore } from "@/store/resumeStore";
 import { SectionStyle } from "@/types/resume";
 import { RotateCcw } from "lucide-react";
@@ -54,6 +54,11 @@ function SectionRow({
   onChange: (s: Partial<SectionStyle>) => void;
 }) {
   const [colorInput, setColorInput] = useState(style.headingColor ?? "");
+
+  // Keep colorInput in sync with external style prop (e.g. after "Reset all")
+  useEffect(() => {
+    setColorInput(style.headingColor ?? "");
+  }, [style.headingColor]);
 
   const currentScale = style.scale ?? 1.0;
 

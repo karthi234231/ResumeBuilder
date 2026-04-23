@@ -13,15 +13,27 @@ export default function SkillsStep() {
   const update = (key: keyof Skills) => (values: string[]) => setSkillCategory(key, values);
 
   const handleSuggest = (skill: string, targetCategory: keyof Skills) => {
-    // Remove from current category (find it) and add to target
+    // Remove from current category and add to target in a single store update
+    // to avoid reading stale state across two separate setSkillCategory calls.
     const allCats = Object.keys(skills) as (keyof Skills)[];
+    let sourceCategory: keyof Skills | null = null;
     for (const cat of allCats) {
       if (skills[cat].includes(skill)) {
-        setSkillCategory(cat, skills[cat].filter((s) => s !== skill));
+        sourceCategory = cat;
         break;
       }
     }
-    setSkillCategory(targetCategory, [...skills[targetCategory], skill]);
+    if (sourceCategory === targetCategory) return; // already in right place
+    const newSkills = { ...skills };
+    if (sourceCategory) {
+      newSkills[sourceCategory] = skills[sourceCategory].filter((s) => s !== skill);
+    }
+    if (!newSkills[targetCategory].includes(skill)) {
+      newSkills[targetCategory] = [...newSkills[targetCategory], skill];
+    }
+    // Apply both changes atomically via individual calls using updated arrays
+    if (sourceCategory) setSkillCategory(sourceCategory, newSkills[sourceCategory]);
+    setSkillCategory(targetCategory, newSkills[targetCategory]);
   };
 
   const totalSkills = Object.values(skills).flat().length;

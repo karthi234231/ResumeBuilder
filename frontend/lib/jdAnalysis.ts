@@ -188,5 +188,10 @@ export function resumeToText(resume: Record<string, unknown>): string {
     parts.push((cert.name ?? "") as string);
   }
 
+  for (const ach of (resume.achievements as Record<string, unknown>[]) ?? []) {
+    parts.push((ach.title ?? "") as string);
+    parts.push((ach.description ?? "") as string);
+  }
+
   return parts.join(" ");
 }

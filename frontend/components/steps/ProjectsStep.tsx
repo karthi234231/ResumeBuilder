@@ -1,5 +1,5 @@
 "use client";
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 import { useResumeStore } from "@/store/resumeStore";
 import {
   DndContext, closestCenter, KeyboardSensor, PointerSensor,
@@ -67,6 +67,11 @@ function BulletRow({
   canDown: boolean;
 }) {
   const [done, setDone] = useState(false);
+  const timerRef = useRef<ReturnType<typeof setTimeout>>();
+
+  useEffect(() => {
+    return () => { clearTimeout(timerRef.current); };
+  }, []);
 
   const enhance = useCallback(() => {
     if (!bullet.trim()) return;
@@ -74,7 +79,8 @@ function BulletRow({
     if (result.enhanced !== bullet || result.changes.length > 0) {
       onChange(result.enhanced);
       setDone(true);
-      setTimeout(() => setDone(false), 4000);
+      clearTimeout(timerRef.current);
+      timerRef.current = setTimeout(() => setDone(false), 4000);
     }
   }, [bullet, onChange]);
 

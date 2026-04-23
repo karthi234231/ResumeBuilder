@@ -41,12 +41,15 @@ export default function LivePreview({ resume, template, className = "" }: Props)
     return () => ro.disconnect();
   }, []);
 
-  // Detect content overflow beyond one A4 page
+  // Detect content overflow beyond one A4 page.
+  // contentRef has height: A4_H set, so scrollHeight always equals A4_H there.
+  // Instead measure the inner ResumePreview child (first child) actual rendered height.
   useEffect(() => {
     const el = contentRef.current;
     if (!el) return;
     const check = () => {
-      const h = el.scrollHeight;
+      const child = el.firstElementChild as HTMLElement | null;
+      const h = child ? child.scrollHeight : el.scrollHeight;
       setOverflow(h > A4_H);
       setOverflowPx(Math.max(0, h - A4_H));
       setPageCount(Math.ceil(h / A4_H));

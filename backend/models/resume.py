@@ -1,4 +1,4 @@
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, Field
 from typing import List, Optional
 
 
@@ -55,6 +55,13 @@ class CertificationEntry(BaseModel):
     link: Optional[str] = ""
 
 
+class AchievementEntry(BaseModel):
+    title: str
+    issuer: Optional[str] = ""
+    date: Optional[str] = ""
+    description: Optional[str] = ""
+
+
 class ResumeData(BaseModel):
     personal: Personal
     summary: Optional[str] = ""
@@ -63,6 +70,7 @@ class ResumeData(BaseModel):
     skills: Skills = Skills()
     projects: List[ProjectEntry] = []
     certifications: List[CertificationEntry] = []
+    achievements: List[AchievementEntry] = []
 
 
 class GenerateRequest(BaseModel):

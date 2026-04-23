@@ -24,14 +24,7 @@ export default function FormNavigation() {
       </span>
 
       {isLast ? (
-        <button
-          onClick={nextStep} // no-op at last step, download is in preview panel
-          className="btn-primary min-w-[120px] opacity-0 pointer-events-none"
-          tabIndex={-1}
-          aria-hidden
-        >
-          {/* spacer to keep layout balanced */}
-        </button>
+        <div className="min-w-[100px]" aria-hidden="true" />
       ) : (
         <button
           onClick={nextStep}

@@ -46,10 +46,12 @@ export async function checkGrammar(text: string): Promise<GrammarResult> {
   if (!res.ok) throw new Error(`LanguageTool error: ${res.status}`);
 
   const data = await res.json();
-  const matches = data.matches ?? [];
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const matches: any[] = data.matches ?? [];
 
   // Filter to grammar/spelling only, skip style suggestions
-  const relevant = matches.filter((m: any) =>
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const relevant: any[] = matches.filter((m: any) =>
     ["GRAMMAR", "TYPOS", "MISSPELLING"].includes(m.rule?.category?.id ?? "")
     || m.rule?.issueType === "misspelling"
     || m.rule?.issueType === "grammar"

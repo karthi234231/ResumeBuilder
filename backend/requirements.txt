@@ -13,6 +13,7 @@ scikit-learn==1.4.2
 # After installing, run: python -m spacy download en_core_web_sm
 # spacy>=3.7.0
 
-# Optional: Gemini Vision fallback for scanned PDFs and complex layouts
-# Requires GEMINI_API_KEY in .env — free key at https://aistudio.google.com
-# google-genai>=1.0.0
+# Gemini Vision fallback for scanned PDFs, complex layouts, and bullet enhancement.
+# Only activated when GEMINI_API_KEY is set in .env — gracefully skipped otherwise.
+# Free key at https://aistudio.google.com
+google-genai>=1.5.0

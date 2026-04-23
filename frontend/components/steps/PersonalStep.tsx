@@ -54,7 +54,7 @@ export default function PersonalStep() {
           type={opts?.type || "text"}
           className={`input-base ${err ? "input-error" : ""}`}
           placeholder={placeholder}
-          value={p[key]}
+          value={p[key] ?? ""}
           onChange={(e) => {
             let val = e.target.value;
             setPersonal({ [key]: val });

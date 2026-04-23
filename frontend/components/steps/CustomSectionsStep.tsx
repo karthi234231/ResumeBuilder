@@ -2,6 +2,7 @@
 import { useState, useCallback } from "react";
 import { Plus, Trash2, Copy, GripVertical, ChevronDown, ChevronUp } from "lucide-react";
 import { useResumeStore } from "@/store/resumeStore";
+import type { CustomEntry, CustomSection } from "@/types/resume";
 import {
   DndContext,
   closestCenter,
@@ -19,20 +20,6 @@ import {
   arrayMove,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-
-export interface CustomEntry {
-  id: string;
-  title: string;
-  subtitle: string;
-  date: string;
-  bullets: string[];
-}
-
-export interface CustomSection {
-  id: string;
-  label: string;
-  entries: CustomEntry[];
-}
 
 const uid = () => Math.random().toString(36).slice(2, 9);
 

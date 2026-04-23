@@ -52,11 +52,14 @@ def _get_suggestion(score: float) -> str:
 def _rank_keywords_by_tfidf(keywords: set, reference_text: str, corpus_text: str) -> List[str]:
     if not keywords:
         return []
+    # vocabulary must be a sorted list (deterministic) or a dict — never a bare set,
+    # as sets are unordered and TfidfVectorizer rejects them in some sklearn versions.
+    vocab_list = sorted(keywords)
     vectorizer = TfidfVectorizer(
         stop_words="english",
         ngram_range=(1, 2),
         max_features=500,
-        vocabulary=list(keywords),
+        vocabulary=vocab_list,
     )
     try:
         tfidf_matrix = vectorizer.fit_transform([reference_text, corpus_text])

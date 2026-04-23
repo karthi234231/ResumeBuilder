@@ -54,6 +54,10 @@ export function resumeToText(r: ResumeData): string {
     ...Object.values(r.skills).flat(),
     ...r.projects.flatMap((p) => [p.name, p.description, ...p.tech, ...p.bullets]),
     ...r.certifications.flatMap((c) => [c.name, c.issuer, c.date]),
+    ...(r.achievements ?? []).flatMap((a) => [a.title, a.issuer, a.description]),
+    ...(r.customSections ?? []).flatMap((cs) =>
+      [cs.label, ...cs.entries.flatMap((e) => [e.title, e.subtitle, ...e.bullets])]
+    ),
   ].filter(Boolean).join("\n");
 }
 

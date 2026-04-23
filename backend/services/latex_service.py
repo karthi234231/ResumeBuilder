@@ -1,9 +1,7 @@
 import httpx
-import subprocess
 import tempfile
 import os
 import asyncio
-from typing import Optional
 
 
 LATEX_API_URL = os.getenv("LATEX_API_URL", "https://latex.ytotech.com/builds/sync")
@@ -92,6 +90,7 @@ async def compile_local(tex_content: str) -> bytes:
 
         # Try tectonic first, fall back to pdflatex
         for compiler in ["tectonic", "pdflatex"]:
+            proc = None
             try:
                 if compiler == "tectonic":
                     cmd = ["tectonic", "--outdir", tmpdir, tex_path]
@@ -108,12 +107,43 @@ async def compile_local(tex_content: str) -> bytes:
                     stderr=asyncio.subprocess.PIPE,
                     cwd=tmpdir
                 )
-                stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=60)
+                try:
+                    stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=60)
+                except asyncio.TimeoutError:
+                    # Kill the hung process before trying the next compiler
+                    try:
+                        proc.kill()
+                        await proc.wait()
+                    except Exception:
+                        pass
+                    continue  # try next compiler
 
                 if proc.returncode == 0 and os.path.exists(pdf_path):
                     with open(pdf_path, "rb") as f:
                         return f.read()
-            except (FileNotFoundError, asyncio.TimeoutError):
+
+                # Capture compiler output for a useful error message
+                compiler_output = (stdout or b"").decode("utf-8", errors="replace")
+                compiler_err    = (stderr or b"").decode("utf-8", errors="replace")
+                combined        = (compiler_output + "\n" + compiler_err).strip()
+
+                # Extract the first LaTeX error line (starts with "!")
+                latex_errors = [
+                    line.strip() for line in combined.splitlines()
+                    if line.strip().startswith("!")
+                ]
+                if latex_errors:
+                    raise Exception(
+                        f"LaTeX compilation error ({compiler}): {latex_errors[0]}"
+                    )
+                if proc.returncode != 0:
+                    raise Exception(
+                        f"LaTeX compiler ({compiler}) exited with code {proc.returncode}. "
+                        f"Output: {combined[:500]}"
+                    )
+
+            except FileNotFoundError:
+                # Compiler binary not installed — try next
                 continue
 
         raise Exception("No LaTeX compiler available locally (tectonic or pdflatex).")

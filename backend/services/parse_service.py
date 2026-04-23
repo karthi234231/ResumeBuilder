@@ -75,9 +75,14 @@ def _ner_entities(text: str) -> list[tuple[str, str]]:
 # ── Text extraction ──────────────────────────────────────────────────────────
 
 def extract_text_from_pdf(file_bytes: bytes) -> str:
-    doc = fitz.open(stream=file_bytes, filetype="pdf")
-    pages = [page.get_text("text") for page in doc]
-    doc.close()
+    try:
+        doc = fitz.open(stream=file_bytes, filetype="pdf")
+    except Exception as exc:
+        raise ValueError(f"Could not open PDF — the file may be corrupt or password-protected. ({exc})")
+    try:
+        pages = [page.get_text("text") for page in doc]
+    finally:
+        doc.close()
     return "\n".join(pages).strip()
 
 

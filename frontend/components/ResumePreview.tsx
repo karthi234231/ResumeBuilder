@@ -1,7 +1,7 @@
 "use client";
 import { useResumeStore } from "@/store/resumeStore";
 import {
-  ResumeData, TemplateId, SectionStyle, ResumeStyles, DEFAULT_SECTION_ORDER,
+  ResumeData, TemplateId, SectionStyle, ResumeStyles, DEFAULT_SECTION_ORDER, CustomSection,
 } from "@/types/resume";
 
 interface Props { resume: ResumeData; template: TemplateId; }
@@ -495,6 +495,37 @@ function renderAchievements(resume: ResumeData, cfg: TC, accent: string, title: 
   );
 }
 
+function renderCustomSectionDirect(cs: CustomSection, cfg: TC, accent: string, idx: number): JSX.Element | null {
+  if (!cs.label || cs.entries.length === 0) return null;
+  return (
+    <>
+      <SectionHead title={cs.label} cfg={cfg} accent={accent} idx={idx} />
+      {cs.entries.map((entry) => (
+        <div key={entry.id} style={{ marginBottom: cfg.entryGap }}>
+          {(entry.title || entry.subtitle || entry.date) && (
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
+              <span style={{ fontWeight: 700, fontSize: cfg.entryTitleSize, color: cfg.body }}>{entry.title}</span>
+              {entry.date && (
+                <span style={{ fontSize: cfg.smallSize, color: cfg.muted }}>{entry.date}</span>
+              )}
+            </div>
+          )}
+          {entry.subtitle && (
+            <div style={{ fontSize: cfg.bodySize - 0.5, color: accent, fontStyle: "italic", marginBottom: 2 }}>
+              {entry.subtitle}
+            </div>
+          )}
+          {entry.bullets.filter(Boolean).map((b, i) => (
+            <div key={i} style={{ fontSize: cfg.bodySize, paddingLeft: 10, marginBottom: 1.5, lineHeight: cfg.lh, color: cfg.body }}>
+              • {b}
+            </div>
+          ))}
+        </div>
+      ))}
+    </>
+  );
+}
+
 // ── Section dispatcher ────────────────────────────────────────────────────────
 type Renderer = (resume: ResumeData, cfg: TC, accent: string, title: string, idx: number) => JSX.Element | null;
 
@@ -536,13 +567,25 @@ export default function ResumePreview({ resume, template }: Props) {
 
       {effectiveOrder.map((key, idx) => {
         const renderer = SECTION_RENDERERS[key];
-        if (!renderer) return null;
         const sStyle       = styles[key as keyof ResumeStyles] as SectionStyle | undefined;
         const effectiveAcc = sStyle?.headingColor ?? cfg.accent;
-        const content      = renderer(resume, cfg, effectiveAcc, secLabel(template, key), idx);
+        const content = renderer
+          ? renderer(resume, cfg, effectiveAcc, secLabel(template, key), idx)
+          : null;
         if (!content) return null;
         return (
           <div key={key} style={sectionWrapStyle(sStyle)}>
+            {content}
+          </div>
+        );
+      })}
+
+      {/* Custom sections — rendered after the ordered sections */}
+      {(resume.customSections ?? []).map((cs, idx) => {
+        const content = renderCustomSectionDirect(cs, cfg, cfg.accent, effectiveOrder.length + idx);
+        if (!content) return null;
+        return (
+          <div key={cs.id}>
             {content}
           </div>
         );

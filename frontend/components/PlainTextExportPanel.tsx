@@ -53,9 +53,9 @@ function buildPlainText(resume: Record<string, unknown>): string {
     lines.push("EDUCATION");
     lines.push(sep());
     for (const e of edu) {
-      const degree = [e.degree, e.field].filter(Boolean).join(" in ");
-      lines.push(`${degree} | ${e.institution ?? ""}`);
-      if (e.graduationDate) lines.push(e.graduationDate as string);
+      const degree = [e.degree].filter(Boolean).join(" in ");
+      const dateRange = [e.startDate, e.endDate].filter(Boolean).join(" – ");
+      lines.push(`${degree} | ${e.institution ?? ""}${dateRange ? ` | ${dateRange}` : ""}`);
       if (e.gpa) lines.push(`GPA: ${e.gpa}`);
       lines.push("");
     }
@@ -92,7 +92,7 @@ function buildPlainText(resume: Record<string, unknown>): string {
       if (Array.isArray(proj.tech) && (proj.tech as string[]).length > 0) {
         lines.push(`Tech: ${(proj.tech as string[]).join(", ")}`);
       }
-      if (proj.url) lines.push(`URL: ${proj.url}`);
+      if (proj.link) lines.push(`URL: ${proj.link}`);
       lines.push("");
     }
   }
@@ -132,9 +132,13 @@ export default function PlainTextExportPanel({ resume }: Props) {
   const text = buildPlainText(resume as Record<string, unknown>);
 
   const handleCopy = async () => {
-    await navigator.clipboard.writeText(text);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2500);
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2500);
+    } catch {
+      // Clipboard API not available (e.g. insecure context) — silently fail
+    }
   };
 
   const handleDownload = () => {
@@ -142,11 +146,14 @@ export default function PlainTextExportPanel({ resume }: Props) {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
+    a.style.display = "none";
     const name = ((resume.personal as Record<string, string>)?.name ?? "resume")
       .toLowerCase()
       .replace(/\s+/g, "_");
     a.download = `${name}_resume.txt`;
+    document.body.appendChild(a);
     a.click();
+    document.body.removeChild(a);
     URL.revokeObjectURL(url);
   };
 

@@ -37,7 +37,7 @@ export default function SkillsGapAnalyzer({ userSkills }: Props) {
     [userSkills, selectedRole]
   );
 
-  const role = ROLE_PROFILES.find((r) => r.id === selectedRole)!;
+  const role = ROLE_PROFILES.find((r) => r.id === selectedRole) ?? ROLE_PROFILES[0];
 
   return (
     <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">

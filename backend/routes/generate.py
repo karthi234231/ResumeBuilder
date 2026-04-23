@@ -25,7 +25,19 @@ async def generate_pdf(request: GenerateRequest):
         # Step 2: Compile LaTeX → PDF
         pdf_bytes = await compile_latex(tex_content)
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"PDF compilation failed: {str(e)}")
+        error_msg = str(e)
+        # Surface LaTeX-specific errors with a clear prefix so the frontend
+        # can show them without generic wrapping.
+        if "LaTeX compilation error" in error_msg or "LaTeX compiler" in error_msg:
+            raise HTTPException(status_code=500, detail=error_msg)
+        raise HTTPException(status_code=500, detail=f"PDF compilation failed: {error_msg}")
+
+    # Guard: ensure we actually got PDF bytes (magic bytes %PDF)
+    if not pdf_bytes or not pdf_bytes.startswith(b"%PDF"):
+        raise HTTPException(
+            status_code=500,
+            detail="PDF compilation produced invalid output. The LaTeX compiler may be unavailable."
+        )
 
     # Step 3: Return PDF as download
     filename = f"resume_{request.template}.pdf"
