@@ -713,7 +713,7 @@ export default function BuilderPage() {
 
       {/* ── Mobile preview sheet ── */}
       {showMobilePreview && (
-        <div className="xl:hidden fixed inset-0 z-50 flex flex-col bg-slate-900/80">
+        <div className="lg:hidden fixed inset-0 z-50 flex flex-col bg-slate-900/80">
           <div
             role="dialog"
             aria-modal="true"
@@ -1193,8 +1193,8 @@ export default function BuilderPage() {
           </div>
         </div>
 
-        {/* ────── RIGHT: Live preview + feature tabs (xl desktop only) ────── */}
-        <div className="hidden xl:flex flex-col w-[420px] bg-slate-50 dark:bg-slate-900 overflow-hidden shrink-0">
+        {/* ────── RIGHT: Live preview + feature tabs ────── */}
+        <div className="hidden lg:flex flex-col w-[50vw] shrink-0 bg-slate-50 dark:bg-slate-900 overflow-hidden">
 
           {/* Preview panel header */}
           <div className="flex items-center justify-between px-4 py-2.5 border-b border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shrink-0">
@@ -1273,7 +1273,7 @@ export default function BuilderPage() {
 
       </div>
 
-      <p className="hidden xl:block absolute bottom-2 left-0 right-0 text-center text-[10px]
+      <p className="hidden lg:block absolute bottom-2 left-0 right-0 text-center text-[10px]
                    text-slate-400 dark:text-slate-600 pointer-events-none">
         Data auto-saved locally · Ctrl+Z undo · Ctrl+Y redo
       </p>

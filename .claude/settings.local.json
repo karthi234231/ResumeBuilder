@@ -7,7 +7,8 @@
       "Bash(python:*)",
       "Bash(echo \"exit:$?\")",
       "Bash(echo \"EXIT:$?\")",
-      "Bash(grep -v \"^$\")"
+      "Bash(grep -v \"^$\")",
+      "Bash(ls \"C:/Users/2395568/OneDrive - Cognizant/Documents/GitHub/ResumeBuilder/\"*.md)"
     ]
   }
 }
