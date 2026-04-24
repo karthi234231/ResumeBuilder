@@ -94,7 +94,9 @@ export default function SkillTagInput({
         .split(",")
         .map((t) => t.trim())
         .filter(Boolean);
-      const unique = tags.filter((t) => !values.includes(t));
+      // LOGIC-08: Case-insensitive duplicate check so "React" and "react" don't both appear
+      const valuesLower = values.map((v) => v.toLowerCase());
+      const unique = tags.filter((t) => !valuesLower.includes(t.toLowerCase()));
       if (unique.length) onChange([...values, ...unique]);
       setDraft("");
       setSuggestions([]);
@@ -107,7 +109,8 @@ export default function SkillTagInput({
 
   const pickSuggestion = useCallback(
     (entry: SkillEntry) => {
-      if (values.includes(entry.name)) {
+      // LOGIC-08: Case-insensitive check to prevent duplicate skills differing only in case
+      if (values.some((v) => v.toLowerCase() === entry.name.toLowerCase())) {
         setDraft("");
         setSuggestions([]);
         setOpen(false);
@@ -117,7 +120,10 @@ export default function SkillTagInput({
       if (entry.category !== category) {
         setSuggestion({ skill: entry.name, category: entry.category });
       }
-      onChange([...values, entry.name]);
+      // LOGIC-08: Only add if not already present (case-insensitive)
+      if (!values.some((v) => v.toLowerCase() === entry.name.toLowerCase())) {
+        onChange([...values, entry.name]);
+      }
       setDraft("");
       setSuggestions([]);
       setOpen(false);
@@ -176,10 +182,13 @@ export default function SkillTagInput({
   };
 
   const handleBlur = (e: React.FocusEvent) => {
-    if (containerRef.current?.contains(e.relatedTarget as Node)) return;
-    if (draft.trim()) addTag(draft);
-    setOpen(false);
-    setActiveIndex(-1);
+    // PERF-09: Use relatedTarget to detect clicks inside the component instead of
+    // a document-level mousedown listener, removing 5 document listeners on Skills page.
+    if (!e.relatedTarget || !e.currentTarget.closest('[data-skill-input]')?.contains(e.relatedTarget as Node)) {
+      if (draft.trim()) addTag(draft);
+      setOpen(false);
+      setActiveIndex(-1);
+    }
   };
 
   const handlePaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
@@ -197,19 +206,13 @@ export default function SkillTagInput({
     }
   }, [activeIndex]);
 
-  useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setOpen(false);
-        setActiveIndex(-1);
-      }
-    };
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
+  // PERF-09: Removed document-level mousedown listener. Click-outside is handled
+  // via onBlur with relatedTarget checking instead, which avoids 5 document
+  // listeners when the Skills step has all 5 SkillTagInput instances mounted.
 
   return (
-    <div ref={containerRef}>
+    // data-skill-input: used by onBlur to detect focus staying within the component
+    <div ref={containerRef} data-skill-input>
       <label className="label-base">{label}</label>
       {hint && <p className="text-xs text-slate-400 mb-2">{hint}</p>}
 
@@ -236,6 +239,11 @@ export default function SkillTagInput({
         <input
           ref={inputRef}
           id={`tag-${category}`}
+          role="combobox"
+          aria-haspopup="listbox"
+          aria-expanded={open}
+          aria-autocomplete="list"
+          aria-controls={`skill-suggestions-${category}`}
           className="flex-1 min-w-[120px] text-sm outline-none bg-transparent
                      placeholder:text-slate-400 dark:text-slate-100 dark:placeholder:text-slate-500 py-0.5"
           placeholder={values.length === 0 ? placeholder : "Add more..."}
@@ -251,6 +259,7 @@ export default function SkillTagInput({
         {open && suggestions.length > 0 && (
           <ul
             ref={listRef}
+            id={`skill-suggestions-${category}`}
             role="listbox"
             className="absolute left-0 right-0 top-full mt-1.5 z-50 rounded-xl border border-slate-200
                        bg-white shadow-lg overflow-hidden animate-slide-down

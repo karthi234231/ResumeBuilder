@@ -26,8 +26,10 @@ export default function SummaryStep() {
         2–4 sentences. Focus on your role, key strengths, and impact.
       </p>
 
-      <label className="label-base">Summary</label>
+      {/* A11Y-10: Explicit htmlFor/id link between label and textarea */}
+      <label htmlFor="summary-textarea" className="label-base">Summary</label>
       <textarea
+        id="summary-textarea"
         rows={6}
         className="input-base resize-none leading-relaxed"
         placeholder="Full Stack Developer with 2+ years of experience building scalable web applications using Spring Boot and React. Strong focus on performance, clean architecture, and delivering production-ready features in Agile teams."
@@ -53,6 +55,11 @@ export default function SummaryStep() {
          len <= MAX   ? "Great length ✓" :
                         `${len - MAX} characters over recommended limit`}
       </p>
+      {len === 0 && (
+        <p className="mt-2 text-xs text-slate-400 dark:text-slate-500 italic">
+          Try: Results-driven Software Engineer with 3+ years of experience building scalable systems. Expert in Java, Spring Boot, and cloud infrastructure.
+        </p>
+      )}
 
       <div className="mt-5 info-box">
         <p className="text-xs font-medium text-indigo-700 dark:text-indigo-300 mb-1.5">💡 Strong summary formula</p>

@@ -1,18 +1,19 @@
 "use client";
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { Copy, Check, Download, FileText, ChevronDown, ChevronUp } from "lucide-react";
+import type { ResumeData } from "@/types/resume";
+import { useResumeStore } from "@/store/resumeStore";
 
 interface Props {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  resume: Record<string, any>;
+  resume: ResumeData;
 }
 
-function buildPlainText(resume: Record<string, unknown>): string {
+function buildPlainText(resume: ResumeData, sectionOrder: string[]): string {
   const lines: string[] = [];
   const sep = (char = "─", len = 60) => char.repeat(len);
 
-  // Personal
-  const p = (resume.personal ?? {}) as Record<string, string>;
+  // Personal (always first)
+  const p = resume.personal;
   if (p.name) lines.push(p.name.toUpperCase());
   const contact = [p.email, p.phone, p.location].filter(Boolean).join(" | ");
   if (contact) lines.push(contact);
@@ -20,111 +21,105 @@ function buildPlainText(resume: Record<string, unknown>): string {
   if (links) lines.push(links);
   lines.push("");
 
-  // Summary
-  if (resume.summary) {
-    lines.push("PROFESSIONAL SUMMARY");
-    lines.push(sep());
-    lines.push(resume.summary as string);
-    lines.push("");
-  }
-
-  // Experience
-  const exp = (resume.experience as Record<string, unknown>[]) ?? [];
-  if (exp.length > 0) {
-    lines.push("WORK EXPERIENCE");
-    lines.push(sep());
-    for (const e of exp) {
-      const header = [e.title, e.company].filter(Boolean).join(" | ");
-      const dateRange = [e.startDate, e.endDate || (e.current ? "Present" : "")]
-        .filter(Boolean)
-        .join(" – ");
-      lines.push(header + (dateRange ? ` | ${dateRange}` : ""));
-      if (e.location) lines.push(e.location as string);
-      for (const b of (e.bullets as string[]) ?? []) {
-        if (b.trim()) lines.push(`• ${b}`);
+  // IMP-05: Use sectionOrder to determine section sequence
+  for (const sectionKey of sectionOrder) {
+    if (sectionKey === "summary") {
+      if (resume.summary) {
+        lines.push("PROFESSIONAL SUMMARY");
+        lines.push(sep());
+        lines.push(resume.summary);
+        lines.push("");
       }
-      lines.push("");
-    }
-  }
-
-  // Education
-  const edu = (resume.education as Record<string, unknown>[]) ?? [];
-  if (edu.length > 0) {
-    lines.push("EDUCATION");
-    lines.push(sep());
-    for (const e of edu) {
-      const degree = [e.degree].filter(Boolean).join(" in ");
-      const dateRange = [e.startDate, e.endDate].filter(Boolean).join(" – ");
-      lines.push(`${degree} | ${e.institution ?? ""}${dateRange ? ` | ${dateRange}` : ""}`);
-      if (e.gpa) lines.push(`GPA: ${e.gpa}`);
-      lines.push("");
-    }
-  }
-
-  // Skills
-  const skills = (resume.skills ?? {}) as Record<string, string[]>;
-  const skillSections = [
-    { label: "Languages", key: "languages" },
-    { label: "Frameworks", key: "frameworks" },
-    { label: "Tools", key: "tools" },
-    { label: "Databases", key: "databases" },
-    { label: "Cloud", key: "cloud" },
-    { label: "Soft Skills", key: "softSkills" },
-  ].filter(({ key }) => (skills[key] ?? []).length > 0);
-
-  if (skillSections.length > 0) {
-    lines.push("SKILLS");
-    lines.push(sep());
-    for (const { label, key } of skillSections) {
-      lines.push(`${label}: ${(skills[key] ?? []).join(", ")}`);
-    }
-    lines.push("");
-  }
-
-  // Projects
-  const projects = (resume.projects as Record<string, unknown>[]) ?? [];
-  if (projects.length > 0) {
-    lines.push("PROJECTS");
-    lines.push(sep());
-    for (const proj of projects) {
-      lines.push((proj.name ?? "Untitled Project") as string);
-      if (proj.description) lines.push(proj.description as string);
-      if (Array.isArray(proj.tech) && (proj.tech as string[]).length > 0) {
-        lines.push(`Tech: ${(proj.tech as string[]).join(", ")}`);
-      }
-      if (Array.isArray(proj.bullets)) {
-        for (const b of proj.bullets as string[]) {
-          if (b.trim()) lines.push(`• ${b}`);
+    } else if (sectionKey === "experience") {
+      const exp = resume.experience ?? [];
+      if (exp.length > 0) {
+        lines.push("WORK EXPERIENCE");
+        lines.push(sep());
+        for (const e of exp) {
+          const header = [e.title, e.company].filter(Boolean).join(" | ");
+          const dateRange = [e.startDate, e.endDate || (e.current ? "Present" : "")]
+            .filter(Boolean)
+            .join(" – ");
+          lines.push(header + (dateRange ? ` | ${dateRange}` : ""));
+          if (e.location) lines.push(e.location);
+          for (const b of e.bullets ?? []) {
+            if (b.trim()) lines.push(`• ${b}`);
+          }
+          lines.push("");
         }
       }
-      if (proj.link) lines.push(`URL: ${proj.link}`);
-      lines.push("");
-    }
-  }
+    } else if (sectionKey === "education") {
+      const edu = resume.education ?? [];
+      if (edu.length > 0) {
+        lines.push("EDUCATION");
+        lines.push(sep());
+        for (const e of edu) {
+          const dateRange = [e.startDate, e.endDate].filter(Boolean).join(" – ");
+          lines.push(`${e.degree} | ${e.institution ?? ""}${dateRange ? ` | ${dateRange}` : ""}`);
+          if (e.gpa) lines.push(`GPA: ${e.gpa}`);
+          lines.push("");
+        }
+      }
+    } else if (sectionKey === "skills") {
+      const skills = resume.skills;
+      const skillSections = [
+        { label: "Languages", key: "languages" as const },
+        { label: "Frameworks", key: "frameworks" as const },
+        { label: "Tools", key: "tools" as const },
+        { label: "Databases", key: "databases" as const },
+        { label: "Cloud", key: "cloud" as const },
+      ].filter(({ key }) => (skills[key] ?? []).length > 0);
 
-  // Certifications
-  const certs = (resume.certifications as Record<string, unknown>[]) ?? [];
-  if (certs.length > 0) {
-    lines.push("CERTIFICATIONS");
-    lines.push(sep());
-    for (const c of certs) {
-      const parts = [c.name, c.issuer, c.date].filter(Boolean).join(" | ");
-      lines.push(parts);
+      if (skillSections.length > 0) {
+        lines.push("SKILLS");
+        lines.push(sep());
+        for (const { label, key } of skillSections) {
+          lines.push(`${label}: ${(skills[key] ?? []).join(", ")}`);
+        }
+        lines.push("");
+      }
+    } else if (sectionKey === "projects") {
+      const projects = resume.projects ?? [];
+      if (projects.length > 0) {
+        lines.push("PROJECTS");
+        lines.push(sep());
+        for (const proj of projects) {
+          lines.push(proj.name ?? "Untitled Project");
+          if (proj.description) lines.push(proj.description);
+          if (Array.isArray(proj.tech) && proj.tech.length > 0) {
+            lines.push(`Tech: ${proj.tech.join(", ")}`);
+          }
+          for (const b of proj.bullets ?? []) {
+            if (b.trim()) lines.push(`• ${b}`);
+          }
+          if (proj.link) lines.push(`URL: ${proj.link}`);
+          lines.push("");
+        }
+      }
+    } else if (sectionKey === "certifications") {
+      const certs = resume.certifications ?? [];
+      if (certs.length > 0) {
+        lines.push("CERTIFICATIONS");
+        lines.push(sep());
+        for (const c of certs) {
+          const parts = [c.name, c.issuer, c.date].filter(Boolean).join(" | ");
+          lines.push(parts);
+        }
+        lines.push("");
+      }
+    } else if (sectionKey === "achievements") {
+      const achievements = resume.achievements ?? [];
+      if (achievements.length > 0) {
+        lines.push("ACHIEVEMENTS & AWARDS");
+        lines.push(sep());
+        for (const a of achievements) {
+          const parts = [a.title, a.issuer, a.date].filter(Boolean).join(" | ");
+          lines.push(parts);
+          if (a.description) lines.push(`  ${a.description}`);
+        }
+        lines.push("");
+      }
     }
-    lines.push("");
-  }
-
-  // Achievements
-  const achievements = (resume.achievements as Record<string, unknown>[]) ?? [];
-  if (achievements.length > 0) {
-    lines.push("ACHIEVEMENTS & AWARDS");
-    lines.push(sep());
-    for (const a of achievements) {
-      const parts = [a.title, a.issuer, a.date].filter(Boolean).join(" | ");
-      lines.push(parts);
-      if (a.description) lines.push(`  ${a.description}`);
-    }
-    lines.push("");
   }
 
   return lines.join("\n").trim();
@@ -134,7 +129,10 @@ export default function PlainTextExportPanel({ resume }: Props) {
   const [expanded, setExpanded] = useState(false);
   const [copied, setCopied] = useState(false);
 
-  const text = buildPlainText(resume as Record<string, unknown>);
+  // IMP-05: Respect the user's configured section order
+  const sectionOrder = useResumeStore((s) => s.sectionOrder);
+
+  const text = useMemo(() => buildPlainText(resume, sectionOrder), [resume, sectionOrder]);
 
   const handleCopy = async () => {
     try {
@@ -152,7 +150,7 @@ export default function PlainTextExportPanel({ resume }: Props) {
     const a = document.createElement("a");
     a.href = url;
     a.style.display = "none";
-    const name = ((resume.personal as Record<string, string>)?.name ?? "resume")
+    const name = (resume.personal?.name ?? "resume")
       .toLowerCase()
       .replace(/\s+/g, "_");
     a.download = `${name}_resume.txt`;

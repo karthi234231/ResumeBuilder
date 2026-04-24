@@ -31,7 +31,10 @@ export default function PersonalStep() {
   const normalizeUrl = (val: string, prefix: string) => {
     let v = val.trim();
     v = v.replace(/^https?:\/\//i, "").replace(/^www\./i, "");
-    if (v && !v.startsWith(prefix) && !v.includes("/")) {
+    // LOGIC-02: Only auto-prefix if it's a bare username (no dots, no slashes, no http).
+    // This prevents prepending linkedin.com/in/ to a full URL like lnkd.in/shortlink
+    // or turning github.io/page into github.com/github.io/page.
+    if (v && !v.includes(".") && !v.includes("/") && !v.startsWith("http")) {
       v = prefix + v;
     }
     return v;
@@ -44,13 +47,16 @@ export default function PersonalStep() {
     opts?: { hint?: string; required?: boolean; type?: string; urlPrefix?: string }
   ) => {
     const err = (key === "name" || key === "email") ? errors[key] : undefined;
+    // A11Y-05: Generate explicit id so label htmlFor creates a programmatic link
+    const inputId = `personal-${String(key)}`;
     return (
       <div>
-        <label className="label-base">
+        <label htmlFor={inputId} className="label-base">
           {label}
           {opts?.required && <span className="text-red-400 ml-0.5">*</span>}
         </label>
         <input
+          id={inputId}
           type={opts?.type || "text"}
           className={`input-base ${err ? "input-error" : ""}`}
           placeholder={placeholder}
@@ -71,7 +77,7 @@ export default function PersonalStep() {
             <AlertCircle className="w-3 h-3" />{err}
           </p>
         )}
-        {opts?.hint && !err && <p className="mt-1 text-xs text-slate-400">{opts.hint}</p>}
+        {opts?.hint && !err && <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">{opts.hint}</p>}
       </div>
     );
   };

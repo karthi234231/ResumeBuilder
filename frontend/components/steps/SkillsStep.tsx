@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useResumeStore } from "@/store/resumeStore";
 import { Skills } from "@/types/resume";
 import { RotateCcw } from "lucide-react";
@@ -12,28 +12,33 @@ export default function SkillsStep() {
 
   const update = (key: keyof Skills) => (values: string[]) => setSkillCategory(key, values);
 
+  // PERF-07: Build a reverse lookup map so handleSuggest is O(1) instead of O(C*N)
+  const skillToCategory = useMemo(() => {
+    const map = new Map<string, keyof Skills>();
+    for (const [cat, list] of Object.entries(skills)) {
+      for (const s of list) map.set(s.toLowerCase(), cat as keyof Skills);
+    }
+    return map;
+  }, [skills]);
+
   const handleSuggest = (skill: string, targetCategory: keyof Skills) => {
-    // Remove from current category and add to target in a single store update
-    // to avoid reading stale state across two separate setSkillCategory calls.
-    const allCats = Object.keys(skills) as (keyof Skills)[];
-    let sourceCategory: keyof Skills | null = null;
-    for (const cat of allCats) {
-      if (skills[cat].includes(skill)) {
-        sourceCategory = cat;
-        break;
+    // BUG-02: Apply both changes atomically via a single setState call to avoid
+    // reading stale state across two separate setSkillCategory calls.
+    // PERF-07: Use the memoized reverse lookup map instead of iterating all categories.
+    useResumeStore.setState((state) => {
+      const currentSkills = state.resume.skills;
+      // Use the pre-built reverse map for O(1) source category lookup
+      const sourceCategory = skillToCategory.get(skill.toLowerCase()) ?? null;
+      if (sourceCategory === targetCategory) return state; // already in right place
+      const newSkills = { ...currentSkills };
+      if (sourceCategory) {
+        newSkills[sourceCategory] = currentSkills[sourceCategory].filter((s) => s !== skill);
       }
-    }
-    if (sourceCategory === targetCategory) return; // already in right place
-    const newSkills = { ...skills };
-    if (sourceCategory) {
-      newSkills[sourceCategory] = skills[sourceCategory].filter((s) => s !== skill);
-    }
-    if (!newSkills[targetCategory].includes(skill)) {
-      newSkills[targetCategory] = [...newSkills[targetCategory], skill];
-    }
-    // Apply both changes atomically via individual calls using updated arrays
-    if (sourceCategory) setSkillCategory(sourceCategory, newSkills[sourceCategory]);
-    setSkillCategory(targetCategory, newSkills[targetCategory]);
+      if (!newSkills[targetCategory].includes(skill)) {
+        newSkills[targetCategory] = [...newSkills[targetCategory], skill];
+      }
+      return { resume: { ...state.resume, skills: newSkills } };
+    });
   };
 
   const totalSkills = Object.values(skills).flat().length;
@@ -62,7 +67,8 @@ export default function SkillsStep() {
           )
         )}
       </div>
-      <p className="text-sm text-slate-500 mb-2">
+      {/* CQ-10: Added dark:text-slate-400 to fix missing dark mode variant */}
+      <p className="text-sm text-slate-500 dark:text-slate-400 mb-2">
         Press <kbd className="px-1.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-700 text-xs font-mono border border-slate-200 dark:border-slate-600 dark:text-slate-300">Enter</kbd> or{" "}
         <kbd className="px-1.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-700 text-xs font-mono border border-slate-200 dark:border-slate-600 dark:text-slate-300">,</kbd> to add each skill.
         Paste a comma-separated list too.

@@ -20,6 +20,7 @@ import {
   getShareUrl,
   type ShareRecord,
 } from "@/lib/shareLink";
+import { useResumeStore } from "@/store/resumeStore";
 
 interface Props {
   resumeData: object;
@@ -31,7 +32,9 @@ export default function ShareableResumePanel({ resumeData, senderName }: Props) 
   const [creating, setCreating] = useState(false);
   const defaultLabel = senderName ? `${senderName}'s Resume` : "My Resume";
   const [newLabel, setNewLabel] = useState(defaultLabel);
-  const [isAnonymous, setIsAnonymous] = useState(false);
+  // MISSING-07: Sync anonymous state with the store instead of local state
+  const isAnonymous = useResumeStore((s) => s.resume.isAnonymous ?? false);
+  const setAnonymous = useResumeStore((s) => s.setAnonymous);
   const [expiry, setExpiry] = useState<"never" | "7" | "30" | "90">("never");
   const [copiedSlug, setCopiedSlug] = useState<string | null>(null);
   const [showCreate, setShowCreate] = useState(false);
@@ -78,6 +81,12 @@ export default function ShareableResumePanel({ resumeData, senderName }: Props) 
 
   return (
     <div className="space-y-4">
+      {/* BUG-03: Cross-device warning banner */}
+      <div className="flex items-start gap-2 px-3 py-2 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700 rounded-lg text-xs text-amber-700 dark:text-amber-300">
+        <span className="shrink-0">⚠</span>
+        <span>Preview links only work on <strong>this device</strong> — resume data is stored locally. Share your PDF for cross-device sharing.</span>
+      </div>
+
       {/* Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
@@ -85,7 +94,7 @@ export default function ShareableResumePanel({ resumeData, senderName }: Props) 
             <Link2 className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
           </div>
           <div>
-            <p className="text-sm font-semibold text-slate-800 dark:text-white">Shareable Links</p>
+            <p className="text-sm font-semibold text-slate-800 dark:text-white">Device Preview Links</p>
             <p className="text-xs text-slate-500">
               {shares.length} active link{shares.length !== 1 ? "s" : ""}
             </p>
@@ -95,7 +104,7 @@ export default function ShareableResumePanel({ resumeData, senderName }: Props) 
           onClick={() => setShowCreate(!showCreate)}
           className="flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1.5 rounded-lg text-xs font-medium transition-colors"
         >
-          <Plus className="w-3.5 h-3.5" /> New Link
+          <Plus className="w-3.5 h-3.5" /> Create preview link (same device only)
         </button>
       </div>
 
@@ -139,7 +148,7 @@ export default function ShareableResumePanel({ resumeData, senderName }: Props) 
                 Privacy
               </label>
               <button
-                onClick={() => setIsAnonymous(!isAnonymous)}
+                onClick={() => setAnonymous(!isAnonymous)}
                 className={`w-full flex items-center gap-2 px-3 py-2 text-sm border rounded-lg transition-all ${
                   isAnonymous
                     ? "border-amber-400 bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-400"
@@ -246,6 +255,7 @@ export default function ShareableResumePanel({ resumeData, senderName }: Props) 
                     onClick={() => handleDelete(share.slug)}
                     className="p-1.5 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors"
                     title="Delete"
+                    aria-label={`Delete share link: ${share.label}`}
                   >
                     <Trash2 className="w-3.5 h-3.5 text-slate-400 hover:text-red-500" />
                   </button>

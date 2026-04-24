@@ -6,7 +6,8 @@
       "Bash(npx tsc:*)",
       "Bash(python:*)",
       "Bash(echo \"exit:$?\")",
-      "Bash(echo \"EXIT:$?\")"
+      "Bash(echo \"EXIT:$?\")",
+      "Bash(grep -v \"^$\")"
     ]
   }
 }

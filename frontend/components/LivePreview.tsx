@@ -25,6 +25,21 @@ export default function LivePreview({ resume, template, className = "" }: Props)
   const [overflowPx, setOverflowPx]     = useState(0);
   const [pageCount, setPageCount]       = useState(1);
 
+  // IMP-06: Debounce the resume for the actual preview render to avoid lag on every keystroke
+  const [displayResume, setDisplayResume] = useState(resume);
+  useEffect(() => {
+    const t = setTimeout(() => setDisplayResume(resume), 150);
+    return () => clearTimeout(t);
+  }, [resume]);
+
+  // IMP-07: Show subtle opacity reduction during the debounce window
+  const [isUpdating, setIsUpdating] = useState(false);
+  useEffect(() => {
+    setIsUpdating(true);
+    const t = setTimeout(() => setIsUpdating(false), 150);
+    return () => clearTimeout(t);
+  }, [resume]);
+
   const scale = manualZoom ?? autoScale;
 
   // Recalculate auto-scale whenever the container resizes
@@ -58,7 +73,7 @@ export default function LivePreview({ resume, template, className = "" }: Props)
     const ro = new ResizeObserver(check);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [resume]);
+  }, []); // PERF-05: remove resume dep — ResizeObserver fires naturally when content changes
 
   const zoomIn = useCallback(() => {
     const current = manualZoom ?? autoScale;
@@ -128,8 +143,9 @@ export default function LivePreview({ resume, template, className = "" }: Props)
         className="w-full relative"
         style={{ paddingLeft: "16px", paddingRight: "16px" }}
       >
-        {/* Paper shadow frame */}
+        {/* Paper shadow frame — IMP-07: opacity reduces during debounce window */}
         <div
+          className={`transition-opacity duration-150 ${isUpdating ? "opacity-70" : "opacity-100"}`}
           style={{
             height: scaledHeight,
             overflow: "hidden",
@@ -153,7 +169,8 @@ export default function LivePreview({ resume, template, className = "" }: Props)
               MozOsxFontSmoothing: "grayscale",
             } as React.CSSProperties}
           >
-            <ResumePreview resume={resume} template={template} />
+            {/* IMP-06: Use displayResume (debounced) for actual preview render */}
+            <ResumePreview resume={displayResume} template={template} />
           </div>
 
           {/* Page-break indicator lines */}
@@ -192,7 +209,7 @@ export default function LivePreview({ resume, template, className = "" }: Props)
         </div>
       )}
 
-      {resume.personal.name && (
+      {displayResume.personal.name && (
         <p className="text-center text-[10px] text-slate-400 dark:text-slate-500 mt-3">
           Preview mirrors your PDF exactly · download for the final file
         </p>

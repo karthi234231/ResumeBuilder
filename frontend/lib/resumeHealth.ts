@@ -1,3 +1,6 @@
+// CQ-01: Use ResumeData type for full type safety
+import type { ResumeData } from "@/types/resume";
+
 export type HealthStatus = "ok" | "warn" | "error";
 
 export interface HealthItem {
@@ -23,8 +26,7 @@ function grade(score: number): HealthResult["grade"] {
   return "F";
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function checkResumeHealth(resume: Record<string, any>): HealthResult {
+export function checkResumeHealth(resume: ResumeData): HealthResult {
   const items: HealthItem[] = [];
 
   // ── Personal info ────────────────────────────────────────────────────────
@@ -72,15 +74,14 @@ export function checkResumeHealth(resume: Record<string, any>): HealthResult {
   }
 
   // ── Experience ───────────────────────────────────────────────────────────
-  const exp: unknown[] = resume.experience ?? [];
+  const exp = resume.experience ?? [];
   if (exp.length === 0) {
     items.push({ id: "experience", label: "No experience entries", detail: "Add at least one work experience entry.", status: "error", step: 3, cta: "Add experience" });
   } else {
     items.push({ id: "experience-count", label: `${exp.length} experience entr${exp.length === 1 ? "y" : "ies"}`, detail: "Experience section populated.", status: "ok" });
 
     // Check for bullet points
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const withBullets = (exp as any[]).filter((e) => (e.bullets ?? []).some((b: string) => b.trim().length > 0));
+    const withBullets = exp.filter((e) => (e.bullets ?? []).some((b) => b.trim().length > 0));
     if (withBullets.length < exp.length) {
       items.push({ id: "bullets", label: "Some roles have no bullet points", detail: "Add 2–4 bullet points per role describing your impact.", status: "warn", step: 3, cta: "Add bullets" });
     } else {
@@ -88,8 +89,7 @@ export function checkResumeHealth(resume: Record<string, any>): HealthResult {
     }
 
     // Check for quantification
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const allBullets = (exp as any[]).flatMap((e) => e.bullets ?? []).join(" ");
+    const allBullets = exp.flatMap((e) => e.bullets ?? []).join(" ");
     const hasNumbers = /\d+/.test(allBullets);
     items.push({
       id: "quantified",
@@ -103,7 +103,7 @@ export function checkResumeHealth(resume: Record<string, any>): HealthResult {
   }
 
   // ── Education ────────────────────────────────────────────────────────────
-  const edu: unknown[] = resume.education ?? [];
+  const edu = resume.education ?? [];
   if (edu.length === 0) {
     items.push({ id: "education", label: "No education entries", detail: "Add at least one education entry.", status: "warn", step: 4, cta: "Add education" });
   } else {
@@ -129,7 +129,7 @@ export function checkResumeHealth(resume: Record<string, any>): HealthResult {
   }
 
   // ── Projects ─────────────────────────────────────────────────────────────
-  const projects: unknown[] = resume.projects ?? [];
+  const projects = resume.projects ?? [];
   if (projects.length === 0) {
     items.push({ id: "projects", label: "No projects listed", detail: "Projects are powerful for early-career candidates and career changers.", status: "warn", step: 6, cta: "Add projects" });
   } else {
@@ -137,7 +137,7 @@ export function checkResumeHealth(resume: Record<string, any>): HealthResult {
   }
 
   // ── Certifications ───────────────────────────────────────────────────────
-  const certs: unknown[] = resume.certifications ?? [];
+  const certs = resume.certifications ?? [];
   items.push({
     id: "certs",
     label: certs.length > 0 ? `${certs.length} certification${certs.length === 1 ? "" : "s"} listed` : "No certifications",

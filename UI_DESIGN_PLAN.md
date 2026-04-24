@@ -1,431 +1,587 @@
-# ResumeForge — UI/UX Design Plan (v2)
+# ResumeForge — UI/UX Design Plan (v3)
 > **Goal**: The cleanest, fastest resume builder on any screen — phone to 4K.  
 > **Principle**: One focused view at a time. Navigation that never gets in the way.  
-> **North star**: A first-time user on a phone completes a full resume in under 10 minutes without reading docs.
+> **North star**: A first-time user on a phone completes a full resume in under 10 minutes without reading docs.  
+> **v3 addition**: Every interaction feels *alive*. The app celebrates progress, recovers gracefully, and earns trust through polish.
+
+---
+
+## What Changed from v2 → v3
+
+| v2 Gap | v3 Fix |
+|--------|--------|
+| Tiers 1–3 covered behavior, not feel | Added Tier 4 (Visual Polish) + Tier 5 (Delight) |
+| ARIA mentioned but not specced | Full ARIA attribute map per component |
+| No micro-animations spec | Frame-by-frame animation spec per interaction |
+| Sticky mobile bottom nav not implemented | Fully specced with progress dots |
+| Forms look generic | Floating labels, filled-state, auto-fill highlight |
+| No real-time feedback while editing | Live score bar updates as user types |
+| User doesn't know if data is saved | Auto-save indicator in sidebar footer |
+| Landing page weak | Full redesign spec in Section 10 |
+| No recovery path when errors occur | Error states specced for every failure mode |
+| Empty sections feel broken | Ghost examples in every empty section |
+| No sense of accomplishment | Step completion micro-reward animation |
 
 ---
 
 ## 1. Core Design Direction
 
-### What Changed in v2
-
-| v1 Pain Point | v2 Solution |
-|---|---|
-| Panels stacked below preview — scroll hell | Collapsible sidebar with tabs |
-| Template picker at the bottom, hard to find | Always-visible in sidebar, sticky |
-| Import button buried | Prominent in sidebar + welcome screen |
-| 6 feature cards visible at once | One active panel at a time in sidebar |
-| Mobile collapses poorly | Sidebar becomes full-screen drawer on mobile |
-| User doesn't know where they are | Sidebar shows step progress always |
-| Too many steps visible at once | Sidebar navigation = clear mental map |
-
-**Core architectural shift**: Move from a two-column split layout to a **three-zone layout**:
-1. **Left sidebar** — navigation, step list, quick actions
-2. **Center** — form (the work area)
-3. **Right** — live preview + feature panel
-
-On mobile, only one zone is visible at a time.
-
----
-
-## 2. Layout Architecture
-
-### 2.1 Desktop (≥ 1024px) — Three-Zone
+### Architecture — Three-Zone Layout
 
 ```
 ┌──────────┬─────────────────────────────┬────────────────────────────┐
 │          │                             │                            │
 │ SIDEBAR  │   FORM AREA                 │  PREVIEW AREA              │
-│ (240px)  │   (flex 1)                  │  (380px)                   │
+│ (240px)  │   (flex 1, min 360px)       │  (420px)                   │
 │          │                             │                            │
-│ [Logo]   │  ┌─────────────────────┐    │  ┌──────────────────────┐  │
-│          │  │  Step 3: Experience  │    │  │  Template ▼          │  │
-│ ─────    │  │                     │    │  │  [Compact grid of    │  │
-│ Steps:   │  │  [ form fields ]    │    │  │   12 templates]      │  │
-│ ✓ 1      │  │                     │    │  └──────────────────────┘  │
-│ ✓ 2      │  │  [ + Add entry ]    │    │                            │
-│ ◉ 3      │  │                     │    │  ┌──────────────────────┐  │
-│ ○ 4      │  └─────────────────────┘    │  │  Live Preview        │  │
-│ ○ 5      │                             │  │  (A4 paper card)     │  │
-│ ○ 6      │  [ ← Back ] [ Next → ]      │  │                      │  │
-│ ○ 7      │                             │  └──────────────────────┘  │
-│ ○ 8      │                             │                            │
-│ ○ 9      │                             │  ┌──────────────────────┐  │
-│ ─────    │                             │  │ Score│ATS│JD│Export  │  │
-│ [Import] │                             │  │ ─────────────────    │  │
-│ [↓ PDF]  │                             │  │ [tab content]        │  │
-│          │                             │  └──────────────────────┘  │
-│ [⚙ Dark] │                             │                            │
-└──────────┴─────────────────────────────┴────────────────────────────┘
+│ [Logo]   │  ┌─────────────────────┐   │  ┌──────────────────────┐  │
+│          │  │  Step 3: Experience  │   │  │ [Modern ▼] [Order]   │  │
+│ ─────    │  │                     │   │  │ [↓ PDF]  [DOCX]      │  │
+│ Steps:   │  │  [ form fields ]    │   │  └──────────────────────┘  │
+│ ✓ 1      │  │                     │   │                            │
+│ ✓ 2      │  │  [ + Add entry ]    │   │  ┌──────────────────────┐  │
+│ ◉ 3      │  │                     │   │  │  Live Preview        │  │
+│ ○ 4      │  └─────────────────────┘   │  │  (A4 paper card)     │  │
+│ ○ 5      │                            │  │                      │  │
+│ ○ 6      │  [ ← Back ] [ Next → ]     │  └──────────────────────┘  │
+│ ○ 7      │                            │                            │
+│ ○ 8      │                            │  ┌──────────────────────┐  │
+│ ○ 9      │                            │  │ Score│ATS│JD│Health  │  │
+│ ─────    │                            │  │ ─────────────────    │  │
+│ [Import] │                            │  │ [tab content]        │  │
+│ [↓ PDF]  │                            │  └──────────────────────┘  │
+│ [⚙ Dark] │                            │                            │
+│          │                            │  ── Auto-saved 2s ago ──   │
+└──────────┴────────────────────────────┴────────────────────────────┘
 ```
 
-**Sidebar is collapsible** — collapse button at the top-right of sidebar collapses to 56px icon-only rail.
+**Sidebar**: collapsible 240px ↔ 56px icon-only rail  
+**Form**: flex-1, scrollable, sticky Back/Next at bottom on mobile  
+**Preview**: 420px fixed, scrollable, sticky header with template + download
 
-```
-Expanded (240px):          Collapsed (56px):
-┌──────────┐               ┌────┐
-│ [Logo]   │               │ RF │
-│ ───────  │               │ ── │
-│ ✓ Personal│              │ ✓  │
-│ ✓ Summary │              │ ✓  │
-│ ◉ Experience│            │ ◉  │
-│ ○ Education │            │ ○  │
-│ [←→ collapse]│           │[→] │
-└──────────┘               └────┘
-```
+---
 
-### 2.2 Tablet (768px–1023px) — Sidebar as Overlay Drawer
+## 2. Layout — Responsive Breakpoints
+
+| Zone | Mobile (<640px) | Tablet (640–1279px) | Desktop (≥1280px) |
+|------|----------------|---------------------|-------------------|
+| Sidebar | Full-screen overlay drawer | Overlay drawer from [☰] | Fixed left (240px↔56px) |
+| Form | Full screen, sticky bottom nav | Full width, sticky bottom nav | Center column |
+| Preview | Full-screen modal (eye button) | Full-screen modal | Right panel (420px) |
+| Feature tabs | Floating drawer (chart button) | Floating drawer | Fixed below preview |
+| Templates | Bottom sheet | Bottom sheet | Sidebar + preview dropdown |
+| Download | Topbar icon | Topbar button | Sidebar + preview bar |
+| Step nav | Sidebar drawer | Bottom progress dots | Sidebar list |
+
+### 2.1 Desktop (≥1280px) — Three-Zone
+
+Sidebar fixed left. Form center. Preview right.  
+Sidebar collapse shortcut: `[` and `]` keys.  
+Collapse animation: `transition-all duration-200 ease-in-out`.
+
+### 2.2 Tablet (640–1279px) — Two-Zone + Overlay
 
 ```
 ┌─────────────────────────────────────┐
-│  [☰]  Step 3: Experience    [↓ PDF] │   ← Compact topbar
+│  [☰]  Step 3: Experience    [↓ PDF] │   ← Compact topbar (56px)
 ├─────────────────────────────────────┤
 │                                     │
 │    FORM AREA (full width)           │
-│                                     │
 │    [ form fields ]                  │
-│                                     │
 │    [ + Add entry ]                  │
 │                                     │
 ├─────────────────────────────────────┤
-│  [← Back]  ●●●●○○○○○  [Next →]     │   ← Sticky bottom nav + progress dots
+│  [← Back]  ●●●●○○○○○  [Next →]     │   ← Sticky bottom nav (56px)
 └─────────────────────────────────────┘
+         ↗ floating [📊] opens feature tabs drawer
+         ↗ floating [👁] opens preview modal
 ```
 
-- Tapping [☰] slides in the sidebar as an overlay drawer (300ms ease)
-- Tapping outside the drawer closes it
-- Preview accessible via floating "👁 Preview" button in bottom bar
-- Template picker accessible inside the sidebar drawer
+### 2.3 Mobile (<640px) — Single Zone
 
-### 2.3 Mobile (< 768px) — Full Screen Zones
+Same as tablet but:
+- Logo hidden in topbar (more space for step name)
+- Preview floating button in bottom nav row, right side
+- Bottom nav: `[← Back]  ●●●●○○○○○  [👁 Preview]  [Next →]`
 
-```
-┌─────────────────────────┐
-│ [☰]  Experience   [PDF] │   ← Sticky topbar (52px)
-├─────────────────────────┤
-│                         │
-│                         │
-│   [ Form only ]         │   ← Full screen, no preview
-│                         │
-│                         │
-├─────────────────────────┤
-│ [← Back] ●●●○○ [Next→] │   ← Sticky bottom nav (56px)
-│                  [👁]   │
-└─────────────────────────┘
-```
-
-**Sidebar on mobile** = full-screen drawer from the left, opened by [☰]:
+### 2.4 Sidebar — Collapsible Spec
 
 ```
-┌─────────────────────────┐
-│  [×]   ResumeForge      │
-│  ─────────────────────  │
-│  ✓  Personal            │
-│  ✓  Summary             │
-│  ◉  Experience  ←       │  ← current
-│  ○  Education           │
-│  ○  Skills              │
-│  ○  Projects            │
-│  ○  Certifications      │
-│  ○  Achievements        │
-│  ○  Custom              │
-│  ─────────────────────  │
-│  [⬆ Import Resume]      │
-│  [📄 Templates]         │
-│  [📤 Export PDF]        │
-│  [⚙ Settings]           │
-└─────────────────────────┘
+Expanded (240px):           Collapsed (56px):
+┌──────────────────────┐    ┌──────┐
+│ [🔷] ResumeForge [←] │    │ [🔷] │
+│ ─────────────────── │    │ [←→] │
+│ ✓ Personal          │    │  ✓   │
+│ ✓ Summary           │    │  ✓   │
+│ ◉ Experience   3    │    │  ◉   │
+│ ○ Education         │    │  ○   │
+│ ○ Skills       12   │    │  ○   │
+│ ○ Projects          │    │  ○   │
+│ ○ Certifications    │    │  ○   │
+│ ○ Achievements      │    │  ○   │
+│ ○ Custom            │    │  ○   │
+│ ─────────────────── │    │ ─── │
+│ [⬆ Templates ▾]     │    │ [⬆] │
+│ ┌────┐ ┌────┐        │    │     │
+│ │Mod.│ │Cls.│        │    │     │
+│ └────┘ └────┘        │    │     │
+│ ─────────────────── │    │ ─── │
+│ [⬆ Import]          │    │ [⬆] │
+│ [↓ PDF]             │    │ [↓] │
+│ [📄 DOCX]           │    │[📄] │
+│ [💾 Backup]  [📂]   │    │[💾] │
+│ ─────────────────── │    │ ─── │
+│ Auto-saved 2s ago   │    │ ✓s  │
+└──────────────────────┘    └──────┘
 ```
+
+Collapsed state: all buttons show `title` tooltips on hover.  
+Auto-save indicator: shown at the very bottom of sidebar.
 
 ---
 
-## 3. Sidebar — Design Spec
+## 3. Sidebar — Detailed Spec
 
 ### 3.1 Step Navigation
 
-Each step in the sidebar shows:
-- Status icon: ✓ (complete, emerald) | ◉ (active, indigo) | ○ (pending, muted)
-- Step name
-- Badge: "3 items" for multi-entry sections (experience, projects, etc.)
-- Click any step to jump directly (no forced linear flow)
-
 ```tsx
-// Sidebar step item
-<button className="flex items-center gap-3 w-full px-3 py-2 rounded-lg
-                   hover:bg-slate-100 dark:hover:bg-slate-800 group">
-  <StepIcon status={stepStatus} />                    // ✓ ◉ ○
-  <span className="text-sm font-medium flex-1">{name}</span>
-  {count && <Badge>{count}</Badge>}
+// Each step item
+<button
+  aria-current={isActive ? "step" : undefined}
+  className={`flex items-center gap-2.5 w-full px-2.5 py-2 rounded-lg
+              text-sm transition-all duration-150
+              ${isActive ? "bg-indigo-50 text-indigo-700 font-semibold" : "hover:bg-slate-50"}`}
+>
+  <StepIcon status={status} />        // ✓ (emerald) | ◉ (indigo dot) | ○ (muted)
+  {!collapsed && <span className="flex-1 text-left">{name}</span>}
+  {!collapsed && count && <Badge>{count}</Badge>}
 </button>
 ```
 
-### 3.2 Quick Actions (Bottom of Sidebar)
+Clicking any step jumps directly — no forced linear flow.
 
-Always accessible, no scrolling:
-- **Import Resume** — upload PDF/DOCX (triggers parse flow)
-- **Download PDF** — triggers current state export
-- **Templates** — expands inline template grid or opens modal
-- **Dark / Light** — theme toggle
-- **Reset** — clear all (with confirmation)
+### 3.2 Template Picker (Inline in Sidebar)
 
-### 3.3 Template Picker in Sidebar
-
-**Problem with current**: User has to scroll to the very bottom of the right panel.  
-**Fix**: Templates are accessible directly from the sidebar — click "Templates" to expand an inline grid:
-
+Click "Templates" → accordion expands a 2-col grid inline:
 ```
-Sidebar expanded:
-┌──────────────────────────┐
-│  Templates   [▲ close]   │
-│  ─────────────────────   │
-│  ┌──────┐ ┌──────┐       │
-│  │Modern│ │Classic│      │  ← 2-column thumbnail grid
-│  └──────┘ └──────┘       │
-│  ┌──────┐ ┌──────┐       │
-│  │Minimal│ │Bold  │      │
-│  └──────┘ └──────┘       │
-│  ... (scroll within)     │
-└──────────────────────────┘
+[Templates ▲]
+┌────────────┐ ┌────────────┐
+│ ◉ Modern   │ │   Classic  │
+└────────────┘ └────────────┘
+┌────────────┐ ┌────────────┐
+│   Minimal  │ │   Bold     │
+└────────────┘ └────────────┘
+... (scroll within sidebar)
 ```
 
-On mobile: "Templates" in the sidebar drawer opens a full-screen bottom sheet with large preview thumbnails.
+On mobile drawer: same grid, full width, larger tap targets (48px min height).
+
+### 3.3 Auto-Save Indicator
+
+```
+Saving…        →   ● Saving…        (pulsing indigo dot)
+Saved 2s ago   →   ✓ Saved 2s ago   (static emerald check)
+Unsaved changes →  ⚠ Unsaved        (amber warning)
+```
+
+Shown at the bottom of the sidebar (below actions). On collapsed: show only the icon.
 
 ---
 
-## 4. Template Picker — Redesign
+## 4. Form Area — Component Specs
 
-### Current Problem
-Template picker is a horizontal scroll or stacked list far below the preview — users miss it entirely.
-
-### New Design: Sticky Mini-Picker in Preview Header
+### 4.1 Step Title Bar
 
 ```
-Preview area header (always visible):
-┌────────────────────────────────────────┐
-│  [Modern ▼]          [↓ PDF] [DOCX]   │
-└────────────────────────────────────────┘
+┌──────────────────────────────────────────────────────┐
+│  💼  Work Experience                                  │
+│      Add your jobs, internships, and roles            │
+│                                   [+ Add Entry]       │
+└──────────────────────────────────────────────────────┘
 ```
 
-Clicking "Modern ▼" opens a compact dropdown showing all 12 templates as small thumbnails. One click switches the live preview instantly.
+Primary action button always visible in title bar — never buried below content.
 
-On mobile: Full-screen bottom sheet slides up with large template cards.
+### 4.2 Input Field States
 
-```
-Template bottom sheet (mobile):
-┌─────────────────────────────┐
-│  Choose Template      [×]   │
-│  ─────────────────────────  │
-│  ┌────────────────────────┐ │
-│  │ ◉  Modern (current)    │ │
-│  └────────────────────────┘ │
-│  ┌────────────────────────┐ │
-│  │    Classic             │ │
-│  └────────────────────────┘ │
-│  ┌────────────────────────┐ │
-│  │    Minimal             │ │
-│  └────────────────────────┘ │
-│  ... 9 more                 │
-└─────────────────────────────┘
-```
-
----
-
-## 5. Form Area — Component Specs
-
-### 5.1 Step Title Bar
-
-```
-┌─────────────────────────────────────────┐
-│  💼 Work Experience                     │
-│  Add your jobs, internships, and roles  │
-│                       [+ Add Entry]     │
-└─────────────────────────────────────────┘
-```
-
-- Left: icon + step name + description
-- Right: primary action for the step (Add Entry, Add Skill, etc.)
-- No separate "Add" button buried below content
-
-### 5.2 Experience Cards — Accordion
-
-Collapsed view (compact, scannable):
-```
-┌────────────────────────────────────────────────────┐
-│ ≡  Software Engineer @ Google    Jan 2022–Dec 2023  [↓] │
-└────────────────────────────────────────────────────┘
-```
-
-Expanded view (active entry only):
-```
-┌────────────────────────────────────────────────────┐
-│ ≡  Software Engineer @ Google    Jan 2022–Dec 2023  [↑] │
-├────────────────────────────────────────────────────┤
-│  Job Title _________________  Company _____________  │
-│  Location __________________  [Start] ─── [End]    │
-│                                        ☐ Currently  │
-│                                                      │
-│  Bullets:                                            │
-│  • ________________________________ [✦AI] [×]       │
-│  • ________________________________ [✦AI] [×]       │
-│  [+ Add bullet]                                      │
-│                                                      │
-│                     [Duplicate] [Delete]             │
-└────────────────────────────────────────────────────┘
-```
-
-First entry is expanded by default. Adding a new entry auto-expands it, collapses the previous.
-
-### 5.3 Skills — Tag Chips
-
-```
-Languages:  [Python ×][TypeScript ×][Go ×][ type to add... ▾ ]
-                                            ↓ autocomplete
-                                     Java  Ruby  Rust  Kotlin
-```
-
-- Type 2+ chars → dropdown suggestions from the tech DB
-- Enter or click → adds chip
-- Backspace on empty input → removes last chip
-- Drag chips to reorder
-- Works great on mobile (native keyboard + tap to add)
-
-### 5.4 Inputs — States
+Every input has 5 visual states:
 
 ```
 Default:    border-slate-200  bg-white
 Focus:      border-indigo-500  ring-2 ring-indigo-500/20
-Filled:     border-slate-300  (subtle, shows it has content)
-Error:      border-red-400  ring-2 ring-red-400/20
-Review:     border-amber-400  + "Auto-filled – please verify" below
+Filled:     border-slate-300  bg-slate-50/50
+Error:      border-red-400    ring-2 ring-red-400/20  + error message below
+Auto-filled: border-amber-300  bg-amber-50/30  + "Auto-filled · verify" hint below
 ```
 
-All inputs: `min-h-[44px]` for touch accessibility.
+All inputs `min-h-[44px]` — WCAG touch target requirement.
+
+### 4.3 Floating Labels (for text inputs)
+
+```
+Unfocused + empty:   [          placeholder text          ]
+Focused / filled:    [ label ↑ (animated to top-left)    ]
+                     [  user's value                      ]
+```
+
+Use CSS transform animation: `translateY(-0.75rem) scale(0.85)`.  
+Only applies to single-line text inputs and selects — NOT textareas.
+
+### 4.4 Experience / Project Cards — Accordion
+
+**Collapsed** (all entries except active):
+```
+┌─────────────────────────────────────────────────────────┐
+│ ≡  Software Engineer @ Google · Jan 2022 – Dec 2023 [↓] │
+└─────────────────────────────────────────────────────────┘
+```
+
+**Expanded** (currently editing):
+```
+┌─────────────────────────────────────────────────────────┐
+│ ≡  Software Engineer @ Google · Jan 2022 – Dec 2023 [↑] │
+├─────────────────────────────────────────────────────────┤
+│  Job Title _______________  Company _________________   │
+│  Location ________________  [Start Date] – [End Date]   │
+│                                        ☐ Currently here │
+│                                                         │
+│  Bullets:                                               │
+│  • ________________________________ [✦ Enhance] [×]    │
+│  • ________________________________ [✦ Enhance] [×]    │
+│  [+ Add bullet]                                         │
+│                                                         │
+│                              [Duplicate] [Delete entry] │
+└─────────────────────────────────────────────────────────┘
+```
+
+Behavior:
+- First entry auto-expanded on load
+- Adding a new entry: auto-expands it, collapses the previous
+- Collapsing all: show "+ Add first entry" ghost card
+- Drag handle `≡` visible on hover/touch for reordering
+
+### 4.5 Skills — Tag Chip Input with Autocomplete
+
+```
+Languages:  [Python ×][TypeScript ×][Go ×][ + add language... ▾ ]
+                                                ↓ (on 2+ chars)
+                                          ┌──────────────────┐
+                                          │ ◉ Java           │
+                                          │   Ruby           │
+                                          │   Rust           │
+                                          │   Kotlin         │
+                                          └──────────────────┘
+```
+
+Behavior:
+- Type 2+ chars → fuzzy dropdown from tech database (existing `keywordDB.ts`)
+- `Enter` or click → adds chip, clears input
+- `Backspace` on empty input → removes last chip
+- Chips draggable to reorder within a category
+- Each chip: `[label ×]` — `×` removes on click, right-swipe on mobile
+- Duplicate chip: gently shakes and ignores
+
+### 4.6 Step Transition Animations
+
+```
+Next step:  current slides LEFT out, new slides in from RIGHT
+Prev step:  current slides RIGHT out, new slides in from LEFT
+Jump:       fade out + fade in (no directional slide — avoids confusion)
+```
+
+Use `framer-motion` `AnimatePresence` with `initial`, `animate`, `exit`:
+```tsx
+variants={{
+  initial: { x: direction > 0 ? 40 : -40, opacity: 0 },
+  animate: { x: 0, opacity: 1 },
+  exit:    { x: direction > 0 ? -40 : 40, opacity: 0 },
+}}
+transition={{ duration: 0.18, ease: "easeOut" }}
+```
+
+`prefers-reduced-motion`: skip all transitions, instant swap.
+
+### 4.7 Sticky Mobile Bottom Navigation
+
+Always visible on mobile/tablet, never inside the scroll area:
+```
+┌──────────────────────────────────────────────────────────┐
+│  [← Back]    ●●●●○○○○○    [👁 Preview]    [Next →]      │
+└──────────────────────────────────────────────────────────┘
+```
+
+Progress dots: filled indigo = completed, filled indigo (larger) = active, empty = pending.  
+Preview button: opens full-screen preview modal.  
+Height: 56px. Border-top. `z-20`. No shadow overlap issues with forms.
 
 ---
 
-## 6. Feature Tabs Panel (Below Preview)
+## 5. Live Preview Area (Desktop Right Panel)
 
-### Structure
+### 5.1 Preview Header (Sticky)
 
 ```
-┌──────────────────────────────────────────────────────┐
-│  Score  │  ATS  │  JD Match  │  Health  │  Export    │
-├──────────────────────────────────────────────────────┤
-│                                                       │
-│  [Active tab content — compact, no overflow]         │
-│                                                       │
-└──────────────────────────────────────────────────────┘
+┌──────────────────────────────────────────────────────────┐
+│  ● Modern Template    [Live]   [Order]  [Modern ▼]  [↓PDF]│
+└──────────────────────────────────────────────────────────┘
 ```
 
-On mobile: this panel becomes a swipeable bottom drawer, opened by a floating "📊" button.
+- Accent dot = template color
+- `[Live]` badge pulses green when store updates
+- `[Order]` opens section-reorder popover
+- `[Modern ▼]` = TemplateSwitcher dropdown
+- `[↓PDF]` = always accessible download
 
-### Tab Content Summaries
+### 5.2 Template Switch Animation
 
-| Tab | Content |
-|-----|---------|
-| **Score** | Completeness % donut + field-level checklist |
-| **ATS** | Pass/fail rules list, overall ATS score |
-| **JD Match** | Paste JD textarea + keyword match % + missing keywords |
-| **Health** | Structural quality checks (bullet length, verb strength, dates) |
-| **Export** | PDF · DOCX · Plain Text · Share link — all in one place |
+When user switches template:  
+Preview card fades out (100ms) → fades back in (150ms).  
+Loading skeleton shown during re-render.
+
+### 5.3 Feature Tabs
+
+```
+┌─────────────────────────────────────────────────────────┐
+│  Score  │  ATS  │  JD Match  │  Health  │  Export       │
+├─────────────────────────────────────────────────────────┤
+│                                                          │
+│  [Active tab content — max-h-[500px], scrollable]       │
+│                                                          │
+└─────────────────────────────────────────────────────────┘
+```
+
+Tab bar: horizontal scroll on overflow, `scrollbar-none`.  
+Active tab: `border-b-2 border-indigo-600`.  
+Tab content: `overflow-y-auto max-h-[500px] scrollbar-none`.
 
 ---
 
-## 7. Progressive Disclosure — Quick vs Full Mode
+## 6. Real-Time Feedback — Live Score Bar
 
-Not everyone needs all 9 sections on first use:
+A thin progress bar lives at the very top of the form area (below the utility bar):
 
 ```
-Welcome screen or Step 1 header:
-
-  [⚡ Quick — 5 steps]   [📋 Full — 9 steps]
-   Personal, Summary,      + Projects,
-   Experience,             Certifications,
-   Education, Skills       Achievements, Custom
+┌──────────────────────────────────────────────────────────┐
+│  Resume strength: ████████████░░░░░  68%   [↑ Improve]  │
+└──────────────────────────────────────────────────────────┘
 ```
 
-Default: Quick Mode. Extra steps shown in sidebar as "○ Optional" group.
-User can switch modes anytime — data is preserved.
+- Updates in real-time as user fills fields (debounced 500ms)
+- Color: red (<40%) → amber (40–70%) → emerald (≥70%)
+- `[↑ Improve]` jumps to the Health tab
+- On mobile: compact version — just the colored bar, no text (tapping it opens feature tabs)
+- **Does NOT replace CompletenessScore** — this is a quick glance bar; full breakdown is in the Score tab
 
 ---
 
-## 8. Responsive Behaviour Summary
+## 7. Empty Section Ghost States
 
-| Zone | Mobile (<768) | Tablet (768–1024) | Desktop (>1024) |
-|------|--------------|-------------------|-----------------|
-| Sidebar | Full-screen drawer | Overlay drawer | Fixed left panel |
-| Form | Full screen | Full width | Center column |
-| Preview | Full-screen modal | Slide-up sheet | Right panel |
-| Templates | Bottom sheet (full) | Bottom sheet | Dropdown + sidebar |
-| Feature tabs | Floating drawer | Bottom sheet | Fixed below preview |
-| Download btn | Topbar icon | Topbar button | Sidebar + preview bar |
-| Step nav | Sidebar drawer | Dots in bottom bar | Sidebar list |
+Every section when empty shows a faded ghost example so users know exactly what to enter:
+
+### Experience (empty):
+```
+┌ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ┐
+  Software Engineer @ Google · Jan 2022 – Dec 2023
+│ • Built REST APIs handling 10M requests/day              │
+  • Reduced server costs by 40% via caching strategy
+└ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ┘
+              [ + Add your first experience ]
+```
+
+Ghost styling: `opacity-40 pointer-events-none select-none`.  
+Ghost disappears the moment user adds a real entry.
+
+### Skills (empty):
+```
+[ Python × ]  [ TypeScript × ]  [ Go × ]   ← ghost chips, same opacity
+[ + Add your first skill ]
+```
+
+### Projects / Education / Certifications: same pattern, domain-appropriate example content.
 
 ---
 
-## 9. Navigation Flow — No Dead Ends
+## 8. Micro-Animations & Visual Polish
 
-Every path a user might take has a clear next action:
+### 8.1 Interaction Animations
 
+| Interaction | Animation |
+|-------------|-----------|
+| Button click | Scale 0.97 → 1.0, 80ms |
+| Button hover | `translateY(-1px)`, shadow lifts |
+| Card hover | `translateY(-2px)`, shadow deepens |
+| Step completed | Icon morphs ○ → ✓ with spring scale (0.5 → 1.3 → 1.0) |
+| Chip added | Scale 0 → 1 with spring |
+| Chip removed | Scale 1 → 0, width collapses |
+| Banner appears | `slideDown` from `translateY(-8px)` + `opacity: 0` |
+| Banner dismissed | `slideUp` + `opacity: 0` |
+| Accordion expand | Height animates from 0, `ease-out 200ms` |
+| Score bar update | Number and bar width transition `500ms ease` |
+| Mobile drawer open | Slide in from left `300ms ease-out` |
+| Modal appear | Scale 0.95 → 1.0 + fade, `150ms` |
+
+### 8.2 Skeleton Loaders
+
+Show on:
+- LivePreview while template re-renders after switch
+- Feature tab content on first open
+- Parse/fill animation already exists — keep it
+
+```tsx
+// Skeleton line component
+<div className="h-3 rounded-full bg-slate-200 dark:bg-slate-700 animate-pulse" style={{ width }} />
 ```
-Landing → Welcome Screen
-  ├→ [Start Fresh]  → Step 1 (Personal)
-  ├→ [Import Resume] → Parse → Step 1 (review auto-filled)
-  └→ [Load Backup]  → Step 1 (restored)
 
-Builder (any step)
-  ├→ [Sidebar: click any step]  → jump to that step
-  ├→ [Next →]                  → next step
-  ├→ [← Back]                  → previous step
-  ├→ [Sidebar: Download PDF]   → export immediately
-  └→ [Sidebar: Templates]      → switch template + preview updates
+### 8.3 Step Completion Micro-Reward
 
-Preview area
-  ├→ [Template dropdown]       → switch template
-  ├→ [↓ PDF]                   → download
-  └→ [Export tab]              → all formats + share link
+When a step is marked complete (first time only):
+- Sidebar icon animates: ○ → ✓ with a brief emerald glow pulse
+- Toast: `"Personal info complete ✓"` — 2 seconds, bottom-left
+- No confetti, no sound — subtle but satisfying
+
+### 8.4 Hover States (currently missing)
+
+```css
+.btn-primary:hover   → translateY(-1px), shadow-md
+.btn-secondary:hover → translateY(-1px), border-indigo-300
+.card:hover          → translateY(-2px), shadow-lg (only on clickable cards)
+.input:focus         → ring-2 ring-indigo-500/20, border-indigo-500
 ```
+
+---
+
+## 9. Accessibility — ARIA Attribute Map
+
+Every interactive component must have the correct ARIA attributes:
+
+### Sidebar
+```tsx
+<nav role="navigation" aria-label="Resume builder steps">
+  <button aria-expanded={!collapsed} aria-label="Collapse sidebar">
+  <button aria-current="step" (on active step only)>
+  <button aria-label="Templates" aria-expanded={showTemplates}>
+```
+
+### Mobile Drawer
+```tsx
+<div role="dialog" aria-modal="true" aria-label="Navigation menu">
+  // Focus trap: Tab cycles only within drawer while open
+  // Escape → closes drawer
+  // First focus: the close [×] button
+```
+
+### Feature Tabs
+```tsx
+<div role="tablist" aria-label="Resume analysis">
+  <button role="tab" aria-selected={isActive} aria-controls={`tab-${id}`}>
+  <div role="tabpanel" id={`tab-${id}`} aria-labelledby={`tab-btn-${id}`}>
+```
+
+### Accordion Cards
+```tsx
+<button aria-expanded={isOpen} aria-controls={`entry-${id}`}>
+<div id={`entry-${id}`} aria-labelledby={`entry-btn-${id}`} hidden={!isOpen}>
+```
+
+### Live Score Bar
+```tsx
+<div role="progressbar" aria-valuenow={score} aria-valuemin={0} aria-valuemax={100}
+     aria-label="Resume strength">
+// When score changes:
+<div aria-live="polite" aria-atomic="true">{score}% resume strength</div>
+```
+
+### Banners / Notifications
+```tsx
+<div role="alert" aria-live="assertive">  // errors
+<div role="status" aria-live="polite">    // success/info
+```
+
+### Focus Management
+- Drawer open: focus moves to first interactive element inside drawer
+- Drawer close: focus returns to the `[☰]` trigger button
+- Modal open: focus moves to modal title or first action
+- Modal close: focus returns to trigger
+- Step change: focus moves to the new step's first input
+
+### Motion
+```css
+@media (prefers-reduced-motion: reduce) {
+  * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+```
+
+### Contrast (WCAG 2.2 AA minimum 4.5:1 for normal text, 3:1 for large)
+- `text-slate-700` on `bg-white`: 8.3:1 ✓
+- `text-indigo-600` on `bg-white`: 5.9:1 ✓
+- `text-slate-400` on `bg-white`: 3.2:1 — only use for non-essential hints
+- Disabled state: `opacity-50` minimum (never lower)
 
 ---
 
 ## 10. Welcome / Onboarding Screen
 
+Replaces the current TemplateGate. Two paths, one decision:
+
 ```
-┌────────────────────────────────────────────────────────────────┐
-│                                                                 │
-│              ResumeForge                                        │
-│         Professional resumes in minutes.                       │
-│                                                                 │
-│   ┌───────────────────────┐   ┌───────────────────────────┐   │
-│   │   ✏️  Start Fresh     │   │  ⬆️  Import Resume        │   │
-│   │                       │   │                           │   │
-│   │  Fill 5 quick steps   │   │  Upload PDF or DOCX       │   │
-│   │  We guide you through │   │  We auto-fill everything  │   │
-│   │  each section         │   │  in seconds               │   │
-│   │                       │   │                           │   │
-│   │    [ Quick: 5 steps ] │   │   [ Browse file ]         │   │
-│   │    [ Full:  9 steps ] │   │   or drag here            │   │
-│   └───────────────────────┘   └───────────────────────────┘   │
-│                                                                 │
-│              Already have a draft?  [Load saved →]            │
-│                                                                 │
-└────────────────────────────────────────────────────────────────┘
+┌────────────────────────────────────────────────────────────┐
+│                                                             │
+│   [🔷]  ResumeForge                                         │
+│   Professional resumes — faster than Word, smarter than    │
+│   plain text.                                               │
+│                                                             │
+│   ┌────────────────────────┐  ┌────────────────────────┐   │
+│   │   ✏  Start Fresh       │  │  ⬆  Import Resume      │   │
+│   │                        │  │                        │   │
+│   │  Guided form.          │  │  Upload PDF or DOCX.   │   │
+│   │  Takes ~8 minutes.     │  │  Auto-fills in 15s.    │   │
+│   │                        │  │                        │   │
+│   │  [ Start Building ]    │  │  [ Choose file ]       │   │
+│   └────────────────────────┘  └────────────────────────┘   │
+│                                   or drag here to upload    │
+│                                                             │
+│   ─────────────────────────────────────────────────────    │
+│                                                             │
+│   Choose your starting template:                           │
+│   ┌──────┐ ┌──────┐ ┌──────┐ ┌──────┐  (horizontal scroll)│
+│   │Mod.  │ │Class.│ │Min.  │ │Bold  │  ← colored accent   │
+│   └──────┘ └──────┘ └──────┘ └──────┘     dots + name     │
+│                                                             │
+│   Already have a draft?   [ Load backup → ]                │
+│                                                             │
+└────────────────────────────────────────────────────────────┘
 ```
+
+Behavior:
+- Template preview row is a horizontal scroll — default selects the current template
+- "Start Building" → goes directly to Step 1 with selected template
+- "Choose file" → opens upload modal → after parse → Step 1 with auto-filled data
+- "Load backup" → opens JSON import → Step 1 restored
+- No login, no email — zero friction
 
 ---
 
-## 11. Empty Section States
+## 11. Error Recovery UX
 
-Every empty section shows a ghost example so users know exactly what to enter:
+Every failure has a clear next action — no dead ends:
 
-```
-Experience (empty):
-┌ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ┐
-  Software Engineer @ Google  ·  Jan 2022 – Dec 2023
-│ • Built REST APIs handling 10M requests/day         │
-  • Reduced server costs by 40% via caching
-└ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ┘
-           [ + Add your first experience ]
+| Error | What user sees | Primary action |
+|-------|---------------|----------------|
+| PDF backend down | Amber banner: "Server waking up (30s)" + countdown | Auto-retry / manual retry |
+| PDF timeout | Same as above + show "Use plain text export" after 2 fails | Open Export tab |
+| Parse failed | Red banner: reason + suggestion | Try again / Start fresh |
+| JSON import invalid | Red banner: "Not a valid backup file" | Dismiss |
+| No internet | Offline badge in header + disable download buttons | Show what still works locally |
+
+Offline detection:
+```tsx
+useEffect(() => {
+  const setOnline  = () => setIsOnline(true);
+  const setOffline = () => setIsOnline(false);
+  window.addEventListener("online",  setOnline);
+  window.addEventListener("offline", setOffline);
+  return () => { window.removeEventListener("online", setOnline); window.removeEventListener("offline", setOffline); };
+}, []);
 ```
 
 ---
@@ -433,114 +589,144 @@ Experience (empty):
 ## 12. Design System
 
 ### Colors
-
 ```
-Primary:    Indigo 600  #4F46E5  — actions, active states
-Success:    Emerald 600 #059669  — completed steps, positive
-Warning:    Amber 500   #F59E0B  — low confidence, suggestions
-Error:      Red 500     #EF4444  — required fields, errors
-Neutral:    Slate scale          — all text and surfaces
+Primary:    Indigo 600  #4F46E5  — actions, active states, focus rings
+Success:    Emerald 600 #059669  — completed steps, saved, positive
+Warning:    Amber 500   #F59E0B  — low confidence, suggestions, auto-fill
+Error:      Red 500     #EF4444  — required fields, parse errors
+Info:       Sky 500     #0EA5E9  — informational hints, tips
 
-Surface:    White        #FFFFFF  — cards, inputs
-Background: Slate 50    #F8FAFC  — page bg (light mode)
-Sidebar:    Slate 900   (dark mode) / White (light mode)
+Surface:    White       #FFFFFF  — cards, inputs
+Background: Slate 50    #F8FAFC  — page bg (light)
+Sidebar:    White (light) / Slate 800 (dark)
 Border:     Slate 200   #E2E8F0
 Text:       Slate 900   #0F172A
-Text-2:     Slate 600   #475569
-Muted:      Slate 400   #94A3B8  — hints, placeholders only
+Text-2:     Slate 600   #475569  (labels, secondary)
+Muted:      Slate 400   #94A3B8  (hints — never essential content)
 ```
+
+Dark mode: all surfaces invert on Slate scale. Accent colors lighten by one step.
 
 ### Typography
-
 ```
-H1:    xl  / 20px / Semibold  — step titles
-H2:    lg  / 18px / Semibold  — card headers
-Body:  sm  / 14px / Regular   — form labels, body
-Small: xs  / 12px / Regular   — hints, metadata
-Micro: 10px / Medium          — status badges
-Font: Inter
+H1:    20px / Semibold  — step titles
+H2:    18px / Semibold  — card section headers
+Body:  14px / Regular   — form labels, body text
+Small: 12px / Regular   — hints, metadata, badges
+Micro: 10px / Medium    — status pills, counts
+Font:  Inter (system-ui fallback)
 ```
 
 ### Spacing
-
 ```
-Cards:   p-4 (16px)
-Groups:  gap-4 (16px)
-Fields:  gap-3 (12px)
-Inline:  gap-2 (8px)
-Tight:   gap-1 (4px)
+Page padding:  px-4 (mobile) → px-6 (tablet) → sidebar-aware (desktop)
+Cards:         p-4
+Field groups:  gap-4
+Fields:        gap-3
+Inline:        gap-2
+Tight:         gap-1
 ```
 
 ### Radius & Shadow
-
 ```
-Buttons:    rounded-xl  (12px)
-Cards:      rounded-2xl (16px)
-Inputs:     rounded-xl  (12px)
-Sidebar:    no radius on edges, rounded-xl for items
+Buttons:      rounded-xl  (12px)
+Cards:        rounded-2xl (16px)
+Inputs:       rounded-xl  (12px)
+Chips:        rounded-full
+Sidebar:      no outer radius; rounded-xl for nav items
 
-Shadow-sm:  card at rest
-Shadow-md:  dropdowns, hover
-Shadow-lg:  modals, drawers
+Shadow-sm:    card at rest (0 1px 2px rgba(0,0,0,0.06))
+Shadow-md:    hover state, dropdowns
+Shadow-lg:    modals, mobile drawers
+Shadow-indigo: download button (shadow-indigo-600/30)
 ```
+
+### Interactive Targets (Accessibility)
+- All buttons/links: `min-h-[44px] min-w-[44px]` on mobile
+- All inputs: `min-h-[44px]`
+- Chip remove `×`: `w-4 h-4` click target, but touchable area padded to 44px
+- Sidebar collapsed icons: `w-14 h-10` tap area
 
 ---
 
 ## 13. Keyboard Navigation
 
 ```
-Ctrl/Cmd + Z         → Undo
-Ctrl/Cmd + Y         → Redo
-Ctrl/Cmd + Enter     → Next step
-Ctrl/Cmd + ←         → Previous step
-Ctrl/Cmd + P         → Download PDF
-Ctrl/Cmd + D         → Toggle dark mode
-Ctrl/Cmd + K         → Command palette (jump to any step/feature)
-Escape               → Close drawer/modal/dropdown
-Tab                  → Cycle form fields
-[                    → Collapse sidebar
-]                    → Expand sidebar
+Ctrl/Cmd + Z       → Undo
+Ctrl/Cmd + Y       → Redo
+Ctrl/Cmd + Enter   → Next step
+Ctrl/Cmd + ←       → Previous step
+Ctrl/Cmd + P       → Download PDF
+Ctrl/Cmd + D       → Toggle dark mode
+Ctrl/Cmd + K       → Command palette (jump anywhere)
+Escape             → Close any open drawer / modal / dropdown
+[                  → Collapse sidebar
+]                  → Expand sidebar
+Tab                → Cycle form fields (native browser)
+Shift + Tab        → Reverse cycle
+```
+
+Command palette (Ctrl+K):
+```
+┌────────────────────────────────────────┐
+│  🔍 Jump to…                           │
+├────────────────────────────────────────┤
+│  → Step 1: Personal                    │
+│  → Step 3: Experience                  │
+│  → Download PDF                        │
+│  → Switch template: Modern             │
+│  → Open JD Match tab                  │
+└────────────────────────────────────────┘
 ```
 
 ---
 
-## 14. Accessibility (WCAG 2.2 AA)
+## 14. Implementation Priority (Revised)
 
-- All color pairs ≥ 4.5:1 contrast
-- All interactive targets ≥ 44×44px
-- All inputs have `<label>` associations
-- `aria-live="polite"` for score/status changes
-- `aria-expanded` on sidebar and accordion cards
-- `role="navigation"` on sidebar
-- Focus trapped inside drawers/modals
-- `prefers-reduced-motion` disables all animations
-- `prefers-color-scheme` auto dark mode
+### Tier 1 — Foundation ✅ Done
+- [x] Collapsible sidebar with step navigation (240px ↔ 56px)
+- [x] Template picker in sidebar (inline 2-col grid)
+- [x] Mobile: full-screen drawer from [☰]
+- [x] Feature tabs panel (Score | ATS | JD Match | Health | Export)
+- [x] 3-zone layout in page.tsx
+
+### Tier 1 Remaining
+- [ ] Sticky mobile bottom nav (Back | dots | Preview | Next)
+- [ ] Auto-save indicator in sidebar footer
+
+### Tier 2 — Core UX
+- [ ] Accordion experience/project cards (expand one at a time)
+- [ ] Tag chip skills input with autocomplete (keywordDB.ts)
+- [ ] Step transition animations (slide left/right with direction)
+- [ ] Live score bar below utility bar (debounced, color-coded)
+- [ ] Welcome/onboarding screen (Start Fresh vs Import + template row)
+- [ ] Floating labels on text inputs
+
+### Tier 3 — Polish
+- [ ] Ghost example content in all empty sections
+- [ ] Step completion micro-reward (icon spring + toast)
+- [ ] Skeleton loaders (preview template switch, tab first open)
+- [ ] Hover lift animations on cards and buttons
+- [ ] Offline detection badge + graceful degradation
+- [ ] Error recovery UX (all failure modes)
+
+### Tier 4 — Accessibility Hardening
+- [ ] Full ARIA attribute map (role, aria-expanded, aria-current, aria-live)
+- [ ] Focus trap in mobile drawer and all modals
+- [ ] Focus return on close (drawer → [☰] trigger)
+- [ ] `prefers-reduced-motion` wired to Framer Motion globally
+- [ ] `prefers-color-scheme` auto dark mode (already via Tailwind)
+- [ ] All interactive targets ≥ 44×44px (audit every component)
+- [ ] Keyboard shortcut: `[` `]` for sidebar, `Esc` for all overlays
+
+### Tier 5 — Delight
+- [ ] Chip add/remove spring animation
+- [ ] Step complete emerald glow pulse on sidebar icon
+- [ ] Template switch preview fade (100ms out → 150ms in)
+- [ ] Command palette (Ctrl+K)
+- [ ] Keyboard shortcut overlay (shown once on first visit)
+- [ ] `[Live]` badge pulse when preview updates
 
 ---
 
-## 15. Implementation Priority
-
-### Tier 1 — Foundation (Do First)
-- [ ] Collapsible sidebar with step navigation
-- [ ] Template picker in sidebar (inline grid) + sticky dropdown in preview
-- [ ] Mobile: sidebar as full-screen drawer
-- [ ] Sticky bottom navigation bar on mobile/tablet
-- [ ] Feature tabs panel below preview (Score | ATS | JD | Health | Export)
-
-### Tier 2 — Core UX Improvements
-- [ ] Accordion experience/project cards
-- [ ] Tag chip skills input with autocomplete
-- [ ] Horizontal step progress dots in bottom bar
-- [ ] Quick Mode (5 steps) vs Full Mode (9 steps) toggle
-- [ ] Welcome / onboarding screen (Start Fresh vs Import)
-
-### Tier 3 — Delight
-- [ ] Ghost example content in empty sections
-- [ ] Inline contextual hints (replaces static health panel)
-- [ ] Step transition animations (slide left/right)
-- [ ] Keyboard shortcut overlay (first visit)
-- [ ] Command palette (Ctrl+K) for power users
-
----
-
-*Last updated: April 2026 | v2 — Sidebar-first, mobile-first redesign*
+*Last updated: April 2026 | v3 — Polish-first, ARIA-complete, mobile-native redesign*

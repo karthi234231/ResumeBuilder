@@ -46,17 +46,20 @@ export default function FeatureTabs({
   senderName,
   userSkills,
 }: FeatureTabsProps) {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const resumeAny = resume as any;
   const [activeTab, setActiveTab] = useState<TabId>("score");
 
   return (
     <div className="flex flex-col bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden">
       {/* Tab bar */}
-      <div className="flex border-b border-slate-200 dark:border-slate-700 overflow-x-auto scrollbar-none bg-white dark:bg-slate-800">
+      {/* A11Y-01: Added role="tablist" and per-button role="tab"/aria-selected/aria-controls */}
+      <div role="tablist" aria-label="Resume analysis tools" className="flex border-b border-slate-200 dark:border-slate-700 overflow-x-auto scrollbar-none bg-white dark:bg-slate-800">
         {TABS.map(({ id, label, Icon }) => (
           <button
             key={id}
+            role="tab"
+            aria-selected={activeTab === id}
+            aria-controls={`tabpanel-${id}`}
+            id={`tab-${id}`}
             onClick={() => setActiveTab(id)}
             className={`flex items-center gap-1.5 px-3 py-2.5 text-xs font-medium transition-colors whitespace-nowrap border-b-2 ${
               activeTab === id
@@ -71,7 +74,8 @@ export default function FeatureTabs({
       </div>
 
       {/* Tab content */}
-      <div className="overflow-y-auto max-h-[500px] scrollbar-none">
+      {/* A11Y-01: Added role="tabpanel"/id/aria-labelledby to panel container */}
+      <div role="tabpanel" id={`tabpanel-${activeTab}`} aria-labelledby={`tab-${activeTab}`} className="overflow-y-auto max-h-[500px] scrollbar-none">
         {activeTab === "score" && <CompletenessScore />}
 
         {activeTab === "ats" && (
@@ -83,16 +87,16 @@ export default function FeatureTabs({
           </div>
         )}
 
-        {activeTab === "jd" && <JDAnalysisPanel resume={resumeAny} />}
+        {activeTab === "jd" && <JDAnalysisPanel resume={resume} />}
 
         {activeTab === "health" && (
-          <ResumeHealthPanel resume={resumeAny} onJumpToStep={onJumpToStep} />
+          <ResumeHealthPanel resume={resume} onJumpToStep={onJumpToStep} />
         )}
 
         {activeTab === "export" && (
           <div className="space-y-3 p-3">
-            <PlainTextExportPanel resume={resumeAny} />
-            <ShareableResumePanel resumeData={resumeAny} senderName={senderName} />
+            <PlainTextExportPanel resume={resume} />
+            <ShareableResumePanel resumeData={resume} senderName={senderName} />
           </div>
         )}
       </div>

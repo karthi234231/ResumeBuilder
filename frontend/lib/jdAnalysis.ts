@@ -1,3 +1,5 @@
+import type { ResumeData } from "@/types/resume";
+
 export interface JDKeyword {
   word: string;
   count: number;
@@ -160,36 +162,35 @@ export function analyzeJD(
   };
 }
 
-export function resumeToText(resume: Record<string, unknown>): string {
+export function resumeToText(resume: ResumeData): string {
   const parts: string[] = [];
-  const p = (resume.personal ?? {}) as Record<string, string>;
-  if (p.name) parts.push(p.name);
-  if (resume.summary) parts.push(resume.summary as string);
+  if (resume.personal?.name) parts.push(resume.personal.name);
+  if (resume.summary) parts.push(resume.summary);
 
-  const skills = (resume.skills ?? {}) as Record<string, string[]>;
+  const skills = resume.skills ?? {};
   for (const arr of Object.values(skills)) {
     if (Array.isArray(arr)) parts.push(arr.join(" "));
   }
 
-  for (const exp of (resume.experience as Record<string, unknown>[]) ?? []) {
-    parts.push((exp.title ?? "") as string);
-    parts.push((exp.company ?? "") as string);
-    for (const b of (exp.bullets as string[]) ?? []) parts.push(b);
+  for (const exp of resume.experience ?? []) {
+    parts.push(exp.title ?? "");
+    parts.push(exp.company ?? "");
+    for (const b of exp.bullets ?? []) parts.push(b);
   }
 
-  for (const proj of (resume.projects as Record<string, unknown>[]) ?? []) {
-    parts.push((proj.name ?? "") as string);
-    parts.push((proj.description ?? "") as string);
-    if (Array.isArray(proj.tech)) parts.push((proj.tech as string[]).join(" "));
+  for (const proj of resume.projects ?? []) {
+    parts.push(proj.name ?? "");
+    parts.push(proj.description ?? "");
+    if (Array.isArray(proj.tech)) parts.push(proj.tech.join(" "));
   }
 
-  for (const cert of (resume.certifications as Record<string, unknown>[]) ?? []) {
-    parts.push((cert.name ?? "") as string);
+  for (const cert of resume.certifications ?? []) {
+    parts.push(cert.name ?? "");
   }
 
-  for (const ach of (resume.achievements as Record<string, unknown>[]) ?? []) {
-    parts.push((ach.title ?? "") as string);
-    parts.push((ach.description ?? "") as string);
+  for (const ach of resume.achievements ?? []) {
+    parts.push(ach.title ?? "");
+    parts.push(ach.description ?? "");
   }
 
   return parts.join(" ");

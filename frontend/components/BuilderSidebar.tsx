@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useResumeStore } from "@/store/resumeStore";
 import { TEMPLATES, TemplateId, ResumeData } from "@/types/resume";
 import ThemeToggle from "@/components/ThemeToggle";
@@ -131,6 +131,213 @@ function TemplateGrid({
   );
 }
 
+// ── SaveIndicator ─────────────────────────────────────────────────────────────
+
+function SaveIndicator({ collapsed, label }: { collapsed: boolean; label: string }) {
+  const isSaving = label === "Saving…";
+  return (
+    <div
+      title={collapsed ? label : undefined}
+      className={`flex items-center gap-1.5 px-2.5 py-1.5 text-[10px] font-medium ${
+        isSaving ? "text-amber-500" : "text-emerald-600 dark:text-emerald-400"
+      }`}
+    >
+      {isSaving ? (
+        <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse shrink-0" />
+      ) : (
+        <CheckCircle2 className="w-3 h-3 shrink-0" />
+      )}
+      {!collapsed && <span>{label}</span>}
+    </div>
+  );
+}
+
+// ── StepNavList (module-level to prevent remount on every BuilderSidebar render) ──
+
+interface StepNavListProps {
+  currentStep: number;
+  resume: ResumeData;
+  setStep: (id: number) => void;
+  collapsed: boolean;
+  onStepClick?: () => void;
+}
+
+function StepNavList({ currentStep, resume, setStep, collapsed, onStepClick }: StepNavListProps) {
+  return (
+    <ul className="space-y-0.5">
+      {SIDEBAR_STEPS.map((step) => {
+        const status = getStatus(step.id, currentStep);
+        const count = step.getCount(resume);
+        const isActive = status === "active";
+
+        return (
+          <li key={step.id}>
+            <button
+              onClick={() => {
+                setStep(step.id);
+                onStepClick?.();
+              }}
+              title={collapsed ? step.name : undefined}
+              className={[
+                "w-full flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm transition-all duration-150",
+                isActive
+                  ? "bg-indigo-50 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300 font-semibold"
+                  : "text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800",
+              ].join(" ")}
+              aria-current={isActive ? "step" : undefined}
+            >
+              <StepIcon status={status} />
+              {!collapsed && (
+                <>
+                  <span className="flex-1 text-left truncate">{step.name}</span>
+                  {count !== null && <CountBadge count={count} />}
+                </>
+              )}
+            </button>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+// ── TemplateSection (module-level to prevent remount on every BuilderSidebar render) ──
+
+interface TemplateSectionProps {
+  template: TemplateId;
+  setTemplate: (id: TemplateId) => void;
+  collapsed: boolean;
+  showTemplates: boolean;
+  setShowTemplates: React.Dispatch<React.SetStateAction<boolean>>;
+}
+
+function TemplateSection({ template, setTemplate, collapsed, showTemplates, setShowTemplates }: TemplateSectionProps) {
+  return (
+    <div>
+      <button
+        onClick={() => setShowTemplates((v) => !v)}
+        title={collapsed ? "Templates" : undefined}
+        className={[
+          "w-full flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium transition-all duration-150",
+          "text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800",
+        ].join(" ")}
+      >
+        <Layers className="w-4 h-4 shrink-0" />
+        {!collapsed && (
+          <>
+            <span className="flex-1 text-left">Templates</span>
+            {showTemplates ? (
+              <ChevronUp className="w-3.5 h-3.5 shrink-0" />
+            ) : (
+              <ChevronDown className="w-3.5 h-3.5 shrink-0" />
+            )}
+          </>
+        )}
+      </button>
+
+      {showTemplates && !collapsed && (
+        <TemplateGrid
+          currentTemplate={template}
+          onSelect={(id) => setTemplate(id)}
+        />
+      )}
+    </div>
+  );
+}
+
+// ── QuickActions (module-level to prevent remount on every BuilderSidebar render) ──
+
+interface QuickActionsProps {
+  collapsed: boolean;
+  onImport: () => void;
+  onDownloadPDF: () => void;
+  onDownloadDOCX: () => void;
+  onExportJSON: () => void;
+  onImportJSON: () => void;
+  isGenerating: boolean;
+  isDownloadingDocx: boolean;
+}
+
+function QuickActions({
+  collapsed,
+  onImport,
+  onDownloadPDF,
+  onDownloadDOCX,
+  onExportJSON,
+  onImportJSON,
+  isGenerating,
+  isDownloadingDocx,
+}: QuickActionsProps) {
+  return (
+    <div className="space-y-1">
+      {/* Import */}
+      <button
+        onClick={onImport}
+        title={collapsed ? "Import Resume" : undefined}
+        className="w-full btn-ghost justify-start gap-2.5 text-xs py-2 px-2.5"
+      >
+        <Upload className="w-4 h-4 shrink-0" />
+        {!collapsed && <span>Import Resume</span>}
+      </button>
+
+      {/* Download PDF */}
+      <button
+        onClick={onDownloadPDF}
+        disabled={isGenerating}
+        title={collapsed ? "Download PDF" : undefined}
+        className="w-full btn-success justify-start gap-2.5 text-xs py-2 px-2.5 disabled:opacity-50 disabled:cursor-not-allowed"
+      >
+        {isGenerating ? (
+          <Loader2 className="w-4 h-4 shrink-0 animate-spin" />
+        ) : (
+          <Download className="w-4 h-4 shrink-0" />
+        )}
+        {!collapsed && (
+          <span>{isGenerating ? "Generating…" : "Download PDF"}</span>
+        )}
+      </button>
+
+      {/* Download DOCX */}
+      <button
+        onClick={onDownloadDOCX}
+        disabled={isDownloadingDocx}
+        title={collapsed ? "Download DOCX" : undefined}
+        className="w-full btn-secondary justify-start gap-2.5 text-xs py-2 px-2.5 disabled:opacity-50 disabled:cursor-not-allowed"
+      >
+        {isDownloadingDocx ? (
+          <Loader2 className="w-4 h-4 shrink-0 animate-spin" />
+        ) : (
+          <FileText className="w-4 h-4 shrink-0" />
+        )}
+        {!collapsed && (
+          <span>{isDownloadingDocx ? "Exporting…" : "Download DOCX"}</span>
+        )}
+      </button>
+
+      {/* Backup / Restore / Theme row */}
+      <div className={collapsed ? "flex flex-col items-center gap-1 pt-1" : "flex items-center gap-1 pt-1"}>
+        <button
+          onClick={onExportJSON}
+          title="Backup JSON"
+          className="btn-ghost gap-1.5 text-xs py-1.5 px-2 flex-1"
+        >
+          <FileJson className="w-4 h-4 shrink-0" />
+          {!collapsed && <span>Backup</span>}
+        </button>
+        <button
+          onClick={onImportJSON}
+          title="Restore JSON"
+          className="btn-ghost gap-1.5 text-xs py-1.5 px-2 flex-1"
+        >
+          <FolderOpen className="w-4 h-4 shrink-0" />
+          {!collapsed && <span>Restore</span>}
+        </button>
+        <ThemeToggle />
+      </div>
+    </div>
+  );
+}
+
 // ── Main component ────────────────────────────────────────────────────────────
 
 export default function BuilderSidebar({
@@ -150,159 +357,24 @@ export default function BuilderSidebar({
   const [collapsed, setCollapsed] = useState(false);
   const [showTemplates, setShowTemplates] = useState(false);
 
-  // ── Shared: step nav list ─────────────────────────────────────────────────
+  // A11Y-04: Ref for mobile drawer close button — focus it when drawer opens
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (isOpen && closeButtonRef.current) {
+      closeButtonRef.current.focus();
+    }
+  }, [isOpen]);
 
-  function StepNavList({
-    onStepClick,
-  }: {
-    onStepClick?: () => void;
-  }) {
-    return (
-      <ul className="space-y-0.5">
-        {SIDEBAR_STEPS.map((step) => {
-          const status = getStatus(step.id, currentStep);
-          const count = step.getCount(resume);
-          const isActive = status === "active";
+  // Auto-save indicator
+  const [saveLabel, setSaveLabel] = useState("Saved");
 
-          return (
-            <li key={step.id}>
-              <button
-                onClick={() => {
-                  setStep(step.id);
-                  onStepClick?.();
-                }}
-                title={collapsed ? step.name : undefined}
-                className={[
-                  "w-full flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm transition-all duration-150",
-                  isActive
-                    ? "bg-indigo-50 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300 font-semibold"
-                    : "text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800",
-                ].join(" ")}
-                aria-current={isActive ? "step" : undefined}
-              >
-                <StepIcon status={status} />
-                {!collapsed && (
-                  <>
-                    <span className="flex-1 text-left truncate">{step.name}</span>
-                    {count !== null && <CountBadge count={count} />}
-                  </>
-                )}
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-    );
-  }
-
-  // ── Shared: template section ──────────────────────────────────────────────
-
-  function TemplateSection() {
-    return (
-      <div>
-        <button
-          onClick={() => setShowTemplates((v) => !v)}
-          title={collapsed ? "Templates" : undefined}
-          className={[
-            "w-full flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium transition-all duration-150",
-            "text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800",
-          ].join(" ")}
-        >
-          <Layers className="w-4 h-4 shrink-0" />
-          {!collapsed && (
-            <>
-              <span className="flex-1 text-left">Templates</span>
-              {showTemplates ? (
-                <ChevronUp className="w-3.5 h-3.5 shrink-0" />
-              ) : (
-                <ChevronDown className="w-3.5 h-3.5 shrink-0" />
-              )}
-            </>
-          )}
-        </button>
-
-        {showTemplates && !collapsed && (
-          <TemplateGrid
-            currentTemplate={template}
-            onSelect={(id) => setTemplate(id)}
-          />
-        )}
-      </div>
-    );
-  }
-
-  // ── Shared: quick actions ─────────────────────────────────────────────────
-
-  function QuickActions() {
-    return (
-      <div className="space-y-1">
-        {/* Import */}
-        <button
-          onClick={onImport}
-          title={collapsed ? "Import Resume" : undefined}
-          className="w-full btn-ghost justify-start gap-2.5 text-xs py-2 px-2.5"
-        >
-          <Upload className="w-4 h-4 shrink-0" />
-          {!collapsed && <span>Import Resume</span>}
-        </button>
-
-        {/* Download PDF */}
-        <button
-          onClick={onDownloadPDF}
-          disabled={isGenerating}
-          title={collapsed ? "Download PDF" : undefined}
-          className="w-full btn-success justify-start gap-2.5 text-xs py-2 px-2.5 disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          {isGenerating ? (
-            <Loader2 className="w-4 h-4 shrink-0 animate-spin" />
-          ) : (
-            <Download className="w-4 h-4 shrink-0" />
-          )}
-          {!collapsed && (
-            <span>{isGenerating ? "Generating…" : "Download PDF"}</span>
-          )}
-        </button>
-
-        {/* Download DOCX */}
-        <button
-          onClick={onDownloadDOCX}
-          disabled={isDownloadingDocx}
-          title={collapsed ? "Download DOCX" : undefined}
-          className="w-full btn-secondary justify-start gap-2.5 text-xs py-2 px-2.5 disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          {isDownloadingDocx ? (
-            <Loader2 className="w-4 h-4 shrink-0 animate-spin" />
-          ) : (
-            <FileText className="w-4 h-4 shrink-0" />
-          )}
-          {!collapsed && (
-            <span>{isDownloadingDocx ? "Exporting…" : "Download DOCX"}</span>
-          )}
-        </button>
-
-        {/* Backup / Restore / Theme row */}
-        <div className={collapsed ? "flex flex-col items-center gap-1 pt-1" : "flex items-center gap-1 pt-1"}>
-          <button
-            onClick={onExportJSON}
-            title="Backup JSON"
-            className="btn-ghost gap-1.5 text-xs py-1.5 px-2 flex-1"
-          >
-            <FileJson className="w-4 h-4 shrink-0" />
-            {!collapsed && <span>Backup</span>}
-          </button>
-          <button
-            onClick={onImportJSON}
-            title="Restore JSON"
-            className="btn-ghost gap-1.5 text-xs py-1.5 px-2 flex-1"
-          >
-            <FolderOpen className="w-4 h-4 shrink-0" />
-            {!collapsed && <span>Restore</span>}
-          </button>
-          <ThemeToggle />
-        </div>
-      </div>
-    );
-  }
+  useEffect(() => {
+    setSaveLabel("Saving…");
+    const t = setTimeout(() => {
+      setSaveLabel("Saved");
+    }, 800);
+    return () => clearTimeout(t);
+  }, [resume]);
 
   // ── Desktop sidebar ───────────────────────────────────────────────────────
 
@@ -345,16 +417,28 @@ export default function BuilderSidebar({
       </div>
 
       {/* Step navigation */}
-      <div className="flex-1 overflow-y-auto scrollbar-none py-3 px-2">
-        <StepNavList />
-      </div>
+      {/* A11Y-05: Wrap step navigation in nav landmark for screen readers */}
+      <nav aria-label="Resume sections" className="flex-1 overflow-y-auto scrollbar-none py-3 px-2">
+        <StepNavList
+          currentStep={currentStep}
+          resume={resume}
+          setStep={setStep}
+          collapsed={collapsed}
+        />
+      </nav>
 
       {/* Divider */}
       <div className="divider mx-2" />
 
       {/* Template section */}
       <div className="px-2 py-2 shrink-0">
-        <TemplateSection />
+        <TemplateSection
+          template={template}
+          setTemplate={setTemplate}
+          collapsed={collapsed}
+          showTemplates={showTemplates}
+          setShowTemplates={setShowTemplates}
+        />
       </div>
 
       {/* Divider */}
@@ -362,7 +446,21 @@ export default function BuilderSidebar({
 
       {/* Quick actions */}
       <div className="px-2 py-3 shrink-0">
-        <QuickActions />
+        <QuickActions
+          collapsed={collapsed}
+          onImport={onImport}
+          onDownloadPDF={onDownloadPDF}
+          onDownloadDOCX={onDownloadDOCX}
+          onExportJSON={onExportJSON}
+          onImportJSON={onImportJSON}
+          isGenerating={isGenerating}
+          isDownloadingDocx={isDownloadingDocx}
+        />
+      </div>
+
+      {/* Auto-save indicator */}
+      <div className="border-t border-slate-100 dark:border-slate-700 mt-auto shrink-0">
+        <SaveIndicator collapsed={collapsed} label={saveLabel} />
       </div>
     </aside>
   );
@@ -372,10 +470,12 @@ export default function BuilderSidebar({
   const mobileDrawer = isOpen ? (
     <div className="lg:hidden fixed inset-0 z-50 flex">
       {/* Backdrop */}
+      {/* A11Y-04: Close on Escape key press */}
       <div
         className="absolute inset-0 bg-black/40 backdrop-blur-sm"
         onClick={onClose}
-        aria-hidden="true"
+        onKeyDown={(e) => { if (e.key === "Escape") onClose(); }}
+        role="presentation"
       />
 
       {/* Drawer panel */}
@@ -390,7 +490,9 @@ export default function BuilderSidebar({
               ResumeForge
             </span>
           </div>
+          {/* A11Y-04: ref attached so focus moves here when drawer opens */}
           <button
+            ref={closeButtonRef}
             onClick={onClose}
             className="btn-ghost p-1.5"
             aria-label="Close menu"
@@ -527,6 +629,11 @@ export default function BuilderSidebar({
               </div>
             </div>
           </div>
+        </div>
+
+        {/* Auto-save indicator */}
+        <div className="border-t border-slate-100 dark:border-slate-700 shrink-0">
+          <SaveIndicator collapsed={false} label={saveLabel} />
         </div>
       </div>
     </div>

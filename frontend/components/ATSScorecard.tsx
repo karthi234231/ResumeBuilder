@@ -1,5 +1,5 @@
 "use client";
-import { useState, useMemo, useCallback } from "react";
+import { useState, useMemo, useCallback, useEffect } from "react";
 import { useResumeStore } from "@/store/resumeStore";
 import {
   runAllRules, computeOverallScore, resumeToText,
@@ -35,7 +35,8 @@ function ScoreRing({ score, size = 96 }: { score: number; size?: number }) {
 
   return (
     <div className="flex flex-col items-center gap-1">
-      <svg width={size} height={size} viewBox="0 0 100 100">
+      <svg width={size} height={size} viewBox="0 0 100 100" role="img" aria-label={`ATS score: ${score} out of 100 — ${label}`}>
+        <title>{`ATS score: ${score}/100 — ${label}`}</title>
         <circle cx="50" cy="50" r={r} fill="none" stroke="var(--ring-track)" strokeWidth="9" />
         <circle cx="50" cy="50" r={r} fill="none" stroke={color} strokeWidth="9"
           strokeDasharray={`${dash} ${circ}`} strokeLinecap="round"
@@ -181,14 +182,18 @@ function MissingKeywords({
 // Per-bullet impact scores
 // ─────────────────────────────────────────
 function BulletScoreList({ bullets, label }: { bullets: string[]; label: string }) {
-  const filled = bullets.filter((b) => b.trim());
-  if (filled.length === 0) return null;
+  // PERF-04: memoize scored bullets to avoid re-running scoreBullet on every render
+  const scoredBullets = useMemo(
+    () => bullets.filter((b) => b.trim()).map((b) => ({ bullet: b, ...scoreBullet(b) })),
+    [bullets]
+  );
+
+  if (scoredBullets.length === 0) return null;
 
   return (
     <div className="space-y-1.5">
       <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">{label}</p>
-      {filled.map((b, i) => {
-        const { score, color, tip } = scoreBullet(b);
+      {scoredBullets.map(({ bullet: b, score, color, tip }, i) => {
         const pct = score * 10;
         const short = b.length > 60 ? b.slice(0, 57) + "…" : b;
         return (
@@ -377,7 +382,7 @@ function JDMatchPanel({ resume }: { resume: ReturnType<typeof useResumeStore.get
                 </span>
               </div>
             </div>
-            <button onClick={() => setResult(null)} className="ml-auto btn-ghost p-1.5 self-start">
+            <button onClick={() => setResult(null)} aria-label="Close JD match results" className="ml-auto btn-ghost p-1.5 self-start">
               <X className="w-4 h-4" />
             </button>
           </div>
@@ -437,16 +442,35 @@ function JDMatchPanel({ resume }: { resume: ReturnType<typeof useResumeStore.get
 }
 
 // ─────────────────────────────────────────
+// Debounce hook (PERF-03)
+// ─────────────────────────────────────────
+function useDebounce<T>(value: T, delay: number): T {
+  const [debounced, setDebounced] = useState(value);
+  useEffect(() => {
+    const t = setTimeout(() => setDebounced(value), delay);
+    return () => clearTimeout(t);
+  }, [value, delay]);
+  return debounced;
+}
+
+// ─────────────────────────────────────────
 // Main ATSScorecard
 // ─────────────────────────────────────────
 export default function ATSScorecard() {
-  const { resume, targetRole, setTargetRole, setSkillCategory } = useResumeStore();
+  // PERF-01: Use granular selectors to prevent re-renders on unrelated store changes
+  const resume = useResumeStore((s) => s.resume);
+  const targetRole = useResumeStore((s) => s.targetRole);
+  const setTargetRole = useResumeStore((s) => s.setTargetRole);
+  const setSkillCategory = useResumeStore((s) => s.setSkillCategory);
   const [show, setShow]     = useState(false);
   const [tab,  setTab]      = useState<"overview" | "bullets" | "jd" | "writing">("overview");
 
-  const categories     = useMemo(() => runAllRules(resume), [resume]);
+  // PERF-03: Debounce resume for expensive ATS computations
+  const debouncedResume = useDebounce(resume, 400);
+
+  const categories     = useMemo(() => runAllRules(debouncedResume), [debouncedResume]);
   const overall        = useMemo(() => computeOverallScore(categories), [categories]);
-  const resumeText     = useMemo(() => resumeToText(resume), [resume]);
+  const resumeText     = useMemo(() => resumeToText(debouncedResume), [debouncedResume]);
   const readability    = useMemo(() => computeReadability(resumeText), [resumeText]);
   const writingQuality = useMemo(() => analyzeWritingQuality(resumeText), [resumeText]);
 
@@ -464,21 +488,26 @@ export default function ATSScorecard() {
     [categories]
   );
 
-  // Add missing keyword to skills
+  // Add missing keyword to skills (LOGIC-10: improved category guessing, default "tools" not "languages")
   const handleAddSkill = useCallback(
     (skill: string) => {
       const lower = skill.toLowerCase();
-      // Guess right category
-      const cat =
-        /react|vue|angular|next\.js|spring|express|django|fastapi|node|tailwind/i.test(lower) ? "frameworks" :
-        /postgres|mysql|mongo|redis|oracle|sqlite|cassandra/i.test(lower)                     ? "databases"  :
-        /aws|gcp|azure|docker|kubernetes|terraform|ci\/cd|jenkins/i.test(lower)               ? "cloud"      :
-        /git|jira|agile|scrum|junit|postman|linux/i.test(lower)                               ? "tools"      :
-        "languages";
-      const current = resume.skills[cat];
-      if (!current.map((s) => s.toLowerCase()).includes(lower)) {
-        setSkillCategory(cat, [...current, skill]);
+      // Check if skill already exists in any category
+      const allCategories = ["languages", "frameworks", "tools", "databases", "cloud"] as const;
+      for (const c of allCategories) {
+        if (resume.skills[c].map((s) => s.toLowerCase()).includes(lower)) return;
       }
+      // Also check frameworks first before guessing
+      const inFrameworks = resume.skills.frameworks.map((s) => s.toLowerCase()).includes(lower);
+      const cat: keyof typeof resume.skills =
+        inFrameworks ? "frameworks" :
+        /react|vue|angular|next(\.js)?|express|spring|django|fastapi|node|tailwind|svelte|nuxt|remix|nest/i.test(lower) ? "frameworks" :
+        /\bjs\b|javascript|typescript|python|java\b|kotlin|swift|rust|golang|go\b|ruby|php|c\+\+|c#|scala|r\b/i.test(lower) ? "languages" :
+        /db|sql|mongo|redis|postgres|mysql|oracle|sqlite|cassandra|dynamo|elastic/i.test(lower)                            ? "databases" :
+        /aws|azure|gcp|docker|kubernetes|k8s|terraform|ci\/cd|jenkins|github actions|heroku|vercel|netlify/i.test(lower)  ? "cloud"     :
+        "tools"; // LOGIC-10: default to "tools" instead of "languages" for REST API, Agile, Scrum etc.
+      const current = resume.skills[cat];
+      setSkillCategory(cat, [...current, skill]);
     },
     [resume.skills, setSkillCategory]
   );
@@ -581,14 +610,18 @@ export default function ATSScorecard() {
           {/* ── Quick Wins ── */}
           <QuickWins categories={categories} />
 
-          {/* ── Tabs ── */}
-          <div className="flex rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 p-1 gap-1">
+          {/* ── Tabs ── (A11Y-04: tablist + tab + tabpanel roles) */}
+          <div role="tablist" aria-label="ATS analysis sections" className="flex rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 p-1 gap-1">
             {(["overview", "bullets", "jd", "writing"] as const).map((t) => {
               const labels = { overview: "Category Scores", bullets: "Bullet Impact", jd: "JD Match", writing: "Writing" };
               const icons  = { overview: <BookOpen className="w-3.5 h-3.5" />, bullets: <Zap className="w-3.5 h-3.5" />, jd: <FileText className="w-3.5 h-3.5" />, writing: <PenLine className="w-3.5 h-3.5" /> };
               return (
                 <button
                   key={t}
+                  role="tab"
+                  id={`ats-tab-${t}`}
+                  aria-selected={tab === t}
+                  aria-controls={`ats-tabpanel-${t}`}
                   onClick={() => setTab(t)}
                   className={[
                     "flex-1 flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs font-semibold transition-all",
@@ -606,7 +639,7 @@ export default function ATSScorecard() {
 
           {/* ── Tab content ── */}
           {tab === "overview" && (
-            <div className="space-y-3">
+            <div role="tabpanel" id="ats-tabpanel-overview" aria-labelledby="ats-tab-overview" className="space-y-3">
               {/* Role-specific missing keywords */}
               <div className="card p-4">
                 <p className="text-xs font-semibold text-slate-700 dark:text-slate-300 mb-3 flex items-center gap-1.5">
@@ -632,18 +665,18 @@ export default function ATSScorecard() {
           )}
 
           {tab === "bullets" && (
-            <div className="card p-4 space-y-4">
+            <div role="tabpanel" id="ats-tabpanel-bullets" aria-labelledby="ats-tab-bullets" className="card p-4 space-y-4">
               <p className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
                 <Zap className="w-3.5 h-3.5 text-indigo-500" />
                 Bullet Impact Scores
                 <span className="text-slate-400 font-normal">(hover a bullet to see fix tip)</span>
               </p>
-              {resume.experience.length === 0 && resume.projects.length === 0 && (
+              {debouncedResume.experience.length === 0 && debouncedResume.projects.length === 0 && (
                 <p className="text-sm text-slate-400 dark:text-slate-500 text-center py-4">
                   Add experience and project bullets to see impact scores.
                 </p>
               )}
-              {resume.experience.map((exp) =>
+              {debouncedResume.experience.map((exp) =>
                 exp.bullets.filter((b) => b.trim()).length > 0 ? (
                   <BulletScoreList
                     key={exp.id}
@@ -652,7 +685,7 @@ export default function ATSScorecard() {
                   />
                 ) : null
               )}
-              {resume.projects.map((proj) =>
+              {debouncedResume.projects.map((proj) =>
                 proj.bullets.filter((b) => b.trim()).length > 0 ? (
                   <BulletScoreList
                     key={proj.id}
@@ -664,10 +697,14 @@ export default function ATSScorecard() {
             </div>
           )}
 
-          {tab === "jd" && <JDMatchPanel resume={resume} />}
+          {tab === "jd" && (
+            <div role="tabpanel" id="ats-tabpanel-jd" aria-labelledby="ats-tab-jd">
+              <JDMatchPanel resume={resume} />
+            </div>
+          )}
 
           {tab === "writing" && (
-            <div className="space-y-4 animate-fade-in">
+            <div role="tabpanel" id="ats-tabpanel-writing" aria-labelledby="ats-tab-writing" className="space-y-4 animate-fade-in">
 
               {/* Readability */}
               <div className="card p-4">

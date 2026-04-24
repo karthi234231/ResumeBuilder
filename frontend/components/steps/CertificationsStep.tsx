@@ -38,9 +38,12 @@ export default function CertificationsStep() {
 
       <div className="space-y-4">
         {certifications.length === 0 && (
-          <div className="empty-state">
-            <p className="font-medium text-slate-500 dark:text-slate-400 mb-1">No certifications added yet</p>
-            <p className="text-xs">Click below to add one</p>
+          <div className="opacity-50 pointer-events-none select-none card p-4 space-y-1 mb-4">
+            <div className="text-xs font-semibold text-indigo-500 uppercase tracking-wider">Example</div>
+            <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">AWS Solutions Architect</p>
+            <p className="text-xs text-slate-400">Amazon Web Services · Jun 2023</p>
+            <p className="text-xs text-slate-500">credential.credly.com/badges/aws-solutions-architect...</p>
+            <p className="text-[10px] text-slate-400 mt-2 italic">Add your first certification below ↓</p>
           </div>
         )}
 
@@ -65,24 +68,38 @@ export default function CertificationsStep() {
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="sm:col-span-2">
-                <label className="label-base">Name</label>
-                <input className="input-base" placeholder="AWS Certified Developer Associate"
+                {/* A11Y-09: Explicit htmlFor/id association for screen readers */}
+                <label htmlFor={`cert-${cert.id}-name`} className="label-base">Name</label>
+                <input id={`cert-${cert.id}-name`} className="input-base" placeholder="AWS Certified Developer Associate"
                   value={cert.name}
                   onChange={(e) => updateCertification(cert.id, { name: e.target.value })} />
               </div>
               <div>
-                <label className="label-base">Issuer / Platform</label>
-                <input className="input-base" placeholder="Amazon Web Services"
+                <label htmlFor={`cert-${cert.id}-issuer`} className="label-base">Issuer / Platform</label>
+                <input id={`cert-${cert.id}-issuer`} className="input-base" placeholder="Amazon Web Services"
                   value={cert.issuer}
                   onChange={(e) => updateCertification(cert.id, { issuer: e.target.value })} />
               </div>
               <div>
-                <label className="label-base">
+                <label htmlFor={`cert-${cert.id}-date`} className="label-base">
                   Date <span className="text-slate-400 dark:text-slate-500 font-normal">(optional)</span>
                 </label>
-                <input className="input-base" placeholder="Jan 2025"
+                <input id={`cert-${cert.id}-date`} className="input-base" placeholder="Jan 2025"
                   value={cert.date}
                   onChange={(e) => updateCertification(cert.id, { date: e.target.value })} />
+              </div>
+              {/* MISSING-04: Add credential URL field — the store has a `link` field that was not rendered */}
+              <div className="sm:col-span-2">
+                <label htmlFor={`cert-${cert.id}-link`} className="label-base">
+                  Credential URL <span className="text-slate-400 dark:text-slate-500 font-normal">(optional)</span>
+                </label>
+                <input
+                  id={`cert-${cert.id}-link`}
+                  className="input-base"
+                  placeholder="https://www.credly.com/badges/..."
+                  value={cert.link ?? ""}
+                  onChange={(e) => updateCertification(cert.id, { link: e.target.value })}
+                />
               </div>
             </div>
           </div>

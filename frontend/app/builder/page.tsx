@@ -14,37 +14,67 @@ import CustomSectionsStep   from "@/components/steps/CustomSectionsStep";
 import TemplateGate         from "@/components/TemplateGate";
 import LivePreview          from "@/components/LivePreview";
 import CompletenessScore    from "@/components/CompletenessScore";
+import ScoreBar             from "@/components/ScoreBar";
 import SectionOrderPanel    from "@/components/SectionOrderPanel";
 import ThemeToggle          from "@/components/ThemeToggle";
 import AnonymousModeBadge   from "@/components/AnonymousModeBadge";
 import BuilderSidebar       from "@/components/BuilderSidebar";
 import FeatureTabs          from "@/components/FeatureTabs";
+import { AnimatePresence, motion } from "framer-motion";
 import { TEMPLATES, TemplateId, ResumeData } from "@/types/resume";
-import Link from "next/link";
 import {
   FileText, Upload, X, History, RefreshCcw, Download,
   Loader2, CheckCircle2, AlertCircle, Eye, Palette, ChevronDown,
   Undo2, Redo2, FileJson, FolderOpen, AlignJustify,
-  LayoutDashboard, Mail, Brain, Menu,
+  LayoutDashboard, Mail, Brain, Menu, ChevronLeft, ChevronRight,
 } from "lucide-react";
 
 const API_URL_RAW    = process.env.NEXT_PUBLIC_API_URL;
 const API_URL        = API_URL_RAW && API_URL_RAW.trim() ? API_URL_RAW.trim() : "http://localhost:8000";
 const API_CONFIGURED = !!(API_URL_RAW && API_URL_RAW.trim());
+// SEC-04: Warn loudly when NEXT_PUBLIC_API_URL is not set in a non-localhost environment
+if (typeof window !== "undefined" && !API_CONFIGURED && !window.location.hostname.includes("localhost") && !window.location.hostname.includes("127.0.0.1")) {
+  console.warn("[ResumeForge] NEXT_PUBLIC_API_URL is not configured. PDF generation and resume parsing will not work.");
+}
 const PDF_TIMEOUT_MS = 50_000;
 const MAX_HISTORY    = 30;
 
+// CQ-09: Shared utility for the blob → anchor → click → revoke pattern
+function downloadBlob(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
+// BUG-06: Validate JSON backup structure before calling loadFromParsed to prevent
+// malformed data from corrupting the store.
+function isValidResumeShape(r: unknown): boolean {
+  if (!r || typeof r !== "object") return false;
+  const obj = r as Record<string, unknown>;
+  if (obj.experience !== undefined && !Array.isArray(obj.experience)) return false;
+  if (obj.education !== undefined && !Array.isArray(obj.education)) return false;
+  if (obj.projects !== undefined && !Array.isArray(obj.projects)) return false;
+  return true;
+}
+
 // ── Step → Component map ─────────────────────────────────────────────────────
-const STEP_MAP: Record<number, JSX.Element> = {
-  1: <PersonalStep />,
-  2: <SummaryStep />,
-  3: <ExperienceStep />,
-  4: <EducationStep />,
-  5: <SkillsStep />,
-  6: <ProjectsStep />,
-  7: <CertificationsStep />,
-  8: <AchievementsStep />,
-  9: <CustomSectionsStep />,
+// BUG-04: Use component references (not JSX elements) to avoid mounting all
+// 9 step components on page load and running all their useEffects eagerly.
+const STEP_COMPONENTS: Record<number, React.ComponentType> = {
+  1: PersonalStep,
+  2: SummaryStep,
+  3: ExperienceStep,
+  4: EducationStep,
+  5: SkillsStep,
+  6: ProjectsStep,
+  7: CertificationsStep,
+  8: AchievementsStep,
+  9: CustomSectionsStep,
 };
 
 const STEP_NAMES: Record<number, string> = {
@@ -108,6 +138,20 @@ function UploadModal({
   const [pending, setPending] = useState<File | null>(null);
   const [dragging, setDragging] = useState(false);
 
+  // A11Y-02: Focus first button on open
+  const modalRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const firstButton = modalRef.current?.querySelector("button") as HTMLElement;
+    firstButton?.focus();
+  }, []);
+
+  // A11Y-02: Close on Escape key
+  useEffect(() => {
+    const handleEsc = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", handleEsc);
+    return () => window.removeEventListener("keydown", handleEsc);
+  }, [onClose]);
+
   const handleFile = (file: File) => {
     if (!hasData) { onConfirmReplace(file); return; }
     setPending(file);
@@ -146,10 +190,16 @@ function UploadModal({
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm"
       onClick={(e) => e.target === e.currentTarget && onClose()}
     >
-      <div className="card p-6 max-w-md w-full animate-fade-in">
+      <div
+        ref={modalRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="upload-modal-title"
+        className="card p-6 max-w-md w-full animate-fade-in"
+      >
         <div className="flex items-center justify-between mb-4">
-          <h3 className="font-semibold text-slate-900 dark:text-slate-100">Import Existing Resume</h3>
-          <button onClick={onClose} className="btn-ghost p-1.5"><X className="w-4 h-4" /></button>
+          <h3 id="upload-modal-title" className="font-semibold text-slate-900 dark:text-slate-100">Import Existing Resume</h3>
+          <button onClick={onClose} className="btn-ghost p-1.5" aria-label="Close"><X className="w-4 h-4" /></button>
         </div>
         <div
           onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
@@ -276,8 +326,14 @@ export default function BuilderPage() {
   const retryTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const [showOrderPanel,     setShowOrderPanel]      = useState(false);
   const [jsonImportStatus,   setJsonImportStatus]    = useState<"idle"|"done"|"error">("idle");
+  const [stepDirection,      setStepDirection]       = useState(0); // 1 = forward, -1 = backward
+  const [isOnline,           setIsOnline]            = useState(true);
 
   const jsonInputRef = useRef<HTMLInputElement>(null);
+  // BUG-01: Ref to always hold the latest handleGenerate to avoid stale closure in retry
+  const handleGenerateRef = useRef<() => void>(() => {});
+  // A11Y-12: Ref for the mobile preview close button — focus it when sheet opens
+  const mobilePreviewCloseRef = useRef<HTMLButtonElement>(null);
 
   // Warn before leaving
   useEffect(() => {
@@ -287,6 +343,55 @@ export default function BuilderPage() {
     window.addEventListener("beforeunload", onUnload);
     return () => window.removeEventListener("beforeunload", onUnload);
   }, [resume]);
+
+  // Offline detection
+  useEffect(() => {
+    setIsOnline(navigator.onLine);
+    const goOnline  = () => setIsOnline(true);
+    const goOffline = () => setIsOnline(false);
+    window.addEventListener("online",  goOnline);
+    window.addEventListener("offline", goOffline);
+    return () => {
+      window.removeEventListener("online",  goOnline);
+      window.removeEventListener("offline", goOffline);
+    };
+  }, []);
+
+  // BUG-09: Clear retry interval on component unmount to prevent state updates
+  // on an unmounted component and memory leaks.
+  useEffect(() => {
+    return () => {
+      if (retryTimerRef.current) clearInterval(retryTimerRef.current);
+    };
+  }, []);
+
+  // A11Y-12: Focus the close button when mobile preview sheet opens
+  useEffect(() => {
+    if (showMobilePreview) {
+      setTimeout(() => mobilePreviewCloseRef.current?.focus(), 50);
+    }
+  }, [showMobilePreview]);
+
+  // A11Y-12: Close mobile preview sheet on Escape key
+  useEffect(() => {
+    if (!showMobilePreview) return;
+    const handler = (e: KeyboardEvent) => { if (e.key === "Escape") setShowMobilePreview(false); };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, [showMobilePreview]);
+
+  // Custom event: open JSON import from TemplateGate "Load backup" link
+  useEffect(() => {
+    const handler = () => jsonInputRef.current?.click();
+    window.addEventListener("resumeforge:open-json-import", handler);
+    return () => window.removeEventListener("resumeforge:open-json-import", handler);
+  }, []);
+
+  // Navigate with direction tracking (for step animations)
+  const navigateToStep = useCallback((newStep: number) => {
+    setStepDirection(newStep > currentStep ? 1 : -1);
+    setStep(newStep);
+  }, [currentStep, setStep]);
 
   // ── Progressive fill animation helper ──
   const runProgressiveFill = useCallback(async (data: Record<string, unknown>) => {
@@ -333,6 +438,32 @@ export default function BuilderPage() {
 
   // ── File upload handler ──
   const handleUploadFile = useCallback(async (file: File) => {
+    // BUG-10: Validate file size and type before uploading to prevent
+    // sending large or invalid files to the backend.
+    const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
+    const ALLOWED_TYPES = [
+      "application/pdf",
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      "application/msword",
+    ];
+    if (file.size > MAX_FILE_SIZE) {
+      setUploadStatus("error");
+      setUploadError("File too large. Maximum size is 5MB.");
+      setShowUploadModal(false);
+      return;
+    }
+    const ext = file.name.toLowerCase();
+    if (
+      !ALLOWED_TYPES.includes(file.type) &&
+      !ext.endsWith(".pdf") &&
+      !ext.endsWith(".docx") &&
+      !ext.endsWith(".doc")
+    ) {
+      setUploadStatus("error");
+      setUploadError("Invalid file type. Please upload a PDF or DOCX file.");
+      setShowUploadModal(false);
+      return;
+    }
     setShowUploadModal(false);
     setUploadStatus("parsing");
     setUploadError("");
@@ -394,14 +525,8 @@ export default function BuilderPage() {
         throw new Error(err.detail || `Server error: ${res.status}`);
       }
       const blob = await res.blob();
-      const url  = URL.createObjectURL(blob);
-      const a    = document.createElement("a");
-      a.href     = url;
-      a.download = `resume_${(resume.personal.name || "resume").replace(/\s+/g, "_")}_${template}.pdf`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(url);
+      const today = new Date().toISOString().slice(0, 10);
+      downloadBlob(blob, `resume_${(resume.personal.name || "resume").replace(/\s+/g, "_")}_${template}_${today}.pdf`);
       setRetryCount(0);
       setPdfFailCount(0);
     } catch (err) {
@@ -412,9 +537,11 @@ export default function BuilderPage() {
       if (isTimeout) {
         setError("__timeout__");
         setRetryCount((r) => r + 1);
+        // BUG-01: Use a ref so the retry callback always calls the latest
+        // version of handleGenerate, preventing a stale closure retry loop.
         startRetryCountdown(3, () => {
           setError(null);
-          handleGenerate();
+          handleGenerateRef.current();
         });
       } else {
         setError(err instanceof Error ? err.message : "Something went wrong.");
@@ -422,8 +549,10 @@ export default function BuilderPage() {
     } finally {
       setGenerating(false);
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resume, template, setError, setGenerating, pdfFailCount, startRetryCountdown]);
+
+  // BUG-01: Keep the ref current so retry callbacks always call the latest version
+  useEffect(() => { handleGenerateRef.current = handleGenerate; }, [handleGenerate]);
 
   // ── DOCX download ──
   const [isDownloadingDocx, setDownloadingDocx] = useState(false);
@@ -440,14 +569,8 @@ export default function BuilderPage() {
         throw new Error(err.detail || `Server error: ${res.status}`);
       }
       const blob = await res.blob();
-      const url  = URL.createObjectURL(blob);
-      const a    = document.createElement("a");
-      a.href     = url;
-      a.download = `resume_${(resume.personal.name || "resume").replace(/\s+/g, "_")}.docx`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(url);
+      const today = new Date().toISOString().slice(0, 10);
+      downloadBlob(blob, `resume_${(resume.personal.name || "resume").replace(/\s+/g, "_")}_${today}.docx`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "DOCX export failed.");
     } finally {
@@ -479,11 +602,13 @@ export default function BuilderPage() {
         if (typeof raw !== "string") throw new Error("Invalid file");
         const parsed = JSON.parse(raw);
         if (parsed.resume) {
+          if (!isValidResumeShape(parsed.resume)) throw new Error("Invalid backup structure");
           loadFromParsed(parsed.resume);
           if (parsed.template)      useResumeStore.setState({ template:     parsed.template });
           if (parsed.sectionOrder)  useResumeStore.setState({ sectionOrder: parsed.sectionOrder });
           if (parsed.styles)        useResumeStore.setState({ styles:       parsed.styles });
         } else {
+          if (!isValidResumeShape(parsed)) throw new Error("Invalid backup structure");
           loadFromParsed(parsed);
         }
         setJsonImportStatus("done");
@@ -589,9 +714,20 @@ export default function BuilderPage() {
       {/* ── Mobile preview sheet ── */}
       {showMobilePreview && (
         <div className="xl:hidden fixed inset-0 z-50 flex flex-col bg-slate-900/80">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Resume Preview"
+            className="flex flex-col flex-1 overflow-hidden"
+          >
           <div className="flex items-center justify-between px-4 py-3 bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 shrink-0">
             <p className="font-semibold text-slate-900 dark:text-slate-100 text-sm">Resume Preview</p>
-            <button onClick={() => setShowMobilePreview(false)} className="btn-ghost p-1.5">
+            <button
+              ref={mobilePreviewCloseRef}
+              onClick={() => setShowMobilePreview(false)}
+              className="btn-ghost p-1.5"
+              aria-label="Close preview"
+            >
               <X className="w-5 h-5" />
             </button>
           </div>
@@ -601,7 +737,7 @@ export default function BuilderPage() {
           <div className="bg-white dark:bg-slate-800 border-t border-slate-200 dark:border-slate-700 p-4 shrink-0 space-y-2">
             <button
               onClick={() => { setShowMobilePreview(false); setTimeout(handleGenerate, 100); }}
-              disabled={isGenerating}
+              disabled={isGenerating || !isOnline}
               className="btn-success w-full"
             >
               {isGenerating
@@ -611,7 +747,7 @@ export default function BuilderPage() {
             </button>
             <button
               onClick={() => { setShowMobilePreview(false); setTimeout(handleDownloadDOCX, 100); }}
-              disabled={isDownloadingDocx}
+              disabled={isDownloadingDocx || !isOnline}
               className="btn-secondary w-full text-sm"
             >
               {isDownloadingDocx
@@ -619,6 +755,7 @@ export default function BuilderPage() {
                 : <><FileText className="w-4 h-4" /> Download DOCX</>
               }
             </button>
+          </div>
           </div>
         </div>
       )}
@@ -673,19 +810,32 @@ export default function BuilderPage() {
 
           {/* Desktop utility bar */}
           <div className="hidden lg:flex items-center justify-between h-11 px-3 border-b border-slate-100 dark:border-slate-700 bg-white dark:bg-slate-800 shrink-0">
+            {/* MISSING-02/03: These routes don't exist yet — use disabled buttons to prevent 404s */}
             <nav className="flex items-center gap-0.5">
-              <Link href="/dashboard" className="btn-ghost text-xs py-1.5 px-2 gap-1">
+              <button
+                title="Dashboard — coming soon"
+                className="btn-ghost text-xs py-1.5 px-2 gap-1 opacity-50 cursor-not-allowed"
+                disabled
+              >
                 <LayoutDashboard className="w-3.5 h-3.5" />
                 <span className="hidden xl:inline">Dashboard</span>
-              </Link>
-              <Link href="/cover-letter" className="btn-ghost text-xs py-1.5 px-2 gap-1">
+              </button>
+              <button
+                title="Cover Letter — coming soon"
+                className="btn-ghost text-xs py-1.5 px-2 gap-1 opacity-50 cursor-not-allowed"
+                disabled
+              >
                 <Mail className="w-3.5 h-3.5" />
                 <span className="hidden xl:inline">Cover Letter</span>
-              </Link>
-              <Link href="/interview-prep" className="btn-ghost text-xs py-1.5 px-2 gap-1">
+              </button>
+              <button
+                title="Interview Prep — coming soon"
+                className="btn-ghost text-xs py-1.5 px-2 gap-1 opacity-50 cursor-not-allowed"
+                disabled
+              >
                 <Brain className="w-3.5 h-3.5" />
                 <span className="hidden xl:inline">Interview</span>
-              </Link>
+              </button>
             </nav>
             <div className="flex items-center gap-1">
               <button
@@ -693,6 +843,7 @@ export default function BuilderPage() {
                 disabled={!canUndo}
                 className="btn-ghost text-xs py-1.5 px-2 disabled:opacity-30 disabled:cursor-not-allowed"
                 title="Undo (Ctrl+Z)"
+                aria-label="Undo"
               >
                 <Undo2 className="w-3.5 h-3.5" />
               </button>
@@ -701,6 +852,7 @@ export default function BuilderPage() {
                 disabled={!canRedo}
                 className="btn-ghost text-xs py-1.5 px-2 disabled:opacity-30 disabled:cursor-not-allowed"
                 title="Redo (Ctrl+Y)"
+                aria-label="Redo"
               >
                 <Redo2 className="w-3.5 h-3.5" />
               </button>
@@ -708,6 +860,7 @@ export default function BuilderPage() {
                 onClick={handleExportJSON}
                 className="btn-ghost text-xs py-1.5 px-2"
                 title="Export as JSON backup"
+                aria-label="Export JSON backup"
               >
                 <FileJson className="w-3.5 h-3.5" />
               </button>
@@ -715,6 +868,7 @@ export default function BuilderPage() {
                 onClick={() => jsonInputRef.current?.click()}
                 className="btn-ghost text-xs py-1.5 px-2"
                 title="Import JSON backup"
+                aria-label="Import JSON backup"
               >
                 <FolderOpen className="w-3.5 h-3.5" />
               </button>
@@ -723,8 +877,16 @@ export default function BuilderPage() {
                 onToggle={() => setAnonymous(!(resume.isAnonymous ?? false))}
               />
               <ThemeToggle />
+              {!isOnline && (
+                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400 border border-red-200 dark:border-red-700">
+                  Offline
+                </span>
+              )}
             </div>
           </div>
+
+          {/* Live score bar */}
+          <ScoreBar />
 
           {/* Completeness score */}
           <CompletenessScore />
@@ -732,7 +894,7 @@ export default function BuilderPage() {
           {/* Banners */}
           <div className="px-4 pt-2 space-y-2 shrink-0">
             {sessionRestored && (
-              <div className="flex items-center justify-between gap-3 rounded-xl border border-indigo-200
+              <div role="status" aria-live="polite" className="flex items-center justify-between gap-3 rounded-xl border border-indigo-200
                               dark:border-indigo-700 bg-indigo-50 dark:bg-indigo-900/30 px-3 py-2.5 animate-slide-down">
                 <div className="flex items-center gap-2">
                   <History className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
@@ -755,7 +917,7 @@ export default function BuilderPage() {
             )}
 
             {uploadStatus === "done" && (
-              <div className="flex items-start gap-2 rounded-xl border border-emerald-200 dark:border-emerald-700
+              <div role="status" aria-live="polite" className="flex items-start gap-2 rounded-xl border border-emerald-200 dark:border-emerald-700
                               bg-emerald-50 dark:bg-emerald-900/30 px-3 py-2.5 animate-slide-down">
                 <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
                 <div className="flex-1 min-w-0">
@@ -776,6 +938,7 @@ export default function BuilderPage() {
                   )}
                 </div>
                 <button onClick={() => setUploadStatus("idle")}
+                  aria-label="Dismiss"
                   className="text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 shrink-0">
                   <X className="w-4 h-4" />
                 </button>
@@ -783,13 +946,14 @@ export default function BuilderPage() {
             )}
 
             {uploadStatus === "error" && (
-              <div className="flex items-center gap-2 rounded-xl border border-red-200 dark:border-red-700
+              <div role="alert" className="flex items-center gap-2 rounded-xl border border-red-200 dark:border-red-700
                               bg-red-50 dark:bg-red-900/30 px-3 py-2.5 animate-slide-down">
                 <AlertCircle className="w-4 h-4 text-red-500 dark:text-red-400 shrink-0" />
                 <p className="text-xs text-red-700 dark:text-red-300 flex-1">
                   <strong>Import failed:</strong> {uploadError}
                 </p>
                 <button onClick={() => setUploadStatus("idle")}
+                  aria-label="Dismiss"
                   className="text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 shrink-0">
                   <X className="w-4 h-4" />
                 </button>
@@ -797,13 +961,14 @@ export default function BuilderPage() {
             )}
 
             {jsonImportStatus === "done" && (
-              <div className="flex items-center gap-2 rounded-xl border border-emerald-200 dark:border-emerald-700
+              <div role="status" aria-live="polite" className="flex items-center gap-2 rounded-xl border border-emerald-200 dark:border-emerald-700
                               bg-emerald-50 dark:bg-emerald-900/30 px-3 py-2.5 animate-slide-down">
                 <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                 <p className="text-xs text-emerald-700 dark:text-emerald-300 flex-1">
                   <strong>Backup restored!</strong> All data loaded from JSON.
                 </p>
                 <button onClick={() => setJsonImportStatus("idle")}
+                  aria-label="Dismiss"
                   className="text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 shrink-0">
                   <X className="w-4 h-4" />
                 </button>
@@ -811,13 +976,14 @@ export default function BuilderPage() {
             )}
 
             {jsonImportStatus === "error" && (
-              <div className="flex items-center gap-2 rounded-xl border border-red-200 dark:border-red-700
+              <div role="alert" className="flex items-center gap-2 rounded-xl border border-red-200 dark:border-red-700
                               bg-red-50 dark:bg-red-900/30 px-3 py-2.5 animate-slide-down">
                 <AlertCircle className="w-4 h-4 text-red-500 dark:text-red-400 shrink-0" />
                 <p className="text-xs text-red-700 dark:text-red-300 flex-1">
                   <strong>JSON import failed.</strong> Make sure it is a ResumeForge backup file.
                 </p>
                 <button onClick={() => setJsonImportStatus("idle")}
+                  aria-label="Dismiss"
                   className="text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 shrink-0">
                   <X className="w-4 h-4" />
                 </button>
@@ -826,7 +992,7 @@ export default function BuilderPage() {
 
             {/* ── No-backend error ── */}
             {error === "__no_backend__" && (
-              <div className="flex items-start gap-2 rounded-xl border border-amber-200 dark:border-amber-700
+              <div role="alert" className="flex items-start gap-2 rounded-xl border border-amber-200 dark:border-amber-700
                               bg-amber-50 dark:bg-amber-900/30 px-3 py-2.5 animate-slide-down">
                 <AlertCircle className="w-4 h-4 text-amber-500 dark:text-amber-400 shrink-0 mt-0.5" />
                 <div className="flex-1 min-w-0">
@@ -842,6 +1008,7 @@ export default function BuilderPage() {
                   <RefreshCcw className="w-3 h-3" /> Retry
                 </button>
                 <button onClick={() => setError(null)}
+                  aria-label="Dismiss"
                   className="text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 shrink-0">
                   <X className="w-4 h-4" />
                 </button>
@@ -850,7 +1017,7 @@ export default function BuilderPage() {
 
             {/* ── Generic PDF error ── */}
             {error && error !== "__timeout__" && error !== "__no_backend__" && (
-              <div className="flex items-start gap-2 rounded-xl border border-red-200 dark:border-red-700
+              <div role="alert" className="flex items-start gap-2 rounded-xl border border-red-200 dark:border-red-700
                               bg-red-50 dark:bg-red-900/30 px-3 py-2.5 animate-slide-down">
                 <AlertCircle className="w-4 h-4 text-red-500 dark:text-red-400 shrink-0 mt-0.5" />
                 <div className="flex-1 min-w-0">
@@ -867,6 +1034,7 @@ export default function BuilderPage() {
                   <RefreshCcw className="w-3 h-3" /> Retry
                 </button>
                 <button onClick={() => setError(null)}
+                  aria-label="Dismiss"
                   className="text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 shrink-0">
                   <X className="w-4 h-4" />
                 </button>
@@ -875,7 +1043,7 @@ export default function BuilderPage() {
 
             {/* ── Timeout / server cold-start error ── */}
             {error === "__timeout__" && (
-              <div className="flex items-start gap-2 rounded-xl border border-amber-200 dark:border-amber-700
+              <div role="alert" className="flex items-start gap-2 rounded-xl border border-amber-200 dark:border-amber-700
                               bg-amber-50 dark:bg-amber-900/30 px-3 py-2.5 animate-slide-down">
                 <AlertCircle className="w-4 h-4 text-amber-500 dark:text-amber-400 shrink-0 mt-0.5" />
                 <div className="flex-1 min-w-0">
@@ -903,6 +1071,7 @@ export default function BuilderPage() {
                   <span className="text-xs text-amber-600 dark:text-amber-400 font-mono shrink-0">{retryCountdown}s</span>
                 )}
                 <button onClick={() => { setError(null); setRetryCountdown(0); if (retryTimerRef.current) { clearInterval(retryTimerRef.current); retryTimerRef.current = null; } }}
+                  aria-label="Dismiss"
                   className="text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 shrink-0">
                   <X className="w-4 h-4" />
                 </button>
@@ -911,15 +1080,83 @@ export default function BuilderPage() {
           </div>
 
           {/* Scrollable form content */}
+          {/* prefers-reduced-motion is handled by Framer Motion automatically */}
           <div className="flex-1 overflow-y-auto px-4 pb-6">
-            <div className="py-4 animate-fade-in" key={currentStep}>
-              {STEP_MAP[currentStep] ?? (
-                <div className="empty-state">
-                  <p className="font-medium text-slate-500">Step {currentStep} not found</p>
-                </div>
-              )}
-              <FormNavigation />
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div
+                key={currentStep}
+                className="py-4"
+                initial={{ x: stepDirection * 30, opacity: 0 }}
+                animate={{ x: 0, opacity: 1 }}
+                exit={{ x: stepDirection * -30, opacity: 0 }}
+                transition={{ duration: 0.18, ease: "easeOut" }}
+              >
+                {(() => {
+                  const StepComponent = STEP_COMPONENTS[currentStep];
+                  return StepComponent ? <StepComponent /> : (
+                    <div className="empty-state">
+                      <p className="font-medium text-slate-500">Step {currentStep} not found</p>
+                    </div>
+                  );
+                })()}
+                <FormNavigation />
+              </motion.div>
+            </AnimatePresence>
+          </div>
+
+          {/* Mobile sticky bottom nav */}
+          <div className="lg:hidden flex items-center justify-between h-14 px-3 border-t border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shrink-0">
+            {/* Back button */}
+            <button
+              onClick={() => navigateToStep(Math.max(1, currentStep - 1))}
+              disabled={currentStep <= 1}
+              className="btn-ghost text-xs py-2 px-3 gap-1.5 disabled:opacity-30 disabled:cursor-not-allowed"
+            >
+              <ChevronLeft className="w-4 h-4" />
+              Back
+            </button>
+
+            {/* Progress dots */}
+            <div className="flex items-center gap-1.5">
+              {Array.from({ length: 9 }, (_, i) => {
+                const step = i + 1;
+                const isCompleted = step < currentStep;
+                const isActive = step === currentStep;
+                return (
+                  <button
+                    key={step}
+                    onClick={() => navigateToStep(step)}
+                    title={STEP_NAMES[step]}
+                    className={`rounded-full transition-all duration-150 ${
+                      isActive
+                        ? "w-3 h-3 bg-indigo-600"
+                        : isCompleted
+                        ? "w-2 h-2 bg-indigo-400"
+                        : "w-2 h-2 bg-slate-300 dark:bg-slate-600"
+                    }`}
+                  />
+                );
+              })}
             </div>
+
+            {/* Next / Preview on last step */}
+            {currentStep < 9 ? (
+              <button
+                onClick={() => navigateToStep(Math.min(9, currentStep + 1))}
+                className="btn-primary text-xs py-2 px-3 gap-1.5"
+              >
+                Next
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            ) : (
+              <button
+                onClick={() => setShowMobilePreview(true)}
+                className="btn-success text-xs py-2 px-3 gap-1.5"
+              >
+                <Eye className="w-3.5 h-3.5" />
+                Preview
+              </button>
+            )}
           </div>
         </div>
 
@@ -973,9 +1210,9 @@ export default function BuilderPage() {
 
               <button
                 onClick={handleGenerate}
-                disabled={isGenerating}
+                disabled={isGenerating || !isOnline}
                 className="btn-success text-xs py-1.5 px-3 gap-1.5 shrink-0"
-                title="Download PDF"
+                title={!isOnline ? "Offline — cannot generate PDF" : "Download PDF"}
               >
                 {isGenerating
                   ? <><Loader2 className="w-3.5 h-3.5 animate-spin" /> Generating…</>
@@ -1002,17 +1239,6 @@ export default function BuilderPage() {
         </div>
 
       </div>
-
-      {/* ── Mobile: floating preview button ── */}
-      <button
-        onClick={() => setShowMobilePreview(true)}
-        className="xl:hidden fixed bottom-6 right-6 z-40 w-14 h-14 rounded-full bg-indigo-600
-                   text-white shadow-xl shadow-indigo-600/30 flex items-center justify-center
-                   hover:bg-indigo-700 active:scale-95 transition-all"
-        aria-label="Preview resume"
-      >
-        <Eye className="w-6 h-6" />
-      </button>
 
       <p className="hidden xl:block absolute bottom-2 left-0 right-0 text-center text-[10px]
                    text-slate-400 dark:text-slate-600 pointer-events-none">

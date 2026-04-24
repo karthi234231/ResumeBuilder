@@ -18,7 +18,8 @@ import {
 } from "@/types/resume";
 import type { TargetRole } from "@/lib/ats/keywordDB";
 
-const uid = () => Math.random().toString(36).slice(2, 9);
+// BUG-05: Prepend timestamp to make collisions negligible under rapid operations
+const uid = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 9)}`;
 
 export const defaultPersonal: Personal = {
   name: "", email: "", phone: "",
@@ -644,6 +645,18 @@ export const useResumeStore = create<ResumeStore>()(
           // Backfill customSections for existing users
           if (!state.resume.customSections) {
             state.resume.customSections = [];
+          }
+          // BUG-08: Defensively coerce skill category arrays to prevent crashes
+          // when localStorage has null/undefined values from older schema versions.
+          if (state.resume?.skills) {
+            const s = state.resume.skills;
+            if (!Array.isArray(s.languages))  s.languages  = [];
+            if (!Array.isArray(s.frameworks)) s.frameworks = [];
+            if (!Array.isArray(s.tools))      s.tools      = [];
+            if (!Array.isArray(s.databases))  s.databases  = [];
+            if (!Array.isArray(s.cloud))      s.cloud      = [];
+          } else if (state.resume) {
+            state.resume.skills = { languages: [], frameworks: [], tools: [], databases: [], cloud: [] };
           }
         }
       },

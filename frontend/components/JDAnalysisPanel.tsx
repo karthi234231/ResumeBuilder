@@ -2,10 +2,10 @@
 import { useState, useMemo, useRef } from "react";
 import { Target, X, ChevronDown, ChevronUp, Zap, CheckCircle2, XCircle, AlertTriangle } from "lucide-react";
 import { analyzeJD, resumeToText, type JDAnalysisResult, type JDKeyword } from "@/lib/jdAnalysis";
+import type { ResumeData } from "@/types/resume";
 
 interface Props {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  resume: Record<string, any>;
+  resume: ResumeData;
 }
 
 function ScoreDonut({ score }: { score: number }) {

@@ -123,10 +123,13 @@ function BulletRow({
 
 function SortableProjectCard({
   proj, idx,
+  isExpanded, onToggle,
   updateProject, removeProject, duplicateProject,
   addProjectBullet, updateProjectBullet, removeProjectBullet, moveProjectBullet,
 }: {
   proj: ProjectEntry; idx: number;
+  isExpanded: boolean;
+  onToggle: () => void;
   updateProject: (id: string, data: Partial<ProjectEntry>) => void;
   removeProject: (id: string) => void;
   duplicateProject: (id: string) => void;
@@ -139,84 +142,108 @@ function SortableProjectCard({
     useSortable({ id: proj.id });
   const style = { transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.5 : 1 };
 
+  const techSummary = proj.tech.slice(0, 3).join(" · ");
+
   return (
-    <div ref={setNodeRef} style={style} className="card p-5 space-y-4">
-      <div className="flex items-center justify-between">
+    <div ref={setNodeRef} style={style} className="card p-4 space-y-0">
+      {/* ── Always-visible header ── */}
+      <div className="flex items-center justify-between cursor-pointer" onClick={onToggle}>
         <div className="flex items-center gap-2">
-          <button {...attributes} {...listeners}
-            className="text-slate-300 hover:text-slate-500 cursor-grab active:cursor-grabbing p-0.5 touch-none">
+          <button
+            {...attributes} {...listeners}
+            onClick={(e) => e.stopPropagation()}
+            className="text-slate-300 hover:text-slate-500 cursor-grab active:cursor-grabbing p-0.5 touch-none"
+            title="Drag to reorder"
+          >
             <GripVertical className="w-4 h-4" />
           </button>
-          <span className="text-xs font-semibold text-indigo-600 uppercase tracking-wider">
-            Project {idx + 1}
-          </span>
+          <div>
+            <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">
+              {proj.name || "New Project"}
+            </p>
+            {techSummary && (
+              <p className="text-xs text-slate-400">{techSummary}</p>
+            )}
+          </div>
         </div>
         <div className="flex items-center gap-1.5">
           <button
-            onClick={() => duplicateProject(proj.id)}
+            onClick={(e) => { e.stopPropagation(); duplicateProject(proj.id); }}
             className="btn-ghost text-xs py-1 px-2 gap-1"
             title="Duplicate project"
           >
             <Copy className="w-3 h-3" /> Duplicate
           </button>
-          <button onClick={() => removeProject(proj.id)} className="btn-danger">
+          <button
+            onClick={(e) => { e.stopPropagation(); removeProject(proj.id); }}
+            className="btn-danger"
+          >
             <Trash2 className="w-3.5 h-3.5" /> Remove
           </button>
+          {isExpanded
+            ? <ChevronUp className="w-4 h-4 text-slate-400" />
+            : <ChevronDown className="w-4 h-4 text-slate-400" />
+          }
         </div>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div>
-          <label className="label-base">Project Name</label>
-          <input className="input-base" placeholder="Edify E-Learning Platform"
-            value={proj.name} onChange={(e) => updateProject(proj.id, { name: e.target.value })} />
-        </div>
-        <div>
-          <label className="label-base">
-            Link <span className="text-slate-400 font-normal">(optional)</span>
-          </label>
-          <input className="input-base" placeholder="github.com/user/project"
-            value={proj.link} onChange={(e) => updateProject(proj.id, { link: e.target.value })} />
-        </div>
-        <div className="sm:col-span-2">
-          <label className="label-base">Tech Stack</label>
-          <TechTags values={proj.tech} onChange={(v) => updateProject(proj.id, { tech: v })} />
-        </div>
-        <div className="sm:col-span-2">
-          <label className="label-base">
-            Short Description <span className="text-slate-400 font-normal">(optional)</span>
-          </label>
-          <input className="input-base"
-            placeholder="Full-stack e-learning platform supporting 5K+ users"
-            value={proj.description}
-            onChange={(e) => updateProject(proj.id, { description: e.target.value })} />
-        </div>
-      </div>
+      {/* ── Collapsible body ── */}
+      {isExpanded && (
+        <div className="pt-4 border-t border-slate-100 dark:border-slate-700 space-y-4 mt-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="label-base">Project Name</label>
+              <input className="input-base" placeholder="Edify E-Learning Platform"
+                value={proj.name} onChange={(e) => updateProject(proj.id, { name: e.target.value })} />
+            </div>
+            <div>
+              <label className="label-base">
+                Link <span className="text-slate-400 font-normal">(optional)</span>
+              </label>
+              <input className="input-base" placeholder="github.com/user/project"
+                value={proj.link} onChange={(e) => updateProject(proj.id, { link: e.target.value })} />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="label-base">Tech Stack</label>
+              <TechTags values={proj.tech} onChange={(v) => updateProject(proj.id, { tech: v })} />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="label-base">
+                Short Description <span className="text-slate-400 font-normal">(optional)</span>
+              </label>
+              <input className="input-base"
+                placeholder="Full-stack e-learning platform supporting 5K+ users"
+                value={proj.description}
+                onChange={(e) => updateProject(proj.id, { description: e.target.value })} />
+            </div>
+          </div>
 
-      <div>
-        <label className="label-base">Key Highlights</label>
-        <p className="text-xs text-slate-400 mb-2.5">
-          What did you build? What impact did it have? ✨ enhances · ↑↓ reorders.
-        </p>
-        <div className="space-y-2">
-          {proj.bullets.map((bullet, bIdx) => (
-            <BulletRow
-              key={bIdx}
-              bullet={bullet}
-              onChange={(v) => updateProjectBullet(proj.id, bIdx, v)}
-              onRemove={() => removeProjectBullet(proj.id, bIdx)}
-              onMoveUp={() => moveProjectBullet(proj.id, bIdx, bIdx - 1)}
-              onMoveDown={() => moveProjectBullet(proj.id, bIdx, bIdx + 1)}
-              canRemove={proj.bullets.length > 1}
-              canUp={bIdx > 0}
-              canDown={bIdx < proj.bullets.length - 1}
-            />
-          ))}
+          <div>
+            <label className="label-base">Key Highlights</label>
+            <p className="text-xs text-slate-400 mb-2.5">
+              What did you build? What impact did it have? ✨ enhances · ↑↓ reorders.
+            </p>
+            <div className="space-y-2">
+              {proj.bullets.map((bullet, bIdx) => (
+                <BulletRow
+                  key={bIdx}
+                  bullet={bullet}
+                  onChange={(v) => updateProjectBullet(proj.id, bIdx, v)}
+                  onRemove={() => removeProjectBullet(proj.id, bIdx)}
+                  onMoveUp={() => moveProjectBullet(proj.id, bIdx, bIdx - 1)}
+                  onMoveDown={() => moveProjectBullet(proj.id, bIdx, bIdx + 1)}
+                  canRemove={proj.bullets.length > 1}
+                  canUp={bIdx > 0}
+                  canDown={bIdx < proj.bullets.length - 1}
+                />
+              ))}
+            </div>
+            <button onClick={() => addProjectBullet(proj.id)} className="btn-ghost mt-2 text-xs">
+              <PlusCircle className="w-3.5 h-3.5" /> Add bullet
+            </button>
+          </div>
         </div>
-        <button onClick={() => addProjectBullet(proj.id)} className="btn-ghost mt-2 text-xs">
-          <PlusCircle className="w-3.5 h-3.5" /> Add bullet
-        </button>
-      </div>
+      )}
     </div>
   );
 }
@@ -229,6 +256,9 @@ export default function ProjectsStep() {
   } = useResumeStore();
   const { projects } = resume;
   const [confirmClear, setConfirmClear] = useState(false);
+  const [expandedId, setExpandedId] = useState<string | null>(
+    projects.length > 0 ? projects[0].id : null
+  );
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
@@ -245,6 +275,14 @@ export default function ProjectsStep() {
     }));
   };
 
+  const handleAddProject = () => {
+    addProject();
+    const nextProjects = useResumeStore.getState().resume.projects;
+    if (nextProjects.length > 0) {
+      setExpandedId(nextProjects[nextProjects.length - 1].id);
+    }
+  };
+
   return (
     <div className="animate-fade-in">
       <div className="flex items-start justify-between mb-1">
@@ -258,7 +296,7 @@ export default function ProjectsStep() {
           confirmClear ? (
             <div className="flex items-center gap-2 text-xs">
               <span className="text-red-500 dark:text-red-400">Clear all?</span>
-              <button onClick={() => { clearProjects(); setConfirmClear(false); }}
+              <button onClick={() => { clearProjects(); setConfirmClear(false); setExpandedId(null); }}
                 className="font-semibold text-red-600 dark:text-red-400 hover:underline">Yes</button>
               <button onClick={() => setConfirmClear(false)}
                 className="text-slate-400 dark:text-slate-500 hover:underline">Cancel</button>
@@ -276,9 +314,12 @@ export default function ProjectsStep() {
 
       <div className="space-y-5">
         {projects.length === 0 && (
-          <div className="empty-state">
-            <p className="font-medium text-slate-500 dark:text-slate-400 mb-1">No projects added yet</p>
-            <p className="text-xs">Click below to add your first project</p>
+          <div className="opacity-50 pointer-events-none select-none card p-4 space-y-1 mb-4">
+            <div className="text-xs font-semibold text-indigo-500 uppercase tracking-wider">Example</div>
+            <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">Resume Builder</p>
+            <p className="text-xs text-slate-400">TypeScript · React · Next.js</p>
+            <p className="text-xs text-slate-500 mt-1">Built a full-stack resume builder with AI bullet enhancement and LaTeX PDF export</p>
+            <p className="text-[10px] text-slate-400 mt-2 italic">Add your first project below ↓</p>
           </div>
         )}
 
@@ -287,6 +328,8 @@ export default function ProjectsStep() {
             {projects.map((proj, idx) => (
               <SortableProjectCard
                 key={proj.id} proj={proj} idx={idx}
+                isExpanded={expandedId === proj.id}
+                onToggle={() => setExpandedId(expandedId === proj.id ? null : proj.id)}
                 updateProject={updateProject}
                 removeProject={removeProject}
                 duplicateProject={duplicateProject}
@@ -299,7 +342,7 @@ export default function ProjectsStep() {
           </SortableContext>
         </DndContext>
 
-        <button onClick={addProject} className="btn-secondary w-full py-3">
+        <button onClick={handleAddProject} className="btn-secondary w-full py-3">
           <Plus className="w-4 h-4" /> Add Project
         </button>
       </div>

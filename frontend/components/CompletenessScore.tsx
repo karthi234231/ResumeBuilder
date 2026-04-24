@@ -1,4 +1,5 @@
 "use client";
+import { useMemo } from "react";
 import { useResumeStore } from "@/store/resumeStore";
 import { ResumeData } from "@/types/resume";
 
@@ -66,7 +67,9 @@ function calcScore(resume: ResumeData): { score: number; checks: Check[] } {
     },
     {
       label: "Project has highlights",
-      done: resume.projects.some((p) => p.bullets.filter(Boolean).length >= 1),
+      // LOGIC-06: Guard against empty projects array — prevents score gaming by clicking
+      // "Add Project" without filling anything in. Both conditions must be true.
+      done: resume.projects.length > 0 && resume.projects.some((p) => p.bullets.filter(Boolean).length >= 1),
       points: 5,
       step: 6,
     },
@@ -83,8 +86,11 @@ function calcScore(resume: ResumeData): { score: number; checks: Check[] } {
 }
 
 export default function CompletenessScore() {
-  const { resume, setStep } = useResumeStore();
-  const { score, checks } = calcScore(resume);
+  // PERF-01: Use granular selectors to avoid re-rendering on unrelated store changes
+  const resume = useResumeStore((s) => s.resume);
+  const setStep = useResumeStore((s) => s.setStep);
+  // PERF-02: Memoize score calculation so it only re-runs when resume changes
+  const { score, checks } = useMemo(() => calcScore(resume), [resume]);
 
   const color =
     score >= 70 ? "text-emerald-600" :

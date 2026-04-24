@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { useResumeStore } from "@/store/resumeStore";
 import { TEMPLATES, TemplateId } from "@/types/resume";
-import { CheckCircle2, ArrowRight, Upload } from "lucide-react";
+import { CheckCircle2, ArrowRight, Upload, FileText, Edit3 } from "lucide-react";
 
 // ── Tiny template thumbnail previews ──
 function MinimalThumb() {
@@ -199,97 +199,110 @@ export default function TemplateGate({ onUpload }: Props) {
   const confirm = () => setTemplateSelected(true);
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 dark:from-slate-900 to-indigo-50/40 dark:to-indigo-950/20 flex flex-col items-center justify-center px-4 py-12">
-      {/* Header */}
-      <div className="text-center mb-10 max-w-lg">
-        <div className="inline-flex items-center gap-2 bg-indigo-50 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-300 text-xs font-semibold px-3 py-1.5 rounded-full mb-4 border border-indigo-100 dark:border-indigo-800">
-          <span className="w-1.5 h-1.5 rounded-full bg-indigo-500" />
-          Step 1 of 2 — Choose your style
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 dark:from-slate-900 to-indigo-50/40 dark:to-indigo-950/20 flex flex-col items-center justify-center px-4 py-10">
+
+      {/* Logo + headline */}
+      <div className="flex items-center gap-3 mb-2">
+        <div className="w-9 h-9 rounded-xl bg-indigo-600 flex items-center justify-center shadow-md shadow-indigo-600/30">
+          <FileText className="w-5 h-5 text-white" />
         </div>
-        <h1 className="text-3xl font-bold text-slate-900 dark:text-slate-100 mb-3">
-          Pick your resume template
-        </h1>
-        <p className="text-slate-500 dark:text-slate-400 text-sm leading-relaxed">
-          All templates are ATS-optimised and compile to a professional PDF.
-          You can change this anytime while building.
+        <span className="text-2xl font-bold text-slate-900 dark:text-slate-100">ResumeForge</span>
+      </div>
+      <p className="text-slate-500 dark:text-slate-400 text-sm mb-8 text-center max-w-sm">
+        Professional resumes — faster than Word, smarter than plain text.
+      </p>
+
+      {/* Two-path cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 w-full max-w-xl mb-8">
+        {/* Start Fresh */}
+        <div className="card p-6 flex flex-col gap-4 hover:shadow-lg transition-shadow duration-200">
+          <div className="w-10 h-10 rounded-xl bg-indigo-50 dark:bg-indigo-900/40 flex items-center justify-center">
+            <Edit3 className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
+          </div>
+          <div>
+            <h3 className="font-semibold text-slate-900 dark:text-slate-100 mb-1">Start Fresh</h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+              Guided form. Takes ~8 minutes. We walk you through every section.
+            </p>
+          </div>
+          <button onClick={confirm} className="btn-primary w-full justify-center mt-auto">
+            Start Building
+            <ArrowRight className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* Import Resume */}
+        <div className="card p-6 flex flex-col gap-4 hover:shadow-lg transition-shadow duration-200">
+          <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-900/40 flex items-center justify-center">
+            <Upload className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
+          </div>
+          <div>
+            <h3 className="font-semibold text-slate-900 dark:text-slate-100 mb-1">Import Resume</h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+              Upload PDF or DOCX. We auto-fill everything in ~15 seconds.
+            </p>
+          </div>
+          <button
+            onClick={() => { confirm(); onUpload(); }}
+            className="btn-secondary w-full justify-center mt-auto"
+          >
+            <Upload className="w-4 h-4" />
+            Choose File
+          </button>
+        </div>
+      </div>
+
+      {/* Template picker — horizontal scroll */}
+      <div className="w-full max-w-2xl mb-6">
+        <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-3 text-center">
+          Choose a starting template
         </p>
+        <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-none px-1">
+          {TEMPLATES.map((t) => {
+            const Thumb = THUMBS[t.id];
+            const isSelected = template === t.id;
+            return (
+              <button
+                key={t.id}
+                onClick={() => setTemplate(t.id)}
+                onMouseEnter={() => setHovered(t.id)}
+                onMouseLeave={() => setHovered(null)}
+                className={`flex-shrink-0 flex flex-col rounded-xl border-2 overflow-hidden transition-all duration-150 w-28 ${
+                  isSelected
+                    ? "border-indigo-600 shadow-md shadow-indigo-600/20"
+                    : "border-slate-200 dark:border-slate-700 hover:border-slate-300"
+                }`}
+              >
+                <div className="h-20 bg-white overflow-hidden">
+                  <Thumb />
+                </div>
+                <div className="px-2 py-1.5 bg-white dark:bg-slate-800 border-t border-slate-100 dark:border-slate-700">
+                  <div className="flex items-center gap-1">
+                    <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: t.accent }} />
+                    <span className="text-[10px] font-medium text-slate-600 dark:text-slate-300 truncate">{t.name}</span>
+                    {isSelected && <CheckCircle2 className="w-2.5 h-2.5 text-indigo-600 ml-auto shrink-0" />}
+                  </div>
+                </div>
+              </button>
+            );
+          })}
+        </div>
       </div>
 
-      {/* Template cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-5 w-full max-w-5xl mb-8">
-        {TEMPLATES.map((t) => {
-          const Thumb = THUMBS[t.id];
-          const isSelected = template === t.id;
-          const isHovered  = hovered === t.id;
-
-          return (
-            <button
-              key={t.id}
-              onClick={() => setTemplate(t.id)}
-              onMouseEnter={() => setHovered(t.id)}
-              onMouseLeave={() => setHovered(null)}
-              className={[
-                "relative text-left rounded-2xl border-2 overflow-hidden transition-all duration-200 group",
-                isSelected
-                  ? "border-indigo-600 shadow-xl shadow-indigo-600/20 scale-[1.02]"
-                  : isHovered
-                    ? "border-slate-300 dark:border-slate-500 shadow-lg scale-[1.01]"
-                    : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-slate-300 dark:hover:border-slate-600",
-              ].join(" ")}
-            >
-              {/* Selected badge */}
-              {isSelected && (
-                <div className="absolute top-2.5 right-2.5 z-10 bg-indigo-600 rounded-full p-0.5 shadow">
-                  <CheckCircle2 className="w-4 h-4 text-white" />
-                </div>
-              )}
-
-              {/* Thumbnail */}
-              <div className="h-44 border-b border-slate-100 dark:border-slate-700 overflow-hidden bg-white">
-                <Thumb />
-              </div>
-
-              {/* Info */}
-              <div className="p-4 bg-white dark:bg-slate-800">
-                <div className="flex items-center gap-2 mb-1">
-                  <div className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: t.accent }} />
-                  <h3 className="font-semibold text-slate-900 dark:text-slate-100 text-sm">{t.name}</h3>
-                </div>
-                <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed mb-2.5">{t.description}</p>
-                <div className="flex flex-wrap gap-1">
-                  {t.tags.map((tag) => (
-                    <span key={tag} className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-400">
-                      {tag}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            </button>
-          );
-        })}
-      </div>
-
-      {/* CTA buttons */}
-      <div className="flex flex-col sm:flex-row items-center gap-3 w-full max-w-sm">
+      {/* Load backup */}
+      <p className="text-xs text-slate-400 dark:text-slate-500 text-center">
+        Already have a draft?{" "}
         <button
-          onClick={confirm}
-          className="btn-primary w-full sm:w-auto flex-1 py-3 text-base"
+          onClick={() => {
+            confirm();
+            // trigger JSON import by dispatching a click on the hidden json input
+            // Since we can't access the ref here, we use a custom event
+            window.dispatchEvent(new CustomEvent("resumeforge:open-json-import"));
+          }}
+          className="text-indigo-500 hover:text-indigo-600 dark:text-indigo-400 underline underline-offset-2"
         >
-          Start Building
-          <ArrowRight className="w-4 h-4" />
+          Load backup →
         </button>
-        <button
-          onClick={() => { confirm(); onUpload(); }}
-          className="btn-secondary w-full sm:w-auto flex-1 py-3"
-        >
-          <Upload className="w-4 h-4" />
-          Import Existing Resume
-        </button>
-      </div>
-
-      <p className="text-xs text-slate-400 dark:text-slate-500 mt-4 text-center">
-        Selected: <strong className="text-slate-600 dark:text-slate-300">{TEMPLATES.find((t) => t.id === template)?.name}</strong>
-        &nbsp;·&nbsp;You can change this anytime from the preview panel
       </p>
     </div>
   );

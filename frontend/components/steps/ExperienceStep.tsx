@@ -29,6 +29,10 @@ const FULL  = ["january","february","march","april","may","june","july","august"
 function normalizeDate(raw: string): { value: string; changed: boolean } {
   const s = raw.trim();
   if (!s) return { value: s, changed: false };
+  // LOGIC-05: Handle "present" variants as the first check after empty string
+  if (/^(present|current|now|ongoing|till\s*date|to\s*date)$/i.test(s)) {
+    return { value: "Present", changed: s !== "Present" };
+  }
   if (/^[A-Z][a-z]{2} \d{4}$/.test(s)) return { value: s, changed: false };
 
   const slash = s.match(/^(\d{1,2})\/(\d{4})$/);
@@ -47,7 +51,8 @@ function normalizeDate(raw: string): { value: string; changed: boolean } {
   return { value: s, changed: false };
 }
 
-function DateInput({ value, onChange, placeholder }: { value:string; onChange:(v:string)=>void; placeholder:string }) {
+// IMP-04: Exported so EducationStep can import and reuse the smart date normalizer
+export function DateInput({ value, onChange, placeholder }: { value:string; onChange:(v:string)=>void; placeholder:string }) {
   const [notice, setNotice] = useState("");
   const handleBlur = () => {
     const { value: n, changed } = normalizeDate(value);
@@ -108,10 +113,12 @@ function SmartBullet({
     return () => { clearTimeout(timerRef.current); };
   }, []);
 
-  const clearAfter = (ms=5000) => {
-    clearTimeout(timerRef.current);
+  // BUG-07: Wrap in useCallback to ensure stable identity. Always stores the
+  // timer id in timerRef.current so the cleanup useEffect reliably clears it.
+  const clearAfter = useCallback((ms=5000) => {
+    if (timerRef.current) clearTimeout(timerRef.current);
     timerRef.current = setTimeout(()=>{ setUi("idle"); setIssues([]); setTip(""); setAlternatives([]); },ms);
-  };
+  }, []);
 
   const enhance = useCallback(async ()=>{
     if (!bullet.trim()) return;
@@ -150,7 +157,10 @@ function SmartBullet({
               if (altData.alternatives?.length) {
                 setAlternatives(altData.alternatives);
                 setUi("alternatives");
-                clearTimeout(timerRef.current); // keep open until user picks
+                // BUG-07: Clear via timerRef directly (not clearAfter) to cancel
+                // the previous auto-clear without scheduling a new one — keep
+                // alternatives panel open until user makes a pick.
+                if (timerRef.current) { clearTimeout(timerRef.current); timerRef.current = undefined; }
               }
             }
           } catch { /* alternatives are optional – swallow error */ }
@@ -337,10 +347,13 @@ function SmartBullet({
 // ── Sortable job card ─────────────────────────────────────────────────────────
 function SortableJobCard({
   job, jobIdx,
+  isExpanded, onToggle,
   updateExperience, removeExperience, duplicateExperience,
   addExperienceBullet, updateExperienceBullet, removeExperienceBullet, moveExperienceBullet,
 }: {
   job: ExperienceEntry; jobIdx: number;
+  isExpanded: boolean;
+  onToggle: () => void;
   updateExperience: (id: string, data: Partial<ExperienceEntry>) => void;
   removeExperience: (id: string) => void;
   duplicateExperience: (id: string) => void;
@@ -354,104 +367,129 @@ function SortableJobCard({
   const style = { transform: CSS.Transform.toString(transform), transition, opacity: isDragging?0.5:1 };
 
   return (
-    <div ref={setNodeRef} style={style} className="card p-5 space-y-4">
-      <div className="flex items-center justify-between">
+    <div ref={setNodeRef} style={style} className="card p-4 space-y-0">
+      {/* ── Always-visible header ── */}
+      <div className="flex items-center justify-between cursor-pointer" onClick={onToggle}>
         <div className="flex items-center gap-2">
-          <button {...attributes} {...listeners}
+          <button
+            {...attributes} {...listeners}
+            onClick={(e) => e.stopPropagation()}
             className="text-slate-300 dark:text-slate-600 hover:text-slate-500 dark:hover:text-slate-400 cursor-grab active:cursor-grabbing p-0.5 touch-none"
-            title="Drag to reorder">
+            title="Drag to reorder"
+          >
             <GripVertical className="w-4 h-4"/>
           </button>
-          <span className="text-xs font-semibold text-indigo-600 uppercase tracking-wider">
-            Role {jobIdx+1}
-          </span>
+          <div>
+            <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">
+              {job.title || "New Position"}{job.company ? ` @ ${job.company}` : ""}
+            </p>
+            {(job.startDate || job.endDate || job.current) && (
+              <p className="text-xs text-slate-400">
+                {job.startDate}
+                {job.startDate && (job.endDate || job.current) ? " – " : ""}
+                {job.current ? "Present" : job.endDate}
+              </p>
+            )}
+          </div>
         </div>
         <div className="flex items-center gap-1.5">
           <button
-            onClick={()=>duplicateExperience(job.id)}
+            onClick={(e) => { e.stopPropagation(); duplicateExperience(job.id); }}
             className="btn-ghost text-xs py-1 px-2 gap-1"
             title="Duplicate this role"
           >
             <Copy className="w-3 h-3"/> Duplicate
           </button>
-          <button onClick={()=>removeExperience(job.id)} className="btn-danger">
+          <button
+            onClick={(e) => { e.stopPropagation(); removeExperience(job.id); }}
+            className="btn-danger"
+          >
             <Trash2 className="w-3.5 h-3.5"/> Remove
           </button>
+          {isExpanded
+            ? <ChevronUp className="w-4 h-4 text-slate-400" />
+            : <ChevronDown className="w-4 h-4 text-slate-400" />
+          }
         </div>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div>
-          <label className="label-base">Job Title</label>
-          <input className="input-base" placeholder="Software Engineer" value={job.title}
-            onChange={(e)=>updateExperience(job.id,{title:e.target.value})}/>
-        </div>
-        <div>
-          <label className="label-base">Company</label>
-          <input className="input-base" placeholder="Cognizant" value={job.company}
-            onChange={(e)=>updateExperience(job.id,{company:e.target.value})}/>
-        </div>
-        <div>
-          <label className="label-base">
-            Location <span className="text-slate-400 dark:text-slate-500 font-normal">(optional)</span>
-          </label>
-          <input className="input-base" placeholder="Hyderabad, India" value={job.location}
-            onChange={(e)=>updateExperience(job.id,{location:e.target.value})}/>
-        </div>
-        <div className="flex gap-3">
-          <div className="flex-1">
-            <label className="label-base">Start Date</label>
-            <DateInput value={job.startDate} placeholder="Jul 2025"
-              onChange={(v)=>updateExperience(job.id,{startDate:v})}/>
-          </div>
-          {!job.current && (
-            <div className="flex-1">
-              <label className="label-base">End Date</label>
-              <DateInput value={job.endDate} placeholder="Dec 2025"
-                onChange={(v)=>updateExperience(job.id,{endDate:v})}/>
+      {/* ── Collapsible body ── */}
+      {isExpanded && (
+        <div className="pt-4 border-t border-slate-100 dark:border-slate-700 space-y-4 mt-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="label-base">Job Title</label>
+              <input className="input-base" placeholder="Software Engineer" value={job.title}
+                onChange={(e)=>updateExperience(job.id,{title:e.target.value})}/>
             </div>
-          )}
-        </div>
-      </div>
+            <div>
+              <label className="label-base">Company</label>
+              <input className="input-base" placeholder="Cognizant" value={job.company}
+                onChange={(e)=>updateExperience(job.id,{company:e.target.value})}/>
+            </div>
+            <div>
+              <label className="label-base">
+                Location <span className="text-slate-400 dark:text-slate-500 font-normal">(optional)</span>
+              </label>
+              <input className="input-base" placeholder="Hyderabad, India" value={job.location}
+                onChange={(e)=>updateExperience(job.id,{location:e.target.value})}/>
+            </div>
+            <div className="flex gap-3">
+              <div className="flex-1">
+                <label className="label-base">Start Date</label>
+                <DateInput value={job.startDate} placeholder="Jul 2025"
+                  onChange={(v)=>updateExperience(job.id,{startDate:v})}/>
+              </div>
+              {!job.current && (
+                <div className="flex-1">
+                  <label className="label-base">End Date</label>
+                  <DateInput value={job.endDate} placeholder="Dec 2025"
+                    onChange={(v)=>updateExperience(job.id,{endDate:v})}/>
+                </div>
+              )}
+            </div>
+          </div>
 
-      <label className="flex items-center gap-2 cursor-pointer w-fit">
-        <input type="checkbox" checked={job.current}
-          onChange={(e)=>updateExperience(job.id,{current:e.target.checked})}
-          className="w-4 h-4 rounded border-slate-300 dark:border-slate-500 text-indigo-600 focus:ring-indigo-500 focus:ring-offset-0 dark:bg-slate-700"/>
-        <span className="text-sm text-slate-600 dark:text-slate-300 font-medium">I currently work here</span>
-      </label>
+          <label className="flex items-center gap-2 cursor-pointer w-fit">
+            <input type="checkbox" checked={job.current}
+              onChange={(e)=>updateExperience(job.id,{current:e.target.checked})}
+              className="w-4 h-4 rounded border-slate-300 dark:border-slate-500 text-indigo-600 focus:ring-indigo-500 focus:ring-offset-0 dark:bg-slate-700"/>
+            <span className="text-sm text-slate-600 dark:text-slate-300 font-medium">I currently work here</span>
+          </label>
 
-      <div>
-        <div className="flex items-center justify-between mb-1">
-          <label className="label-base mb-0">Achievements & Responsibilities</label>
-          <div className="flex items-center gap-3 text-[10px] text-slate-400 dark:text-slate-500 font-medium">
-            <span className="flex items-center gap-1"><Wand2 className="w-3 h-3 text-indigo-400"/> Improve</span>
-            <span>ABC Grammar</span>
+          <div>
+            <div className="flex items-center justify-between mb-1">
+              <label className="label-base mb-0">Achievements & Responsibilities</label>
+              <div className="flex items-center gap-3 text-[10px] text-slate-400 dark:text-slate-500 font-medium">
+                <span className="flex items-center gap-1"><Wand2 className="w-3 h-3 text-indigo-400"/> Improve</span>
+                <span>ABC Grammar</span>
+              </div>
+            </div>
+            <p className="text-xs text-slate-400 dark:text-slate-500 mb-3">
+              Use action verbs + numbers. ✦ improves bullets · ABC checks grammar · ↑↓ reorders.
+            </p>
+            <div className="space-y-2.5">
+              {job.bullets.map((bullet:string, bIdx:number)=>(
+                <SmartBullet
+                  key={bIdx}
+                  bullet={bullet}
+                  jobTitle={job.title}
+                  onChange={(v)=>updateExperienceBullet(job.id,bIdx,v)}
+                  onRemove={()=>removeExperienceBullet(job.id,bIdx)}
+                  onMoveUp={()=>moveExperienceBullet(job.id,bIdx,bIdx-1)}
+                  onMoveDown={()=>moveExperienceBullet(job.id,bIdx,bIdx+1)}
+                  canRemove={job.bullets.length>1}
+                  canUp={bIdx>0}
+                  canDown={bIdx<job.bullets.length-1}
+                />
+              ))}
+            </div>
+            <button onClick={()=>addExperienceBullet(job.id)} className="btn-ghost mt-2 text-xs">
+              <PlusCircle className="w-3.5 h-3.5"/> Add bullet
+            </button>
           </div>
         </div>
-        <p className="text-xs text-slate-400 dark:text-slate-500 mb-3">
-          Use action verbs + numbers. ✦ improves bullets · ABC checks grammar · ↑↓ reorders.
-        </p>
-        <div className="space-y-2.5">
-          {job.bullets.map((bullet:string, bIdx:number)=>(
-            <SmartBullet
-              key={bIdx}
-              bullet={bullet}
-              jobTitle={job.title}
-              onChange={(v)=>updateExperienceBullet(job.id,bIdx,v)}
-              onRemove={()=>removeExperienceBullet(job.id,bIdx)}
-              onMoveUp={()=>moveExperienceBullet(job.id,bIdx,bIdx-1)}
-              onMoveDown={()=>moveExperienceBullet(job.id,bIdx,bIdx+1)}
-              canRemove={job.bullets.length>1}
-              canUp={bIdx>0}
-              canDown={bIdx<job.bullets.length-1}
-            />
-          ))}
-        </div>
-        <button onClick={()=>addExperienceBullet(job.id)} className="btn-ghost mt-2 text-xs">
-          <PlusCircle className="w-3.5 h-3.5"/> Add bullet
-        </button>
-      </div>
+      )}
     </div>
   );
 }
@@ -465,6 +503,9 @@ export default function ExperienceStep() {
   } = useResumeStore();
   const { experience } = resume;
   const [confirmClear, setConfirmClear] = useState(false);
+  const [expandedId, setExpandedId] = useState<string | null>(
+    experience.length > 0 ? experience[0].id : null
+  );
 
   const sensors = useSensors(
     useSensor(PointerSensor,{activationConstraint:{distance:8}}),
@@ -481,6 +522,15 @@ export default function ExperienceStep() {
     }));
   };
 
+  const handleAddExperience = () => {
+    addExperience();
+    // After adding, the new entry is the last one. We read from store state directly.
+    const nextExp = useResumeStore.getState().resume.experience;
+    if (nextExp.length > 0) {
+      setExpandedId(nextExp[nextExp.length - 1].id);
+    }
+  };
+
   return (
     <div className="animate-fade-in">
       <div className="flex items-start justify-between mb-1">
@@ -494,7 +544,7 @@ export default function ExperienceStep() {
           confirmClear?(
             <div className="flex items-center gap-2 text-xs">
               <span className="text-red-500 dark:text-red-400">Clear all?</span>
-              <button onClick={()=>{clearExperience();setConfirmClear(false);}}
+              <button onClick={()=>{clearExperience();setConfirmClear(false);setExpandedId(null);}}
                 className="font-semibold text-red-600 dark:text-red-400 hover:underline">Yes</button>
               <button onClick={()=>setConfirmClear(false)} className="text-slate-400 dark:text-slate-500 hover:underline">Cancel</button>
             </div>
@@ -510,17 +560,28 @@ export default function ExperienceStep() {
       </p>
 
       <div className="space-y-5">
-        {experience.length===0&&(
-          <div className="empty-state">
-            <p className="font-medium text-slate-500 mb-1">No experience added yet</p>
-            <p className="text-xs">Click below to add your first role</p>
-          </div>
+        {experience.length === 0 && (
+          <>
+            {/* Ghost empty state */}
+            <div className="opacity-50 pointer-events-none select-none card p-4 space-y-1 mb-4">
+              <div className="text-xs font-semibold text-indigo-500 uppercase tracking-wider">Example</div>
+              <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">Software Engineer @ Google</p>
+              <p className="text-xs text-slate-400">Jan 2022 – Dec 2023</p>
+              <ul className="mt-2 space-y-0.5 pl-3">
+                <li className="text-xs text-slate-500">• Built REST APIs handling 10M requests/day</li>
+                <li className="text-xs text-slate-500">• Reduced server costs by 40% via caching</li>
+              </ul>
+              <p className="text-[10px] text-slate-400 mt-2 italic">Add your first experience below ↓</p>
+            </div>
+          </>
         )}
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
           <SortableContext items={experience.map(e=>e.id)} strategy={verticalListSortingStrategy}>
             {experience.map((job,idx)=>(
               <SortableJobCard
                 key={job.id} job={job} jobIdx={idx}
+                isExpanded={expandedId === job.id}
+                onToggle={() => setExpandedId(expandedId === job.id ? null : job.id)}
                 updateExperience={updateExperience}
                 removeExperience={removeExperience}
                 duplicateExperience={duplicateExperience}
@@ -532,7 +593,7 @@ export default function ExperienceStep() {
             ))}
           </SortableContext>
         </DndContext>
-        <button onClick={addExperience} className="btn-secondary w-full py-3">
+        <button onClick={handleAddExperience} className="btn-secondary w-full py-3">
           <Plus className="w-4 h-4"/> Add Experience
         </button>
       </div>

@@ -48,7 +48,26 @@ export function saveVersion(
     tags: [],
     isStarred: false,
   };
-  localStorage.setItem(VERSION_PREFIX + id, JSON.stringify(version));
+  // LOGIC-07: Handle localStorage QuotaExceededError gracefully
+  try {
+    localStorage.setItem(VERSION_PREFIX + id, JSON.stringify(version));
+  } catch (e) {
+    if (e instanceof DOMException && (e.name === "QuotaExceededError" || e.name === "NS_ERROR_DOM_QUOTA_REACHED")) {
+      // Auto-prune oldest non-starred version, then retry once
+      const oldest = getAllVersions().filter((v) => !v.isStarred).at(-1);
+      if (oldest) {
+        deleteVersion(oldest.id);
+      }
+      try {
+        localStorage.setItem(VERSION_PREFIX + id, JSON.stringify(version));
+      } catch {
+        // Storage still full even after pruning — silently skip saving
+        return version;
+      }
+    } else {
+      throw e;
+    }
+  }
   const index = getIndex();
   index.unshift(id);
   setIndex(index);

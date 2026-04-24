@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { FileText, Zap, Shield, Download, ArrowRight, CheckCircle, Upload, Eye, Sparkles } from "lucide-react";
+import { TEMPLATES } from "@/types/resume";
 
 const features = [
   {
@@ -47,11 +48,8 @@ const steps = [
   { n: "03", label: "Preview & download",        desc: "Review your resume then download the PDF" },
 ];
 
-const templates = [
-  { name: "Minimal", accent: "#111111", desc: "Black & white, maximum ATS" },
-  { name: "Modern",  accent: "#4f46e5", desc: "Indigo accents, bold layout" },
-  { name: "Classic", accent: "#1e293b", desc: "Corporate, small-caps headings" },
-];
+// LOGIC-09: Use actual TEMPLATES array — show first 6 as a showcase preview
+const templates = TEMPLATES.slice(0, 6).map((t) => ({ name: t.name, accent: t.accent, desc: t.description }));
 
 export default function HomePage() {
   return (
@@ -101,7 +99,7 @@ export default function HomePage() {
       <section className="bg-slate-50 border-y border-slate-100 py-16">
         <div className="max-w-6xl mx-auto px-6">
           <p className="text-center text-xs font-semibold text-slate-400 uppercase tracking-widest mb-8">
-            3 Professional Templates
+            {TEMPLATES.length} Professional Templates
           </p>
           <div className="flex flex-wrap justify-center gap-4">
             {templates.map((t) => (

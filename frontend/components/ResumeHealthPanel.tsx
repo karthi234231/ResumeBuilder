@@ -2,10 +2,10 @@
 import { useState, useMemo } from "react";
 import { CheckCircle2, AlertTriangle, XCircle, ChevronDown, ChevronUp, Heart, Filter } from "lucide-react";
 import { checkResumeHealth, type HealthItem, type HealthResult } from "@/lib/resumeHealth";
+import type { ResumeData } from "@/types/resume";
 
 interface Props {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  resume: Record<string, any>;
+  resume: ResumeData;
   onJumpToStep?: (step: number) => void;
 }
 
