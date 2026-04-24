@@ -40,7 +40,6 @@ export const defaultResume: ResumeData = {
   certifications: [],
   achievements: [],
   customSections: [],
-  isAnonymous: false,
 };
 
 interface ResumeStore {
@@ -119,9 +118,8 @@ interface ResumeStore {
   updateCustomSection: (id: string, data: Partial<CustomSection>) => void;
   removeCustomSection: (id: string) => void;
 
-  // Photo & anonymous
+  // Photo
   setPhoto: (photo: string) => void;
-  setAnonymous: (val: boolean) => void;
 
   // Template & UI
   setTemplate: (template: TemplateId) => void;
@@ -505,9 +503,6 @@ export const useResumeStore = create<ResumeStore>()(
       // ── Photo & anonymous mode ──
       setPhoto: (photo) =>
         set((s) => ({ resume: { ...s.resume, personal: { ...s.resume.personal, photo } } })),
-
-      setAnonymous: (val) =>
-        set((s) => ({ resume: { ...s.resume, isAnonymous: val } })),
 
       // ── Template & UI ──
       setTemplate: (template) => set({ template }),

@@ -8,7 +8,6 @@ import {
   Eye,
   Clock,
   Globe,
-  EyeOff,
   Plus,
   ExternalLink,
 } from "lucide-react";
@@ -32,9 +31,6 @@ export default function ShareableResumePanel({ resumeData, senderName }: Props) 
   const [creating, setCreating] = useState(false);
   const defaultLabel = senderName ? `${senderName}'s Resume` : "My Resume";
   const [newLabel, setNewLabel] = useState(defaultLabel);
-  // MISSING-07: Sync anonymous state with the store instead of local state
-  const isAnonymous = useResumeStore((s) => s.resume.isAnonymous ?? false);
-  const setAnonymous = useResumeStore((s) => s.setAnonymous);
   const [expiry, setExpiry] = useState<"never" | "7" | "30" | "90">("never");
   const [copiedSlug, setCopiedSlug] = useState<string | null>(null);
   const [showCreate, setShowCreate] = useState(false);
@@ -57,7 +53,6 @@ export default function ShareableResumePanel({ resumeData, senderName }: Props) 
     const record = createShareLink(resumeData, {
       label: newLabel,
       expiresInDays,
-      isAnonymous,
     });
     setShares(getAllShares());
     setCreating(false);
@@ -127,49 +122,21 @@ export default function ShareableResumePanel({ resumeData, senderName }: Props) 
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="text-xs text-slate-500 dark:text-slate-400 block mb-1">
-                Expires in
-              </label>
-              <select
-                value={expiry}
-                onChange={(e) => setExpiry(e.target.value as typeof expiry)}
-                className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:text-white"
-              >
-                <option value="never">Never</option>
-                <option value="7">7 days</option>
-                <option value="30">30 days</option>
-                <option value="90">90 days</option>
-              </select>
-            </div>
-            <div>
-              <label className="text-xs text-slate-500 dark:text-slate-400 block mb-1">
-                Privacy
-              </label>
-              <button
-                onClick={() => setAnonymous(!isAnonymous)}
-                className={`w-full flex items-center gap-2 px-3 py-2 text-sm border rounded-lg transition-all ${
-                  isAnonymous
-                    ? "border-amber-400 bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-400"
-                    : "border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-600 dark:text-slate-400"
-                }`}
-              >
-                {isAnonymous ? (
-                  <EyeOff className="w-3.5 h-3.5" />
-                ) : (
-                  <Eye className="w-3.5 h-3.5" />
-                )}
-                {isAnonymous ? "Anonymous" : "Full info"}
-              </button>
-            </div>
+          <div>
+            <label className="text-xs text-slate-500 dark:text-slate-400 block mb-1">
+              Expires in
+            </label>
+            <select
+              value={expiry}
+              onChange={(e) => setExpiry(e.target.value as typeof expiry)}
+              className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:text-white"
+            >
+              <option value="never">Never</option>
+              <option value="7">7 days</option>
+              <option value="30">30 days</option>
+              <option value="90">90 days</option>
+            </select>
           </div>
-
-          {isAnonymous && (
-            <p className="text-xs text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/30 rounded-lg px-3 py-2">
-              Name and contact info will be hidden from the shared link
-            </p>
-          )}
 
           <div className="flex gap-2 pt-1">
             <button
@@ -216,11 +183,6 @@ export default function ShareableResumePanel({ resumeData, senderName }: Props) 
                     <p className="text-sm font-semibold text-slate-800 dark:text-white truncate">
                       {share.label}
                     </p>
-                    {share.isAnonymous && (
-                      <span className="flex-shrink-0 text-xs bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400 px-1.5 py-0.5 rounded-md">
-                        anon
-                      </span>
-                    )}
                   </div>
                   <p className="text-xs text-indigo-600 dark:text-indigo-400 truncate font-mono">
                     /r/{share.slug}

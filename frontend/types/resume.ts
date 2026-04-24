@@ -88,7 +88,6 @@ export interface ResumeData {
   certifications: CertificationEntry[];
   achievements: AchievementEntry[];
   customSections: CustomSection[];
-  isAnonymous?: boolean;
 }
 
 export type TemplateId =

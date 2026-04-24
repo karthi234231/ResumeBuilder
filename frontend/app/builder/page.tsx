@@ -13,20 +13,14 @@ import AchievementsStep     from "@/components/steps/AchievementsStep";
 import CustomSectionsStep   from "@/components/steps/CustomSectionsStep";
 import TemplateGate         from "@/components/TemplateGate";
 import LivePreview          from "@/components/LivePreview";
-import CompletenessScore    from "@/components/CompletenessScore";
-import ScoreBar             from "@/components/ScoreBar";
-import SectionOrderPanel    from "@/components/SectionOrderPanel";
 import ThemeToggle          from "@/components/ThemeToggle";
-import AnonymousModeBadge   from "@/components/AnonymousModeBadge";
 import BuilderSidebar       from "@/components/BuilderSidebar";
-import FeatureTabs          from "@/components/FeatureTabs";
 import { AnimatePresence, motion } from "framer-motion";
 import { TEMPLATES, TemplateId, ResumeData } from "@/types/resume";
 import {
   FileText, Upload, X, History, RefreshCcw, Download,
-  Loader2, CheckCircle2, AlertCircle, Eye, Palette, ChevronDown,
-  Undo2, Redo2, FileJson, FolderOpen, AlignJustify,
-  LayoutDashboard, Mail, Brain, Menu, ChevronLeft, ChevronRight,
+  Loader2, CheckCircle2, AlertCircle,
+  Menu, ChevronLeft, ChevronRight, Eye,
 } from "lucide-react";
 
 const API_URL_RAW    = process.env.NEXT_PUBLIC_API_URL;
@@ -235,55 +229,6 @@ function UploadModal({
   );
 }
 
-// ── Template switcher popover ─────────────────────────────────────────────────
-function TemplateSwitcher({
-  current,
-  onChange,
-}: {
-  current: TemplateId;
-  onChange: (t: TemplateId) => void;
-}) {
-  const [open, setOpen] = useState(false);
-
-  return (
-    <div className="relative">
-      <button
-        onClick={() => setOpen((o) => !o)}
-        className="btn-ghost text-xs py-1.5 px-2.5 gap-1.5 border border-slate-200 dark:border-slate-600"
-      >
-        <Palette className="w-3.5 h-3.5" />
-        Template
-        <ChevronDown className="w-3 h-3" />
-      </button>
-
-      {open && (
-        <>
-          <div className="fixed inset-0 z-30" onClick={() => setOpen(false)} />
-          <div className="absolute right-0 top-full mt-1.5 z-40 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700
-                          rounded-xl shadow-xl p-2 w-56 animate-fade-in">
-            {TEMPLATES.map((t) => (
-              <button
-                key={t.id}
-                onClick={() => { onChange(t.id); setOpen(false); }}
-                className={[
-                  "w-full text-left flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm transition-colors",
-                  current === t.id
-                    ? "bg-indigo-50 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300 font-semibold"
-                    : "hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300",
-                ].join(" ")}
-              >
-                <div className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: t.accent }} />
-                {t.name}
-                {current === t.id && <CheckCircle2 className="w-3.5 h-3.5 ml-auto text-indigo-600" />}
-              </button>
-            ))}
-          </div>
-        </>
-      )}
-    </div>
-  );
-}
-
 // ── Main builder page ─────────────────────────────────────────────────────────
 export default function BuilderPage() {
   const {
@@ -291,8 +236,11 @@ export default function BuilderPage() {
     setGenerating, setError, loadFromParsed,
     sessionRestored, dismissSessionRestore, resetAll,
     templateSelected, setTemplateSelected, setTemplate,
-    setResume, setAnonymous, setStep,
+    setResume, setStep,
   } = useResumeStore();
+
+  // Suppress unused variable warning — setTemplateSelected is used by TemplateGate internally
+  void setTemplateSelected;
 
   const { undo, redo, canUndo, canRedo } = useResumeHistory(resume, setResume);
 
@@ -324,7 +272,6 @@ export default function BuilderPage() {
   const [pdfFailCount,       setPdfFailCount]        = useState(0);
   const [retryCountdown,     setRetryCountdown]      = useState(0);
   const retryTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const [showOrderPanel,     setShowOrderPanel]      = useState(false);
   const [jsonImportStatus,   setJsonImportStatus]    = useState<"idle"|"done"|"error">("idle");
   const [stepDirection,      setStepDirection]       = useState(0); // 1 = forward, -1 = backward
   const [isOnline,           setIsOnline]            = useState(true);
@@ -621,7 +568,7 @@ export default function BuilderPage() {
     reader.readAsText(file);
   }, [loadFromParsed]);
 
-  // ── User skills for FeatureTabs ──
+  // ── User skills for sidebar ──
   const userSkills = [
     ...(resume.skills.languages ?? []),
     ...(resume.skills.frameworks ?? []),
@@ -647,155 +594,176 @@ export default function BuilderPage() {
 
   // ── Rendered JSX ─────────────────────────────────────────────────────────────
   return (
-    <div className="h-screen flex overflow-hidden bg-slate-100 dark:bg-slate-900">
+    <div className="h-screen flex flex-col overflow-hidden bg-slate-100 dark:bg-slate-900">
 
-      {/* ── Parsing overlay ── */}
-      {(uploadStatus === "parsing" || uploadStatus === "filling") && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
-          <div className="card p-8 flex flex-col items-center gap-4 animate-fade-in min-w-[260px]">
-            {uploadStatus === "parsing" ? (
-              <>
-                <Loader2 className="w-10 h-10 text-indigo-600 animate-spin" />
-                <div className="text-center">
-                  <p className="font-semibold text-slate-900 dark:text-slate-100">Analysing your resume…</p>
-                  <p className="text-sm text-slate-400 dark:text-slate-500 mt-1">Extracting your details from the file</p>
-                </div>
-              </>
-            ) : (
-              <>
-                <div className="text-center">
-                  <p className="font-semibold text-slate-900 dark:text-slate-100">Filling your resume…</p>
-                  <p className="text-sm text-slate-400 dark:text-slate-500 mt-1">Populating each section</p>
-                </div>
-                {fillStages.length > 0 && (
-                  <div className="w-full space-y-1.5">
-                    {fillStages.map((stage, i) => (
-                      <div key={i} className="flex items-center gap-2 text-sm">
-                        {stage.done ? (
-                          <svg className="w-4 h-4 text-emerald-500 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-                            <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-                          </svg>
-                        ) : (
-                          <div className="w-4 h-4 border-2 border-indigo-400 border-t-transparent rounded-full animate-spin flex-shrink-0" />
-                        )}
-                        <span className={stage.done ? "text-slate-700 dark:text-slate-300" : "text-slate-400 dark:text-slate-500"}>
-                          {stage.label}
-                          {stage.count != null && stage.count > 0 && (
-                            <span className="ml-1 text-xs text-slate-400 dark:text-slate-500">({stage.count})</span>
-                          )}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* ── Upload modal ── */}
-      {showUploadModal && (
-        <UploadModal
-          onClose={() => setShowUploadModal(false)}
-          onConfirmReplace={handleUploadFile}
-        />
-      )}
-
-      {/* ── JSON import hidden input ── */}
-      <input
-        ref={jsonInputRef}
-        type="file"
-        accept=".json"
-        className="hidden"
-        onChange={(e) => { const f = e.target.files?.[0]; if (f) handleImportJSON(f); e.target.value = ""; }}
-      />
-
-      {/* ── Mobile preview sheet ── */}
-      {showMobilePreview && (
-        <div className="lg:hidden fixed inset-0 z-50 flex flex-col bg-slate-900/80">
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Resume Preview"
-            className="flex flex-col flex-1 overflow-hidden"
+      {/* ── Topbar (unified for all screen sizes) ── */}
+      <header className="flex items-center justify-between h-12 px-4 border-b border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shrink-0 z-10">
+        {/* Left: hamburger (mobile) + logo */}
+        <div className="flex items-center gap-3">
+          <button
+            onClick={() => setShowSidebar(true)}
+            className="lg:hidden btn-ghost p-1.5"
+            aria-label="Open menu"
           >
-          <div className="flex items-center justify-between px-4 py-3 bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 shrink-0">
-            <p className="font-semibold text-slate-900 dark:text-slate-100 text-sm">Resume Preview</p>
-            <button
-              ref={mobilePreviewCloseRef}
-              onClick={() => setShowMobilePreview(false)}
-              className="btn-ghost p-1.5"
-              aria-label="Close preview"
-            >
-              <X className="w-5 h-5" />
-            </button>
-          </div>
-          <div className="flex-1 overflow-y-auto bg-slate-100 dark:bg-slate-900 p-4">
-            <LivePreview resume={resume} template={template} />
-          </div>
-          <div className="bg-white dark:bg-slate-800 border-t border-slate-200 dark:border-slate-700 p-4 shrink-0 space-y-2">
-            <button
-              onClick={() => { setShowMobilePreview(false); setTimeout(handleGenerate, 100); }}
-              disabled={isGenerating || !isOnline}
-              className="btn-success w-full"
-            >
-              {isGenerating
-                ? <><Loader2 className="w-4 h-4 animate-spin" /> Generating…</>
-                : <><Download className="w-4 h-4" /> Download PDF</>
-              }
-            </button>
-            <button
-              onClick={() => { setShowMobilePreview(false); setTimeout(handleDownloadDOCX, 100); }}
-              disabled={isDownloadingDocx || !isOnline}
-              className="btn-secondary w-full text-sm"
-            >
-              {isDownloadingDocx
-                ? <><Loader2 className="w-4 h-4 animate-spin" /> Exporting…</>
-                : <><FileText className="w-4 h-4" /> Download DOCX</>
-              }
-            </button>
-          </div>
+            <Menu className="w-5 h-5" />
+          </button>
+          <div className="flex items-center gap-2">
+            <div className="w-7 h-7 rounded-lg bg-indigo-600 flex items-center justify-center shrink-0">
+              <FileText className="w-4 h-4 text-white" />
+            </div>
+            <span className="font-bold text-slate-900 dark:text-slate-100 text-sm hidden sm:block">
+              ResumeForge
+            </span>
           </div>
         </div>
-      )}
+        {/* Right: theme toggle only */}
+        <ThemeToggle />
+      </header>
 
-      {/* ── Collapsible sidebar (desktop persistent + mobile drawer) ── */}
-      <BuilderSidebar
-        isOpen={showSidebar}
-        onClose={() => setShowSidebar(false)}
-        onImport={() => setShowUploadModal(true)}
-        onDownloadPDF={handleGenerate}
-        onDownloadDOCX={handleDownloadDOCX}
-        onExportJSON={handleExportJSON}
-        onImportJSON={() => jsonInputRef.current?.click()}
-        isGenerating={isGenerating}
-        isDownloadingDocx={isDownloadingDocx}
-      />
-
-      {/* ── Main content area ── */}
+      {/* ── Main area (sidebar + form + preview) ── */}
       <div className="flex-1 flex overflow-hidden min-w-0">
 
-        {/* ────── FORM PANEL ────── */}
-        <div className="flex-1 flex flex-col overflow-hidden bg-white dark:bg-slate-800 border-r border-slate-200 dark:border-slate-700 min-w-0">
-
-          {/* Mobile topbar */}
-          <div className="lg:hidden flex items-center justify-between h-14 px-3 border-b border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shrink-0">
-            <button
-              onClick={() => setShowSidebar(true)}
-              className="btn-ghost p-2"
-              aria-label="Open menu"
-            >
-              <Menu className="w-5 h-5" />
-            </button>
-            <div className="flex items-center gap-1.5 min-w-0">
-              <div className="w-5 h-5 rounded bg-indigo-600 flex items-center justify-center shrink-0">
-                <FileText className="w-3 h-3 text-white" />
-              </div>
-              <span className="font-semibold text-slate-900 dark:text-slate-100 text-sm truncate">
-                {STEP_NAMES[currentStep] ?? "Builder"}
-              </span>
+        {/* ── Parsing overlay ── */}
+        {(uploadStatus === "parsing" || uploadStatus === "filling") && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
+            <div className="card p-8 flex flex-col items-center gap-4 animate-fade-in min-w-[260px]">
+              {uploadStatus === "parsing" ? (
+                <>
+                  <Loader2 className="w-10 h-10 text-indigo-600 animate-spin" />
+                  <div className="text-center">
+                    <p className="font-semibold text-slate-900 dark:text-slate-100">Analysing your resume…</p>
+                    <p className="text-sm text-slate-400 dark:text-slate-500 mt-1">Extracting your details from the file</p>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="text-center">
+                    <p className="font-semibold text-slate-900 dark:text-slate-100">Filling your resume…</p>
+                    <p className="text-sm text-slate-400 dark:text-slate-500 mt-1">Populating each section</p>
+                  </div>
+                  {fillStages.length > 0 && (
+                    <div className="w-full space-y-1.5">
+                      {fillStages.map((stage, i) => (
+                        <div key={i} className="flex items-center gap-2 text-sm">
+                          {stage.done ? (
+                            <svg className="w-4 h-4 text-emerald-500 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                              <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                            </svg>
+                          ) : (
+                            <div className="w-4 h-4 border-2 border-indigo-400 border-t-transparent rounded-full animate-spin flex-shrink-0" />
+                          )}
+                          <span className={stage.done ? "text-slate-700 dark:text-slate-300" : "text-slate-400 dark:text-slate-500"}>
+                            {stage.label}
+                            {stage.count != null && stage.count > 0 && (
+                              <span className="ml-1 text-xs text-slate-400 dark:text-slate-500">({stage.count})</span>
+                            )}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </>
+              )}
             </div>
+          </div>
+        )}
+
+        {/* ── Upload modal ── */}
+        {showUploadModal && (
+          <UploadModal
+            onClose={() => setShowUploadModal(false)}
+            onConfirmReplace={handleUploadFile}
+          />
+        )}
+
+        {/* ── JSON import hidden input ── */}
+        <input
+          ref={jsonInputRef}
+          type="file"
+          accept=".json"
+          className="hidden"
+          onChange={(e) => { const f = e.target.files?.[0]; if (f) handleImportJSON(f); e.target.value = ""; }}
+        />
+
+        {/* ── Mobile preview sheet ── */}
+        {showMobilePreview && (
+          <div className="lg:hidden fixed inset-0 z-50 flex flex-col bg-slate-900/80">
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label="Resume Preview"
+              className="flex flex-col flex-1 overflow-hidden"
+            >
+              <div className="flex items-center justify-between px-4 py-3 bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 shrink-0">
+                <p className="font-semibold text-slate-900 dark:text-slate-100 text-sm">Resume Preview</p>
+                <button
+                  ref={mobilePreviewCloseRef}
+                  onClick={() => setShowMobilePreview(false)}
+                  className="btn-ghost p-1.5"
+                  aria-label="Close preview"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+              <div className="flex-1 overflow-y-auto bg-slate-100 dark:bg-slate-900 p-4">
+                <LivePreview resume={resume} template={template} />
+              </div>
+              <div className="bg-white dark:bg-slate-800 border-t border-slate-200 dark:border-slate-700 p-4 shrink-0 space-y-2">
+                <button
+                  onClick={() => { setShowMobilePreview(false); setTimeout(handleGenerate, 100); }}
+                  disabled={isGenerating || !isOnline}
+                  className="btn-success w-full"
+                >
+                  {isGenerating
+                    ? <><Loader2 className="w-4 h-4 animate-spin" /> Generating…</>
+                    : <><Download className="w-4 h-4" /> Download PDF</>
+                  }
+                </button>
+                <button
+                  onClick={() => { setShowMobilePreview(false); setTimeout(handleDownloadDOCX, 100); }}
+                  disabled={isDownloadingDocx || !isOnline}
+                  className="btn-secondary w-full text-sm"
+                >
+                  {isDownloadingDocx
+                    ? <><Loader2 className="w-4 h-4 animate-spin" /> Exporting…</>
+                    : <><FileText className="w-4 h-4" /> Download DOCX</>
+                  }
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ── Collapsible sidebar (desktop persistent + mobile drawer) ── */}
+        <BuilderSidebar
+          isOpen={showSidebar}
+          onClose={() => setShowSidebar(false)}
+          onImport={() => setShowUploadModal(true)}
+          onDownloadPDF={handleGenerate}
+          onDownloadDOCX={handleDownloadDOCX}
+          onExportJSON={handleExportJSON}
+          onImportJSON={() => jsonInputRef.current?.click()}
+          isGenerating={isGenerating}
+          isDownloadingDocx={isDownloadingDocx}
+          isOnline={isOnline}
+          canUndo={canUndo}
+          canRedo={canRedo}
+          onUndo={undo}
+          onRedo={redo}
+          resume={resume}
+          userSkills={userSkills}
+          senderName={resume.personal?.name}
+          onJumpToStep={navigateToStep}
+        />
+
+        {/* ────── FORM PANEL ────── */}
+        <div className="flex-1 flex flex-col overflow-hidden bg-white dark:bg-slate-800 min-w-0">
+
+          {/* Mobile topbar step name */}
+          <div className="lg:hidden flex items-center justify-between h-10 px-3 border-b border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shrink-0">
+            <span className="font-semibold text-slate-900 dark:text-slate-100 text-xs truncate">
+              {STEP_NAMES[currentStep] ?? "Builder"}
+            </span>
             <button
               onClick={handleGenerate}
               disabled={isGenerating}
@@ -807,122 +775,6 @@ export default function BuilderPage() {
               }
             </button>
           </div>
-
-          {/* Desktop utility bar */}
-          <div className="hidden lg:flex items-center justify-between h-11 px-3 border-b border-slate-100 dark:border-slate-700 bg-white dark:bg-slate-800 shrink-0">
-            {/* MISSING-02/03: These routes don't exist yet — use disabled buttons to prevent 404s */}
-            <nav className="flex items-center gap-0.5">
-              <button
-                title="Dashboard — coming soon"
-                className="btn-ghost text-xs py-1.5 px-2 gap-1 opacity-50 cursor-not-allowed"
-                disabled
-              >
-                <LayoutDashboard className="w-3.5 h-3.5" />
-                <span className="hidden xl:inline">Dashboard</span>
-              </button>
-              <button
-                title="Cover Letter — coming soon"
-                className="btn-ghost text-xs py-1.5 px-2 gap-1 opacity-50 cursor-not-allowed"
-                disabled
-              >
-                <Mail className="w-3.5 h-3.5" />
-                <span className="hidden xl:inline">Cover Letter</span>
-              </button>
-              <button
-                title="Interview Prep — coming soon"
-                className="btn-ghost text-xs py-1.5 px-2 gap-1 opacity-50 cursor-not-allowed"
-                disabled
-              >
-                <Brain className="w-3.5 h-3.5" />
-                <span className="hidden xl:inline">Interview</span>
-              </button>
-            </nav>
-            <div className="flex items-center gap-1">
-              <button
-                onClick={undo}
-                disabled={!canUndo}
-                className="btn-ghost text-xs py-1.5 px-2 disabled:opacity-30 disabled:cursor-not-allowed"
-                title="Undo (Ctrl+Z)"
-                aria-label="Undo"
-              >
-                <Undo2 className="w-3.5 h-3.5" />
-              </button>
-              <button
-                onClick={redo}
-                disabled={!canRedo}
-                className="btn-ghost text-xs py-1.5 px-2 disabled:opacity-30 disabled:cursor-not-allowed"
-                title="Redo (Ctrl+Y)"
-                aria-label="Redo"
-              >
-                <Redo2 className="w-3.5 h-3.5" />
-              </button>
-              <button
-                onClick={handleExportJSON}
-                className="btn-ghost text-xs py-1.5 px-2"
-                title="Export as JSON backup"
-                aria-label="Export JSON backup"
-              >
-                <FileJson className="w-3.5 h-3.5" />
-              </button>
-              <button
-                onClick={() => jsonInputRef.current?.click()}
-                className="btn-ghost text-xs py-1.5 px-2"
-                title="Import JSON backup"
-                aria-label="Import JSON backup"
-              >
-                <FolderOpen className="w-3.5 h-3.5" />
-              </button>
-              <AnonymousModeBadge
-                isAnonymous={resume.isAnonymous ?? false}
-                onToggle={() => setAnonymous(!(resume.isAnonymous ?? false))}
-              />
-              <ThemeToggle />
-              {!isOnline && (
-                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400 border border-red-200 dark:border-red-700">
-                  Offline
-                </span>
-              )}
-            </div>
-          </div>
-
-          {/* Desktop step stepper */}
-          <div className="hidden lg:flex items-center gap-0 border-b border-slate-100 dark:border-slate-700 bg-white dark:bg-slate-800 overflow-x-auto scrollbar-none shrink-0">
-            {Object.entries(STEP_NAMES).map(([idStr, name]) => {
-              const id = Number(idStr);
-              const isActive = id === currentStep;
-              const isCompleted = id < currentStep;
-              return (
-                <button
-                  key={id}
-                  onClick={() => navigateToStep(id)}
-                  aria-current={isActive ? "step" : undefined}
-                  className={[
-                    "flex items-center gap-1.5 px-3 py-2 text-xs font-medium whitespace-nowrap border-b-2 transition-all duration-150 shrink-0",
-                    isActive
-                      ? "border-indigo-600 text-indigo-600 dark:text-indigo-400 bg-indigo-50/50 dark:bg-indigo-900/20"
-                      : isCompleted
-                      ? "border-transparent text-emerald-600 dark:text-emerald-400 hover:bg-slate-50 dark:hover:bg-slate-700/50"
-                      : "border-transparent text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700/50",
-                  ].join(" ")}
-                >
-                  {isCompleted ? (
-                    <CheckCircle2 className="w-3 h-3 shrink-0" />
-                  ) : isActive ? (
-                    <span className="w-3 h-3 rounded-full bg-indigo-600 dark:bg-indigo-400 shrink-0" />
-                  ) : (
-                    <span className="w-3 h-3 rounded-full border border-slate-300 dark:border-slate-600 shrink-0" />
-                  )}
-                  {name}
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Live score bar */}
-          <ScoreBar />
-
-          {/* Completeness score */}
-          <CompletenessScore />
 
           {/* Banners */}
           <div className="px-4 pt-2 space-y-2 shrink-0">
@@ -1058,7 +910,7 @@ export default function BuilderPage() {
                   <p className="text-xs text-red-600 dark:text-red-400 mt-0.5">{error}</p>
                   {pdfFailCount >= 2 && (
                     <p className="text-xs text-red-500 dark:text-red-400 mt-1">
-                      Having trouble? Use the <strong>Export</strong> tab in the preview panel as an ATS-safe alternative.
+                      Having trouble? Use the <strong>Export</strong> panel in the sidebar as an ATS-safe alternative.
                     </p>
                   )}
                 </div>
@@ -1088,7 +940,7 @@ export default function BuilderPage() {
                   </p>
                   {pdfFailCount >= 2 && (
                     <p className="text-xs text-amber-600 dark:text-amber-400 mt-1">
-                      Still failing? Try the <strong>Export</strong> tab in the preview panel as a fallback.
+                      Still failing? Try the <strong>Export</strong> panel in the sidebar as a fallback.
                     </p>
                   )}
                 </div>
@@ -1113,12 +965,11 @@ export default function BuilderPage() {
           </div>
 
           {/* Scrollable form content */}
-          {/* prefers-reduced-motion is handled by Framer Motion automatically */}
-          <div className="flex-1 overflow-y-auto px-4 pb-6">
+          <div className="flex-1 overflow-y-auto px-4 pb-6 pt-4">
             <AnimatePresence mode="wait" initial={false}>
               <motion.div
                 key={currentStep}
-                className="py-4"
+                className="py-0"
                 initial={{ x: stepDirection * 30, opacity: 0 }}
                 animate={{ x: 0, opacity: 1 }}
                 exit={{ x: stepDirection * -30, opacity: 0 }}
@@ -1193,81 +1044,10 @@ export default function BuilderPage() {
           </div>
         </div>
 
-        {/* ────── RIGHT: Live preview + feature tabs ────── */}
+        {/* ────── RIGHT: Live preview — full height, no header ────── */}
         <div className="hidden lg:flex flex-col w-[50vw] shrink-0 bg-slate-50 dark:bg-slate-900 overflow-hidden">
-
-          {/* Preview panel header */}
-          <div className="flex items-center justify-between px-4 py-2.5 border-b border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shrink-0">
-            <div className="flex items-center gap-2">
-              <div
-                className="w-3 h-3 rounded-full"
-                style={{ backgroundColor: TEMPLATES.find((t) => t.id === template)?.accent ?? "#4f46e5" }}
-              />
-              <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                {TEMPLATES.find((t) => t.id === template)?.name} Template
-              </span>
-              <span className="text-[10px] text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/30 px-1.5 py-0.5 rounded-full font-semibold">
-                Live
-              </span>
-            </div>
-
-            <div className="flex items-center gap-1.5">
-              {/* Section order */}
-              <div className="relative">
-                <button
-                  onClick={() => setShowOrderPanel((v) => !v)}
-                  className={`btn-ghost text-xs py-1.5 px-2.5 gap-1.5 border ${
-                    showOrderPanel
-                      ? "border-indigo-300 dark:border-indigo-600 bg-indigo-50 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300"
-                      : "border-slate-200 dark:border-slate-600"
-                  }`}
-                  title="Reorder sections"
-                >
-                  <AlignJustify className="w-3.5 h-3.5" />
-                  Order
-                </button>
-                {showOrderPanel && (
-                  <>
-                    <div className="fixed inset-0 z-30" onClick={() => setShowOrderPanel(false)} />
-                    <div className="relative z-40">
-                      <SectionOrderPanel onClose={() => setShowOrderPanel(false)} />
-                    </div>
-                  </>
-                )}
-              </div>
-
-              <TemplateSwitcher
-                current={template}
-                onChange={(t) => setTemplate(t as TemplateId)}
-              />
-
-              <button
-                onClick={handleGenerate}
-                disabled={isGenerating || !isOnline}
-                className="btn-success text-xs py-1.5 px-3 gap-1.5 shrink-0"
-                title={!isOnline ? "Offline — cannot generate PDF" : "Download PDF"}
-              >
-                {isGenerating
-                  ? <><Loader2 className="w-3.5 h-3.5 animate-spin" /> Generating…</>
-                  : <><Download className="w-3.5 h-3.5" /> Download PDF</>
-                }
-              </button>
-            </div>
-          </div>
-
-          {/* Scrollable: preview + feature tabs */}
-          <div className="flex-1 overflow-y-auto scrollbar-none">
-            <div className="p-4">
-              <LivePreview resume={resume} template={template} />
-            </div>
-            <div className="px-4 pb-4">
-              <FeatureTabs
-                resume={resume}
-                onJumpToStep={(step) => setStep(step)}
-                senderName={resume.personal.name}
-                userSkills={userSkills}
-              />
-            </div>
+          <div className="flex-1 overflow-y-auto scrollbar-none p-4">
+            <LivePreview resume={resume} template={template as TemplateId} />
           </div>
         </div>
 
