@@ -8,7 +8,9 @@
       "Bash(echo \"exit:$?\")",
       "Bash(echo \"EXIT:$?\")",
       "Bash(grep -v \"^$\")",
-      "Bash(ls \"C:/Users/2395568/OneDrive - Cognizant/Documents/GitHub/ResumeBuilder/\"*.md)"
+      "Bash(ls \"C:/Users/2395568/OneDrive - Cognizant/Documents/GitHub/ResumeBuilder/\"*.md)",
+      "Bash(echo \"EXIT_CODE:$?\")",
+      "Bash(node -e ':*)"
     ]
   }
 }
