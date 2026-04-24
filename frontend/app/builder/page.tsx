@@ -1,7 +1,6 @@
 "use client";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useResumeStore } from "@/store/resumeStore";
-import StepIndicator        from "@/components/StepIndicator";
 import FormNavigation       from "@/components/FormNavigation";
 import PersonalStep         from "@/components/steps/PersonalStep";
 import SummaryStep          from "@/components/steps/SummaryStep";
@@ -10,27 +9,23 @@ import EducationStep        from "@/components/steps/EducationStep";
 import SkillsStep           from "@/components/steps/SkillsStep";
 import ProjectsStep         from "@/components/steps/ProjectsStep";
 import CertificationsStep   from "@/components/steps/CertificationsStep";
-import AchievementsStep    from "@/components/steps/AchievementsStep";
-import CustomSectionsStep  from "@/components/steps/CustomSectionsStep";
+import AchievementsStep     from "@/components/steps/AchievementsStep";
+import CustomSectionsStep   from "@/components/steps/CustomSectionsStep";
 import TemplateGate         from "@/components/TemplateGate";
 import LivePreview          from "@/components/LivePreview";
-import ATSScorecard         from "@/components/ATSScorecard";
 import CompletenessScore    from "@/components/CompletenessScore";
 import SectionOrderPanel    from "@/components/SectionOrderPanel";
 import ThemeToggle          from "@/components/ThemeToggle";
-import ResumeHealthPanel    from "@/components/ResumeHealthPanel";
-import JDAnalysisPanel      from "@/components/JDAnalysisPanel";
-import PlainTextExportPanel from "@/components/PlainTextExportPanel";
-import SkillsGapAnalyzer    from "@/components/SkillsGapAnalyzer";
-import ShareableResumePanel from "@/components/ShareableResumePanel";
 import AnonymousModeBadge   from "@/components/AnonymousModeBadge";
+import BuilderSidebar       from "@/components/BuilderSidebar";
+import FeatureTabs          from "@/components/FeatureTabs";
 import { TEMPLATES, TemplateId, ResumeData } from "@/types/resume";
 import Link from "next/link";
 import {
   FileText, Upload, X, History, RefreshCcw, Download,
   Loader2, CheckCircle2, AlertCircle, Eye, Palette, ChevronDown,
   Undo2, Redo2, FileJson, FolderOpen, AlignJustify,
-  LayoutDashboard, Mail, Brain, Link2,
+  LayoutDashboard, Mail, Brain, Menu,
 } from "lucide-react";
 
 const API_URL_RAW    = process.env.NEXT_PUBLIC_API_URL;
@@ -50,6 +45,11 @@ const STEP_MAP: Record<number, JSX.Element> = {
   7: <CertificationsStep />,
   8: <AchievementsStep />,
   9: <CustomSectionsStep />,
+};
+
+const STEP_NAMES: Record<number, string> = {
+  1: "Personal", 2: "Summary", 3: "Experience", 4: "Education",
+  5: "Skills",   6: "Projects", 7: "Certifications", 8: "Achievements", 9: "Custom",
 };
 
 // ── Custom undo/redo hook ────────────────────────────────────────────────────
@@ -199,7 +199,7 @@ function TemplateSwitcher({
     <div className="relative">
       <button
         onClick={() => setOpen((o) => !o)}
-        className="btn-ghost text-xs py-1.5 px-2.5 gap-1.5 border border-slate-200"
+        className="btn-ghost text-xs py-1.5 px-2.5 gap-1.5 border border-slate-200 dark:border-slate-600"
       >
         <Palette className="w-3.5 h-3.5" />
         Template
@@ -241,7 +241,7 @@ export default function BuilderPage() {
     setGenerating, setError, loadFromParsed,
     sessionRestored, dismissSessionRestore, resetAll,
     templateSelected, setTemplateSelected, setTemplate,
-    setResume, setAnonymous, styles, setStep,
+    setResume, setAnonymous, setStep,
   } = useResumeStore();
 
   const { undo, redo, canUndo, canRedo } = useResumeHistory(resume, setResume);
@@ -263,18 +263,19 @@ export default function BuilderPage() {
     return () => window.removeEventListener("keydown", handler);
   }, [undo, redo]);
 
-  const [showUploadModal,    setShowUploadModal]   = useState(false);
-  const [showMobilePreview,  setShowMobilePreview]  = useState(false);
-  const [uploadStatus,       setUploadStatus]       = useState<"idle"|"parsing"|"filling"|"done"|"error">("idle");
-  const [uploadError,        setUploadError]        = useState("");
-  const [fillStages,         setFillStages]         = useState<{label: string; count?: number; done: boolean}[]>([]);
-  const [parseConfidence,    setParseConfidence]    = useState<number | null>(null);
-  const [retryCount,         setRetryCount]         = useState(0);
-  const [pdfFailCount,       setPdfFailCount]       = useState(0);
-  const [retryCountdown,     setRetryCountdown]     = useState(0);
+  const [showSidebar,        setShowSidebar]        = useState(false);
+  const [showUploadModal,    setShowUploadModal]     = useState(false);
+  const [showMobilePreview,  setShowMobilePreview]   = useState(false);
+  const [uploadStatus,       setUploadStatus]        = useState<"idle"|"parsing"|"filling"|"done"|"error">("idle");
+  const [uploadError,        setUploadError]         = useState("");
+  const [fillStages,         setFillStages]          = useState<{label: string; count?: number; done: boolean}[]>([]);
+  const [parseConfidence,    setParseConfidence]     = useState<number | null>(null);
+  const [retryCount,         setRetryCount]          = useState(0);
+  const [pdfFailCount,       setPdfFailCount]        = useState(0);
+  const [retryCountdown,     setRetryCountdown]      = useState(0);
   const retryTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const [showOrderPanel,     setShowOrderPanel]     = useState(false);
-  const [jsonImportStatus,   setJsonImportStatus]   = useState<"idle"|"done"|"error">("idle");
+  const [showOrderPanel,     setShowOrderPanel]      = useState(false);
+  const [jsonImportStatus,   setJsonImportStatus]    = useState<"idle"|"done"|"error">("idle");
 
   const jsonInputRef = useRef<HTMLInputElement>(null);
 
@@ -306,11 +307,9 @@ export default function BuilderPage() {
       return typeof v === "string" ? v.length > 0 : false;
     });
 
-    // Show stages list before any fill
     setFillStages(stages.map(s => ({ label: s.label, count: s.count, done: false })));
     setUploadStatus("filling");
 
-    // Tick each stage
     for (let i = 0; i < stages.length; i++) {
       await delay(i === 0 ? 150 : 200);
       setFillStages(prev => prev.map((s, idx) => idx === i ? { ...s, done: true } : s));
@@ -318,7 +317,6 @@ export default function BuilderPage() {
 
     await delay(200);
 
-    // Extract confidence before loading (remove _confidence from data passed to store)
     const { _confidence, ...resumeData } = data as Record<string, unknown>;
     if (_confidence && typeof (_confidence as Record<string, number>).overall === "number") {
       setParseConfidence(Math.round((_confidence as Record<string, number>).overall * 100));
@@ -370,13 +368,11 @@ export default function BuilderPage() {
 
   // ── PDF download handler ──
   const handleGenerate = useCallback(async () => {
-    // Clear any running retry countdown
     if (retryTimerRef.current) { clearInterval(retryTimerRef.current); retryTimerRef.current = null; }
     setRetryCountdown(0);
     setError(null);
     setGenerating(true);
 
-    // If API_URL is not configured in the hosted build, give a helpful message immediately
     if (!API_CONFIGURED && typeof window !== "undefined" && !window.location.hostname.includes("localhost")) {
       setGenerating(false);
       setError("__no_backend__");
@@ -415,7 +411,6 @@ export default function BuilderPage() {
       setPdfFailCount(newFailCount);
       if (isTimeout) {
         setError("__timeout__");
-        // Auto-retry after 3 s with visible countdown
         setRetryCount((r) => r + 1);
         startRetryCountdown(3, () => {
           setError(null);
@@ -489,7 +484,6 @@ export default function BuilderPage() {
           if (parsed.sectionOrder)  useResumeStore.setState({ sectionOrder: parsed.sectionOrder });
           if (parsed.styles)        useResumeStore.setState({ styles:       parsed.styles });
         } else {
-          // Maybe the JSON IS the resume data directly
           loadFromParsed(parsed);
         }
         setJsonImportStatus("done");
@@ -501,6 +495,15 @@ export default function BuilderPage() {
     };
     reader.readAsText(file);
   }, [loadFromParsed]);
+
+  // ── User skills for FeatureTabs ──
+  const userSkills = [
+    ...(resume.skills.languages ?? []),
+    ...(resume.skills.frameworks ?? []),
+    ...(resume.skills.tools ?? []),
+    ...(resume.skills.databases ?? []),
+    ...(resume.skills.cloud ?? []),
+  ];
 
   // ── Template gate ──
   if (!templateSelected) {
@@ -517,9 +520,9 @@ export default function BuilderPage() {
     );
   }
 
-  // ─────────────────────────────────────────────────────────────────────────
+  // ── Rendered JSX ─────────────────────────────────────────────────────────────
   return (
-    <div className="h-screen flex flex-col overflow-hidden bg-slate-100 dark:bg-slate-900">
+    <div className="h-screen flex overflow-hidden bg-slate-100 dark:bg-slate-900">
 
       {/* ── Parsing overlay ── */}
       {(uploadStatus === "parsing" || uploadStatus === "filling") && (
@@ -585,7 +588,7 @@ export default function BuilderPage() {
 
       {/* ── Mobile preview sheet ── */}
       {showMobilePreview && (
-        <div className="lg:hidden fixed inset-0 z-50 flex flex-col bg-slate-900/80">
+        <div className="xl:hidden fixed inset-0 z-50 flex flex-col bg-slate-900/80">
           <div className="flex items-center justify-between px-4 py-3 bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 shrink-0">
             <p className="font-semibold text-slate-900 dark:text-slate-100 text-sm">Resume Preview</p>
             <button onClick={() => setShowMobilePreview(false)} className="btn-ghost p-1.5">
@@ -597,11 +600,7 @@ export default function BuilderPage() {
           </div>
           <div className="bg-white dark:bg-slate-800 border-t border-slate-200 dark:border-slate-700 p-4 shrink-0 space-y-2">
             <button
-              onClick={() => {
-                setShowMobilePreview(false);
-                // Small delay so the modal animates out before the download starts
-                setTimeout(handleGenerate, 100);
-              }}
+              onClick={() => { setShowMobilePreview(false); setTimeout(handleGenerate, 100); }}
               disabled={isGenerating}
               className="btn-success w-full"
             >
@@ -624,136 +623,114 @@ export default function BuilderPage() {
         </div>
       )}
 
-      {/* ── Sticky header ── */}
-      <header className="h-14 shrink-0 bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 px-4
-                         flex items-center justify-between gap-4 z-20">
-        <div className="flex items-center gap-3 shrink-0">
-          <Link href="/" className="flex items-center gap-2">
-            <div className="w-7 h-7 rounded-lg bg-indigo-600 flex items-center justify-center shadow-sm">
-              <FileText className="w-4 h-4 text-white" />
+      {/* ── Collapsible sidebar (desktop persistent + mobile drawer) ── */}
+      <BuilderSidebar
+        isOpen={showSidebar}
+        onClose={() => setShowSidebar(false)}
+        onImport={() => setShowUploadModal(true)}
+        onDownloadPDF={handleGenerate}
+        onDownloadDOCX={handleDownloadDOCX}
+        onExportJSON={handleExportJSON}
+        onImportJSON={() => jsonInputRef.current?.click()}
+        isGenerating={isGenerating}
+        isDownloadingDocx={isDownloadingDocx}
+      />
+
+      {/* ── Main content area ── */}
+      <div className="flex-1 flex overflow-hidden min-w-0">
+
+        {/* ────── FORM PANEL ────── */}
+        <div className="flex-1 flex flex-col overflow-hidden bg-white dark:bg-slate-800 border-r border-slate-200 dark:border-slate-700 min-w-0">
+
+          {/* Mobile topbar */}
+          <div className="lg:hidden flex items-center justify-between h-14 px-3 border-b border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shrink-0">
+            <button
+              onClick={() => setShowSidebar(true)}
+              className="btn-ghost p-2"
+              aria-label="Open menu"
+            >
+              <Menu className="w-5 h-5" />
+            </button>
+            <div className="flex items-center gap-1.5 min-w-0">
+              <div className="w-5 h-5 rounded bg-indigo-600 flex items-center justify-center shrink-0">
+                <FileText className="w-3 h-3 text-white" />
+              </div>
+              <span className="font-semibold text-slate-900 dark:text-slate-100 text-sm truncate">
+                {STEP_NAMES[currentStep] ?? "Builder"}
+              </span>
             </div>
-            <span className="font-bold text-slate-900 dark:text-slate-100 text-base hidden sm:block">ResumeForge</span>
-          </Link>
+            <button
+              onClick={handleGenerate}
+              disabled={isGenerating}
+              className="btn-success text-xs py-1.5 px-3 gap-1 shrink-0"
+            >
+              {isGenerating
+                ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                : <><Download className="w-3 h-3" /> PDF</>
+              }
+            </button>
+          </div>
 
-          {/* Nav links */}
-          <nav className="hidden md:flex items-center gap-0.5">
-            <Link href="/dashboard" className="btn-ghost text-xs py-1.5 px-2.5 gap-1.5">
-              <LayoutDashboard className="w-3.5 h-3.5" />
-              <span className="hidden lg:inline">Dashboard</span>
-            </Link>
-            <Link href="/cover-letter" className="btn-ghost text-xs py-1.5 px-2.5 gap-1.5">
-              <Mail className="w-3.5 h-3.5" />
-              <span className="hidden lg:inline">Cover Letter</span>
-            </Link>
-            <Link href="/interview-prep" className="btn-ghost text-xs py-1.5 px-2.5 gap-1.5">
-              <Brain className="w-3.5 h-3.5" />
-              <span className="hidden lg:inline">Interview</span>
-            </Link>
-          </nav>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <ThemeToggle />
-
-          {/* Undo / Redo */}
-          <button
-            onClick={undo}
-            disabled={!canUndo}
-            className="btn-ghost text-xs py-1.5 px-2 hidden sm:inline-flex gap-1
-                       disabled:opacity-30 disabled:cursor-not-allowed"
-            title="Undo (Ctrl+Z)"
-          >
-            <Undo2 className="w-3.5 h-3.5" />
-          </button>
-          <button
-            onClick={redo}
-            disabled={!canRedo}
-            className="btn-ghost text-xs py-1.5 px-2 hidden sm:inline-flex gap-1
-                       disabled:opacity-30 disabled:cursor-not-allowed"
-            title="Redo (Ctrl+Y)"
-          >
-            <Redo2 className="w-3.5 h-3.5" />
-          </button>
-
-          {/* JSON export/import */}
-          <button
-            onClick={handleExportJSON}
-            className="btn-ghost text-xs py-1.5 px-2 hidden sm:inline-flex gap-1"
-            title="Export as JSON backup"
-          >
-            <FileJson className="w-3.5 h-3.5" />
-          </button>
-          <button
-            onClick={() => jsonInputRef.current?.click()}
-            className="btn-ghost text-xs py-1.5 px-2 hidden sm:inline-flex gap-1"
-            title="Import JSON backup"
-          >
-            <FolderOpen className="w-3.5 h-3.5" />
-          </button>
-
-          <AnonymousModeBadge
-            isAnonymous={resume.isAnonymous ?? false}
-            onToggle={() => setAnonymous(!(resume.isAnonymous ?? false))}
-          />
-
-          {/* Mobile: preview trigger */}
-          <button
-            onClick={() => setShowMobilePreview(true)}
-            className="lg:hidden btn-ghost text-xs py-2 px-3"
-          >
-            <Eye className="w-4 h-4" />
-            <span className="hidden xs:inline">Preview</span>
-          </button>
-
-          <button
-            onClick={() => setShowUploadModal(true)}
-            className="btn-secondary text-xs sm:text-sm py-2 px-3 sm:px-4"
-          >
-            <Upload className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Import Resume</span>
-          </button>
-
-          <button
-            onClick={handleGenerate}
-            disabled={isGenerating}
-            className="btn-success text-xs sm:text-sm py-2 px-3 sm:px-4"
-          >
-            {isGenerating
-              ? <><Loader2 className="w-4 h-4 animate-spin" /> <span className="hidden sm:inline">Generating…</span></>
-              : <><Download className="w-4 h-4" /> <span className="hidden sm:inline">Download PDF</span><span className="sm:hidden">PDF</span></>
-            }
-          </button>
-
-          <button
-            onClick={handleDownloadDOCX}
-            disabled={isDownloadingDocx}
-            title="Download as Word document (.docx)"
-            className="btn-secondary text-xs sm:text-sm py-2 px-3 sm:px-4 hidden sm:inline-flex"
-          >
-            {isDownloadingDocx
-              ? <><Loader2 className="w-4 h-4 animate-spin" /> <span className="hidden md:inline">Exporting…</span></>
-              : <><FileText className="w-4 h-4" /> DOCX</>
-            }
-          </button>
-        </div>
-      </header>
-
-      {/* ── Two-panel body ── */}
-      <div className="flex-1 overflow-hidden grid grid-cols-1 lg:grid-cols-[45%_55%]">
-
-        {/* ────── LEFT: Form panel ────── */}
-        <div className="flex flex-col overflow-hidden border-r border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800">
-
-          {/* Step indicator */}
-          <div className="px-4 pt-4 pb-3 border-b border-slate-100 dark:border-slate-700 shrink-0">
-            <StepIndicator />
+          {/* Desktop utility bar */}
+          <div className="hidden lg:flex items-center justify-between h-11 px-3 border-b border-slate-100 dark:border-slate-700 bg-white dark:bg-slate-800 shrink-0">
+            <nav className="flex items-center gap-0.5">
+              <Link href="/dashboard" className="btn-ghost text-xs py-1.5 px-2 gap-1">
+                <LayoutDashboard className="w-3.5 h-3.5" />
+                <span className="hidden xl:inline">Dashboard</span>
+              </Link>
+              <Link href="/cover-letter" className="btn-ghost text-xs py-1.5 px-2 gap-1">
+                <Mail className="w-3.5 h-3.5" />
+                <span className="hidden xl:inline">Cover Letter</span>
+              </Link>
+              <Link href="/interview-prep" className="btn-ghost text-xs py-1.5 px-2 gap-1">
+                <Brain className="w-3.5 h-3.5" />
+                <span className="hidden xl:inline">Interview</span>
+              </Link>
+            </nav>
+            <div className="flex items-center gap-1">
+              <button
+                onClick={undo}
+                disabled={!canUndo}
+                className="btn-ghost text-xs py-1.5 px-2 disabled:opacity-30 disabled:cursor-not-allowed"
+                title="Undo (Ctrl+Z)"
+              >
+                <Undo2 className="w-3.5 h-3.5" />
+              </button>
+              <button
+                onClick={redo}
+                disabled={!canRedo}
+                className="btn-ghost text-xs py-1.5 px-2 disabled:opacity-30 disabled:cursor-not-allowed"
+                title="Redo (Ctrl+Y)"
+              >
+                <Redo2 className="w-3.5 h-3.5" />
+              </button>
+              <button
+                onClick={handleExportJSON}
+                className="btn-ghost text-xs py-1.5 px-2"
+                title="Export as JSON backup"
+              >
+                <FileJson className="w-3.5 h-3.5" />
+              </button>
+              <button
+                onClick={() => jsonInputRef.current?.click()}
+                className="btn-ghost text-xs py-1.5 px-2"
+                title="Import JSON backup"
+              >
+                <FolderOpen className="w-3.5 h-3.5" />
+              </button>
+              <AnonymousModeBadge
+                isAnonymous={resume.isAnonymous ?? false}
+                onToggle={() => setAnonymous(!(resume.isAnonymous ?? false))}
+              />
+              <ThemeToggle />
+            </div>
           </div>
 
           {/* Completeness score */}
           <CompletenessScore />
 
           {/* Banners */}
-          <div className="px-4 pt-3 space-y-2 shrink-0">
+          <div className="px-4 pt-2 space-y-2 shrink-0">
             {sessionRestored && (
               <div className="flex items-center justify-between gap-3 rounded-xl border border-indigo-200
                               dark:border-indigo-700 bg-indigo-50 dark:bg-indigo-900/30 px-3 py-2.5 animate-slide-down">
@@ -881,8 +858,7 @@ export default function BuilderPage() {
                   <p className="text-xs text-red-600 dark:text-red-400 mt-0.5">{error}</p>
                   {pdfFailCount >= 2 && (
                     <p className="text-xs text-red-500 dark:text-red-400 mt-1">
-                      Having trouble? Use the{" "}
-                      <strong>Plain Text Export</strong> panel below the preview as an ATS-safe alternative.
+                      Having trouble? Use the <strong>Export</strong> tab in the preview panel as an ATS-safe alternative.
                     </p>
                   )}
                 </div>
@@ -911,7 +887,7 @@ export default function BuilderPage() {
                   </p>
                   {pdfFailCount >= 2 && (
                     <p className="text-xs text-amber-600 dark:text-amber-400 mt-1">
-                      Still failing? Try the <strong>Plain Text Export</strong> in the preview panel below as a fallback.
+                      Still failing? Try the <strong>Export</strong> tab in the preview panel as a fallback.
                     </p>
                   )}
                 </div>
@@ -947,8 +923,8 @@ export default function BuilderPage() {
           </div>
         </div>
 
-        {/* ────── RIGHT: Live preview panel (desktop only) ────── */}
-        <div className="hidden lg:flex flex-col overflow-hidden bg-slate-50 dark:bg-slate-900">
+        {/* ────── RIGHT: Live preview + feature tabs (xl desktop only) ────── */}
+        <div className="hidden xl:flex flex-col w-[420px] bg-slate-50 dark:bg-slate-900 overflow-hidden shrink-0">
 
           {/* Preview panel header */}
           <div className="flex items-center justify-between px-4 py-2.5 border-b border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shrink-0">
@@ -969,7 +945,7 @@ export default function BuilderPage() {
               {/* Section order */}
               <div className="relative">
                 <button
-                  onClick={() => { setShowOrderPanel((v) => !v); }}
+                  onClick={() => setShowOrderPanel((v) => !v)}
                   className={`btn-ghost text-xs py-1.5 px-2.5 gap-1.5 border ${
                     showOrderPanel
                       ? "border-indigo-300 dark:border-indigo-600 bg-indigo-50 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300"
@@ -995,7 +971,6 @@ export default function BuilderPage() {
                 onChange={(t) => setTemplate(t as TemplateId)}
               />
 
-              {/* Preview panel download button — always visible on desktop */}
               <button
                 onClick={handleGenerate}
                 disabled={isGenerating}
@@ -1010,43 +985,17 @@ export default function BuilderPage() {
             </div>
           </div>
 
-          {/* Scrollable area: preview + panels */}
+          {/* Scrollable: preview + feature tabs */}
           <div className="flex-1 overflow-y-auto scrollbar-none">
             <div className="p-4">
               <LivePreview resume={resume} template={template} />
             </div>
-
-            <div className="px-4 pb-2 space-y-3">
-              {/* Resume health */}
-              <ResumeHealthPanel
+            <div className="px-4 pb-4">
+              <FeatureTabs
                 resume={resume}
                 onJumpToStep={(step) => setStep(step)}
-              />
-
-              {/* ATS Scorecard */}
-              <ATSScorecard />
-
-              {/* JD match analysis */}
-              <JDAnalysisPanel resume={resume} />
-
-              {/* Skills gap analyzer */}
-              <SkillsGapAnalyzer
-                userSkills={[
-                  ...(resume.skills.languages ?? []),
-                  ...(resume.skills.frameworks ?? []),
-                  ...(resume.skills.tools ?? []),
-                  ...(resume.skills.databases ?? []),
-                  ...(resume.skills.cloud ?? []),
-                ]}
-              />
-
-              {/* Plain text / ATS export */}
-              <PlainTextExportPanel resume={resume} />
-
-              {/* Shareable links */}
-              <ShareableResumePanel
-                resumeData={resume}
                 senderName={resume.personal.name}
+                userSkills={userSkills}
               />
             </div>
           </div>
@@ -1057,7 +1006,7 @@ export default function BuilderPage() {
       {/* ── Mobile: floating preview button ── */}
       <button
         onClick={() => setShowMobilePreview(true)}
-        className="lg:hidden fixed bottom-6 right-6 z-40 w-14 h-14 rounded-full bg-indigo-600
+        className="xl:hidden fixed bottom-6 right-6 z-40 w-14 h-14 rounded-full bg-indigo-600
                    text-white shadow-xl shadow-indigo-600/30 flex items-center justify-center
                    hover:bg-indigo-700 active:scale-95 transition-all"
         aria-label="Preview resume"
@@ -1065,7 +1014,7 @@ export default function BuilderPage() {
         <Eye className="w-6 h-6" />
       </button>
 
-      <p className="hidden lg:block absolute bottom-2 left-0 right-0 text-center text-[10px]
+      <p className="hidden xl:block absolute bottom-2 left-0 right-0 text-center text-[10px]
                    text-slate-400 dark:text-slate-600 pointer-events-none">
         Data auto-saved locally · Ctrl+Z undo · Ctrl+Y redo
       </p>

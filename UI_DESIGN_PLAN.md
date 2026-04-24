@@ -1,481 +1,546 @@
-# ResumeForge — UI/UX Design Plan
-> **Goal**: The most accessible, intuitive resume builder on the market  
-> **Principle**: One action at a time. No clutter. No feature headaches.  
-> **North star**: A first-time user completes a full resume in under 8 minutes without reading any documentation.
+# ResumeForge — UI/UX Design Plan (v2)
+> **Goal**: The cleanest, fastest resume builder on any screen — phone to 4K.  
+> **Principle**: One focused view at a time. Navigation that never gets in the way.  
+> **North star**: A first-time user on a phone completes a full resume in under 10 minutes without reading docs.
 
 ---
 
-## 1. The Problem With the Current UI
+## 1. Core Design Direction
 
-| Current Pain | Root Cause |
+### What Changed in v2
+
+| v1 Pain Point | v2 Solution |
 |---|---|
-| Too many panels open at once | Side panels, score panels, JD panel, health panel all visible simultaneously |
-| Cognitive overload in the right column | 6+ cards stacked below the preview |
-| Style panel was adding noise, not value | Removed ✓ |
-| Builder steps not clearly progressive | Users don't know they're on step 3 of 9 |
-| Mobile experience needs improvement | Two-panel layout collapses poorly |
-| Feature discoverability is random | Power features (JD match, grammar) hidden in plain sight or buried |
+| Panels stacked below preview — scroll hell | Collapsible sidebar with tabs |
+| Template picker at the bottom, hard to find | Always-visible in sidebar, sticky |
+| Import button buried | Prominent in sidebar + welcome screen |
+| 6 feature cards visible at once | One active panel at a time in sidebar |
+| Mobile collapses poorly | Sidebar becomes full-screen drawer on mobile |
+| User doesn't know where they are | Sidebar shows step progress always |
+| Too many steps visible at once | Sidebar navigation = clear mental map |
 
-**Design philosophy change**: Move from "display everything" → "show what matters now."
+**Core architectural shift**: Move from a two-column split layout to a **three-zone layout**:
+1. **Left sidebar** — navigation, step list, quick actions
+2. **Center** — form (the work area)
+3. **Right** — live preview + feature panel
+
+On mobile, only one zone is visible at a time.
 
 ---
 
 ## 2. Layout Architecture
 
-### 2.1 Desktop (≥ 1024px) — Split Panel
+### 2.1 Desktop (≥ 1024px) — Three-Zone
 
 ```
-┌─────────────────────────────────────────────────────────────────────┐
-│  HEADER BAR  [Logo] [Steps] ········· [Undo/Redo] [Import] [↓ PDF] │
-├───────────────────────────┬─────────────────────────────────────────┤
-│                           │                                         │
-│   FORM PANEL (45%)        │   PREVIEW PANEL (55%)                  │
-│   ─────────────           │   ─────────────────                    │
-│   Step title + desc       │   [Template ▼]  [Order ▼]  [↓ PDF]    │
-│                           │                                         │
-│   [ Form fields ]         │   ┌─────────────────────────────────┐  │
-│                           │   │                                 │  │
-│   Smart hints inline      │   │     Live Resume Preview         │  │
-│   (not panels)            │   │     (A4 paper white card)       │  │
-│                           │   │                                 │  │
-│   [ Back ] ·· [ Next → ]  │   └─────────────────────────────────┘  │
-│                           │                                         │
-│                           │   ┌──────────────────────────────────┐ │
-│                           │   │  Score Tab  |  JD  |  Health     │ │
-│                           │   │  ─────────────────────────────   │ │
-│                           │   │  [tab content — one at a time]   │ │
-│                           │   └──────────────────────────────────┘ │
-└───────────────────────────┴─────────────────────────────────────────┘
+┌──────────┬─────────────────────────────┬────────────────────────────┐
+│          │                             │                            │
+│ SIDEBAR  │   FORM AREA                 │  PREVIEW AREA              │
+│ (240px)  │   (flex 1)                  │  (380px)                   │
+│          │                             │                            │
+│ [Logo]   │  ┌─────────────────────┐    │  ┌──────────────────────┐  │
+│          │  │  Step 3: Experience  │    │  │  Template ▼          │  │
+│ ─────    │  │                     │    │  │  [Compact grid of    │  │
+│ Steps:   │  │  [ form fields ]    │    │  │   12 templates]      │  │
+│ ✓ 1      │  │                     │    │  └──────────────────────┘  │
+│ ✓ 2      │  │  [ + Add entry ]    │    │                            │
+│ ◉ 3      │  │                     │    │  ┌──────────────────────┐  │
+│ ○ 4      │  └─────────────────────┘    │  │  Live Preview        │  │
+│ ○ 5      │                             │  │  (A4 paper card)     │  │
+│ ○ 6      │  [ ← Back ] [ Next → ]      │  │                      │  │
+│ ○ 7      │                             │  └──────────────────────┘  │
+│ ○ 8      │                             │                            │
+│ ○ 9      │                             │  ┌──────────────────────┐  │
+│ ─────    │                             │  │ Score│ATS│JD│Export  │  │
+│ [Import] │                             │  │ ─────────────────    │  │
+│ [↓ PDF]  │                             │  │ [tab content]        │  │
+│          │                             │  └──────────────────────┘  │
+│ [⚙ Dark] │                             │                            │
+└──────────┴─────────────────────────────┴────────────────────────────┘
 ```
 
-**Key change from current**: The score/JD/health panels are now a **tabbed interface** below the preview — only ONE is visible at a time. No more scroll fatigue through 6 stacked cards.
+**Sidebar is collapsible** — collapse button at the top-right of sidebar collapses to 56px icon-only rail.
 
-### 2.2 Tablet (768px – 1023px) — Stacked with Preview Toggle
+```
+Expanded (240px):          Collapsed (56px):
+┌──────────┐               ┌────┐
+│ [Logo]   │               │ RF │
+│ ───────  │               │ ── │
+│ ✓ Personal│              │ ✓  │
+│ ✓ Summary │              │ ✓  │
+│ ◉ Experience│            │ ◉  │
+│ ○ Education │            │ ○  │
+│ [←→ collapse]│           │[→] │
+└──────────┘               └────┘
+```
+
+### 2.2 Tablet (768px–1023px) — Sidebar as Overlay Drawer
 
 ```
 ┌─────────────────────────────────────┐
-│  HEADER                             │
+│  [☰]  Step 3: Experience    [↓ PDF] │   ← Compact topbar
 ├─────────────────────────────────────┤
-│  FORM PANEL (full width)            │
-│  + floating "Preview →" bottom bar  │
+│                                     │
+│    FORM AREA (full width)           │
+│                                     │
+│    [ form fields ]                  │
+│                                     │
+│    [ + Add entry ]                  │
+│                                     │
 ├─────────────────────────────────────┤
-│  Preview slides up as modal sheet   │
-│  when "Preview" is tapped           │
+│  [← Back]  ●●●●○○○○○  [Next →]     │   ← Sticky bottom nav + progress dots
 └─────────────────────────────────────┘
 ```
 
-### 2.3 Mobile (< 768px) — Single Column, Step-Focused
+- Tapping [☰] slides in the sidebar as an overlay drawer (300ms ease)
+- Tapping outside the drawer closes it
+- Preview accessible via floating "👁 Preview" button in bottom bar
+- Template picker accessible inside the sidebar drawer
+
+### 2.3 Mobile (< 768px) — Full Screen Zones
 
 ```
 ┌─────────────────────────┐
-│  [←] Step 3 of 9        │  Minimal header: just progress
-│  Experience             │
+│ [☰]  Experience   [PDF] │   ← Sticky topbar (52px)
 ├─────────────────────────┤
 │                         │
-│  [ Form fields only ]   │  Full screen form, no distractions
+│                         │
+│   [ Form only ]         │   ← Full screen, no preview
+│                         │
 │                         │
 ├─────────────────────────┤
-│  [ Back ]  [ Next → ]   │  Persistent bottom navigation
-│  [👁 Preview]           │  Preview button opens full-screen sheet
+│ [← Back] ●●●○○ [Next→] │   ← Sticky bottom nav (56px)
+│                  [👁]   │
+└─────────────────────────┘
+```
+
+**Sidebar on mobile** = full-screen drawer from the left, opened by [☰]:
+
+```
+┌─────────────────────────┐
+│  [×]   ResumeForge      │
+│  ─────────────────────  │
+│  ✓  Personal            │
+│  ✓  Summary             │
+│  ◉  Experience  ←       │  ← current
+│  ○  Education           │
+│  ○  Skills              │
+│  ○  Projects            │
+│  ○  Certifications      │
+│  ○  Achievements        │
+│  ○  Custom              │
+│  ─────────────────────  │
+│  [⬆ Import Resume]      │
+│  [📄 Templates]         │
+│  [📤 Export PDF]        │
+│  [⚙ Settings]           │
 └─────────────────────────┘
 ```
 
 ---
 
-## 3. Information Architecture
+## 3. Sidebar — Design Spec
 
-### 3.1 Step Flow — Simplified Labels
+### 3.1 Step Navigation
 
-Current steps are functional but feel like a checklist. Rename for clarity:
+Each step in the sidebar shows:
+- Status icon: ✓ (complete, emerald) | ◉ (active, indigo) | ○ (pending, muted)
+- Step name
+- Badge: "3 items" for multi-entry sections (experience, projects, etc.)
+- Click any step to jump directly (no forced linear flow)
 
-| # | Current | Proposed | Why |
-|---|---------|----------|-----|
-| 1 | Personal | **Who are you?** | Conversational, less form-like |
-| 2 | Summary | **Your pitch** | Makes the purpose clear |
-| 3 | Experience | **Where you worked** | Plain English |
-| 4 | Education | **Where you studied** | Plain English |
-| 5 | Skills | **What you know** | Plain English |
-| 6 | Projects | **What you built** | Concrete |
-| 7 | Certifications | **Credentials** | Shorter |
-| 8 | Achievements | **Wins & Awards** | More evocative |
-| 9 | Extra Sections | **Anything else?** | Open, inviting |
-
-### 3.2 Progressive Disclosure — "Essentials First"
-
-Not everyone needs all 9 steps. Introduce a **Quick Mode** vs **Full Mode**:
-
-```
-Quick Mode (5 steps):  Personal → Summary → Experience → Education → Skills
-Full Mode  (9 steps):  + Projects + Certifications + Achievements + Custom
-
-Toggle at the top: [Quick ✓] [Full]  — default Quick for new users
+```tsx
+// Sidebar step item
+<button className="flex items-center gap-3 w-full px-3 py-2 rounded-lg
+                   hover:bg-slate-100 dark:hover:bg-slate-800 group">
+  <StepIcon status={stepStatus} />                    // ✓ ◉ ○
+  <span className="text-sm font-medium flex-1">{name}</span>
+  {count && <Badge>{count}</Badge>}
+</button>
 ```
 
-This halves the perceived complexity for first-time users.
+### 3.2 Quick Actions (Bottom of Sidebar)
 
-### 3.3 Smart Panel — Replace 6 Cards with 1 Tabbed Panel
+Always accessible, no scrolling:
+- **Import Resume** — upload PDF/DOCX (triggers parse flow)
+- **Download PDF** — triggers current state export
+- **Templates** — expands inline template grid or opens modal
+- **Dark / Light** — theme toggle
+- **Reset** — clear all (with confirmation)
 
-The right column below the preview currently has:
-1. GlobalStylePanel (REMOVED ✓)
-2. ResumeHealthPanel
-3. ATSScorecard
-4. JDAnalysisPanel
-5. SkillsGapAnalyzer
-6. PlainTextExportPanel
-7. ShareableResumePanel
+### 3.3 Template Picker in Sidebar
 
-**Redesign as tabs:**
+**Problem with current**: User has to scroll to the very bottom of the right panel.  
+**Fix**: Templates are accessible directly from the sidebar — click "Templates" to expand an inline grid:
 
 ```
-┌─────────────────────────────────────────────────────────────────┐
-│  [📊 Score]  [🎯 ATS]  [📋 JD Match]  [🔍 Health]  [📤 Export]  │
-├─────────────────────────────────────────────────────────────────┤
-│                                                                  │
-│  [Active tab content]                                           │
-│                                                                  │
-└─────────────────────────────────────────────────────────────────┘
+Sidebar expanded:
+┌──────────────────────────┐
+│  Templates   [▲ close]   │
+│  ─────────────────────   │
+│  ┌──────┐ ┌──────┐       │
+│  │Modern│ │Classic│      │  ← 2-column thumbnail grid
+│  └──────┘ └──────┘       │
+│  ┌──────┐ ┌──────┐       │
+│  │Minimal│ │Bold  │      │
+│  └──────┘ └──────┘       │
+│  ... (scroll within)     │
+└──────────────────────────┘
 ```
 
-Each tab is compact, focused, and non-overwhelming.
+On mobile: "Templates" in the sidebar drawer opens a full-screen bottom sheet with large preview thumbnails.
 
 ---
 
-## 4. Design System
+## 4. Template Picker — Redesign
 
-### 4.1 Color Palette
+### Current Problem
+Template picker is a horizontal scroll or stacked list far below the preview — users miss it entirely.
+
+### New Design: Sticky Mini-Picker in Preview Header
 
 ```
-Primary:    Indigo 600  #4F46E5  — actions, active states, brand
-Success:    Emerald 600 #059669  — completed, saved, positive
-Warning:    Amber 500   #F59E0B  — suggestions, low confidence
+Preview area header (always visible):
+┌────────────────────────────────────────┐
+│  [Modern ▼]          [↓ PDF] [DOCX]   │
+└────────────────────────────────────────┘
+```
+
+Clicking "Modern ▼" opens a compact dropdown showing all 12 templates as small thumbnails. One click switches the live preview instantly.
+
+On mobile: Full-screen bottom sheet slides up with large template cards.
+
+```
+Template bottom sheet (mobile):
+┌─────────────────────────────┐
+│  Choose Template      [×]   │
+│  ─────────────────────────  │
+│  ┌────────────────────────┐ │
+│  │ ◉  Modern (current)    │ │
+│  └────────────────────────┘ │
+│  ┌────────────────────────┐ │
+│  │    Classic             │ │
+│  └────────────────────────┘ │
+│  ┌────────────────────────┐ │
+│  │    Minimal             │ │
+│  └────────────────────────┘ │
+│  ... 9 more                 │
+└─────────────────────────────┘
+```
+
+---
+
+## 5. Form Area — Component Specs
+
+### 5.1 Step Title Bar
+
+```
+┌─────────────────────────────────────────┐
+│  💼 Work Experience                     │
+│  Add your jobs, internships, and roles  │
+│                       [+ Add Entry]     │
+└─────────────────────────────────────────┘
+```
+
+- Left: icon + step name + description
+- Right: primary action for the step (Add Entry, Add Skill, etc.)
+- No separate "Add" button buried below content
+
+### 5.2 Experience Cards — Accordion
+
+Collapsed view (compact, scannable):
+```
+┌────────────────────────────────────────────────────┐
+│ ≡  Software Engineer @ Google    Jan 2022–Dec 2023  [↓] │
+└────────────────────────────────────────────────────┘
+```
+
+Expanded view (active entry only):
+```
+┌────────────────────────────────────────────────────┐
+│ ≡  Software Engineer @ Google    Jan 2022–Dec 2023  [↑] │
+├────────────────────────────────────────────────────┤
+│  Job Title _________________  Company _____________  │
+│  Location __________________  [Start] ─── [End]    │
+│                                        ☐ Currently  │
+│                                                      │
+│  Bullets:                                            │
+│  • ________________________________ [✦AI] [×]       │
+│  • ________________________________ [✦AI] [×]       │
+│  [+ Add bullet]                                      │
+│                                                      │
+│                     [Duplicate] [Delete]             │
+└────────────────────────────────────────────────────┘
+```
+
+First entry is expanded by default. Adding a new entry auto-expands it, collapses the previous.
+
+### 5.3 Skills — Tag Chips
+
+```
+Languages:  [Python ×][TypeScript ×][Go ×][ type to add... ▾ ]
+                                            ↓ autocomplete
+                                     Java  Ruby  Rust  Kotlin
+```
+
+- Type 2+ chars → dropdown suggestions from the tech DB
+- Enter or click → adds chip
+- Backspace on empty input → removes last chip
+- Drag chips to reorder
+- Works great on mobile (native keyboard + tap to add)
+
+### 5.4 Inputs — States
+
+```
+Default:    border-slate-200  bg-white
+Focus:      border-indigo-500  ring-2 ring-indigo-500/20
+Filled:     border-slate-300  (subtle, shows it has content)
+Error:      border-red-400  ring-2 ring-red-400/20
+Review:     border-amber-400  + "Auto-filled – please verify" below
+```
+
+All inputs: `min-h-[44px]` for touch accessibility.
+
+---
+
+## 6. Feature Tabs Panel (Below Preview)
+
+### Structure
+
+```
+┌──────────────────────────────────────────────────────┐
+│  Score  │  ATS  │  JD Match  │  Health  │  Export    │
+├──────────────────────────────────────────────────────┤
+│                                                       │
+│  [Active tab content — compact, no overflow]         │
+│                                                       │
+└──────────────────────────────────────────────────────┘
+```
+
+On mobile: this panel becomes a swipeable bottom drawer, opened by a floating "📊" button.
+
+### Tab Content Summaries
+
+| Tab | Content |
+|-----|---------|
+| **Score** | Completeness % donut + field-level checklist |
+| **ATS** | Pass/fail rules list, overall ATS score |
+| **JD Match** | Paste JD textarea + keyword match % + missing keywords |
+| **Health** | Structural quality checks (bullet length, verb strength, dates) |
+| **Export** | PDF · DOCX · Plain Text · Share link — all in one place |
+
+---
+
+## 7. Progressive Disclosure — Quick vs Full Mode
+
+Not everyone needs all 9 sections on first use:
+
+```
+Welcome screen or Step 1 header:
+
+  [⚡ Quick — 5 steps]   [📋 Full — 9 steps]
+   Personal, Summary,      + Projects,
+   Experience,             Certifications,
+   Education, Skills       Achievements, Custom
+```
+
+Default: Quick Mode. Extra steps shown in sidebar as "○ Optional" group.
+User can switch modes anytime — data is preserved.
+
+---
+
+## 8. Responsive Behaviour Summary
+
+| Zone | Mobile (<768) | Tablet (768–1024) | Desktop (>1024) |
+|------|--------------|-------------------|-----------------|
+| Sidebar | Full-screen drawer | Overlay drawer | Fixed left panel |
+| Form | Full screen | Full width | Center column |
+| Preview | Full-screen modal | Slide-up sheet | Right panel |
+| Templates | Bottom sheet (full) | Bottom sheet | Dropdown + sidebar |
+| Feature tabs | Floating drawer | Bottom sheet | Fixed below preview |
+| Download btn | Topbar icon | Topbar button | Sidebar + preview bar |
+| Step nav | Sidebar drawer | Dots in bottom bar | Sidebar list |
+
+---
+
+## 9. Navigation Flow — No Dead Ends
+
+Every path a user might take has a clear next action:
+
+```
+Landing → Welcome Screen
+  ├→ [Start Fresh]  → Step 1 (Personal)
+  ├→ [Import Resume] → Parse → Step 1 (review auto-filled)
+  └→ [Load Backup]  → Step 1 (restored)
+
+Builder (any step)
+  ├→ [Sidebar: click any step]  → jump to that step
+  ├→ [Next →]                  → next step
+  ├→ [← Back]                  → previous step
+  ├→ [Sidebar: Download PDF]   → export immediately
+  └→ [Sidebar: Templates]      → switch template + preview updates
+
+Preview area
+  ├→ [Template dropdown]       → switch template
+  ├→ [↓ PDF]                   → download
+  └→ [Export tab]              → all formats + share link
+```
+
+---
+
+## 10. Welcome / Onboarding Screen
+
+```
+┌────────────────────────────────────────────────────────────────┐
+│                                                                 │
+│              ResumeForge                                        │
+│         Professional resumes in minutes.                       │
+│                                                                 │
+│   ┌───────────────────────┐   ┌───────────────────────────┐   │
+│   │   ✏️  Start Fresh     │   │  ⬆️  Import Resume        │   │
+│   │                       │   │                           │   │
+│   │  Fill 5 quick steps   │   │  Upload PDF or DOCX       │   │
+│   │  We guide you through │   │  We auto-fill everything  │   │
+│   │  each section         │   │  in seconds               │   │
+│   │                       │   │                           │   │
+│   │    [ Quick: 5 steps ] │   │   [ Browse file ]         │   │
+│   │    [ Full:  9 steps ] │   │   or drag here            │   │
+│   └───────────────────────┘   └───────────────────────────┘   │
+│                                                                 │
+│              Already have a draft?  [Load saved →]            │
+│                                                                 │
+└────────────────────────────────────────────────────────────────┘
+```
+
+---
+
+## 11. Empty Section States
+
+Every empty section shows a ghost example so users know exactly what to enter:
+
+```
+Experience (empty):
+┌ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ┐
+  Software Engineer @ Google  ·  Jan 2022 – Dec 2023
+│ • Built REST APIs handling 10M requests/day         │
+  • Reduced server costs by 40% via caching
+└ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ┘
+           [ + Add your first experience ]
+```
+
+---
+
+## 12. Design System
+
+### Colors
+
+```
+Primary:    Indigo 600  #4F46E5  — actions, active states
+Success:    Emerald 600 #059669  — completed steps, positive
+Warning:    Amber 500   #F59E0B  — low confidence, suggestions
 Error:      Red 500     #EF4444  — required fields, errors
-Neutral:    Slate scale          — text, borders, backgrounds
+Neutral:    Slate scale          — all text and surfaces
 
 Surface:    White        #FFFFFF  — cards, inputs
-Surface-2:  Slate 50    #F8FAFC  — page background
-Surface-3:  Slate 100   #F1F5F9  — hover states
-Border:     Slate 200   #E2E8F0  — card borders, dividers
-Text:       Slate 900   #0F172A  — primary text
-Text-2:     Slate 600   #475569  — secondary text
-Text-muted: Slate 400   #94A3B8  — placeholders, hints
-
-Dark mode mirrors above with slate 800/900 surfaces.
+Background: Slate 50    #F8FAFC  — page bg (light mode)
+Sidebar:    Slate 900   (dark mode) / White (light mode)
+Border:     Slate 200   #E2E8F0
+Text:       Slate 900   #0F172A
+Text-2:     Slate 600   #475569
+Muted:      Slate 400   #94A3B8  — hints, placeholders only
 ```
 
-### 4.2 Typography Scale
+### Typography
 
 ```
-Display:   2xl / 24px / Bold       — landing page hero only
-H1:        xl  / 20px / Semibold   — step titles
-H2:        lg  / 18px / Semibold   — card headers
-H3:        base / 16px / Medium    — subsection labels
-Body:      sm  / 14px / Regular    — form labels, body text
-Small:     xs  / 12px / Regular    — hints, badges, metadata
-Micro:     [10px] / Medium         — status pills, timestamps
-
-Font: Inter (sans) for UI
-      JetBrains Mono for code-like content (only if needed)
+H1:    xl  / 20px / Semibold  — step titles
+H2:    lg  / 18px / Semibold  — card headers
+Body:  sm  / 14px / Regular   — form labels, body
+Small: xs  / 12px / Regular   — hints, metadata
+Micro: 10px / Medium          — status badges
+Font: Inter
 ```
 
-### 4.3 Spacing System
-
-All spacing uses Tailwind's 4px base unit. Key spacings:
+### Spacing
 
 ```
-Component padding: p-4 (16px) — cards, modal bodies
-Section gaps:      gap-4 (16px) — between form groups
-Field gaps:        gap-3 (12px) — between inputs within a group
-Inline gaps:       gap-2 (8px)  — icon + text pairs
-Tight gaps:        gap-1 (4px)  — badges, pills
+Cards:   p-4 (16px)
+Groups:  gap-4 (16px)
+Fields:  gap-3 (12px)
+Inline:  gap-2 (8px)
+Tight:   gap-1 (4px)
 ```
 
-### 4.4 Radius & Shadow System
+### Radius & Shadow
 
 ```
 Buttons:    rounded-xl  (12px)
 Cards:      rounded-2xl (16px)
 Inputs:     rounded-xl  (12px)
-Badges:     rounded-full
-Modals:     rounded-2xl (16px)
+Sidebar:    no radius on edges, rounded-xl for items
 
 Shadow-sm:  card at rest
-Shadow-md:  card on hover, dropdowns
-Shadow-lg:  modals, floating panels
+Shadow-md:  dropdowns, hover
+Shadow-lg:  modals, drawers
 ```
 
 ---
 
-## 5. Component Redesign Specs
-
-### 5.1 Form Inputs — Three States
+## 13. Keyboard Navigation
 
 ```
-Default:  border-slate-200, bg-white
-Focus:    border-indigo-500, ring-2 ring-indigo-500/20
-Error:    border-red-400, ring-2 ring-red-400/20 + error text below
-Success:  border-emerald-400 (briefly, after auto-fill)
-Review:   border-amber-400 + "Please verify" micro-text (low-confidence auto-fill)
+Ctrl/Cmd + Z         → Undo
+Ctrl/Cmd + Y         → Redo
+Ctrl/Cmd + Enter     → Next step
+Ctrl/Cmd + ←         → Previous step
+Ctrl/Cmd + P         → Download PDF
+Ctrl/Cmd + D         → Toggle dark mode
+Ctrl/Cmd + K         → Command palette (jump to any step/feature)
+Escape               → Close drawer/modal/dropdown
+Tab                  → Cycle form fields
+[                    → Collapse sidebar
+]                    → Expand sidebar
 ```
-
-All inputs: `min-h-[44px]` for touch accessibility (WCAG 2.5.5).
-
-### 5.2 Step Indicator — Horizontal Progress
-
-Replace vertical/cramped step pills with a clear horizontal progress bar:
-
-```
-Step 3 of 9 — Experience
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━░░░░░░░░░░░░░░
- ●──●──●─────────────────────────────────────────○
-
-[1] [2] [3] [4] [5] [6] [7] [8] [9]
- ✓   ✓   ◉   ○   ○   ○   ○   ○   ○
-```
-
-- Completed steps: ✓ filled green dot
-- Active step: filled indigo dot with label
-- Upcoming: empty dot, muted
-- Progress bar fills proportionally
-
-### 5.3 Experience Entry Card — Streamlined
-
-Current: 8 fields in a grid, feels dense.  
-Proposed: **Accordion-style** with a compact header row:
-
-```
-┌────────────────────────────────────────────────────┐
-│ ≡  Software Engineer @ Google           Jan–Dec 22  │  ← Header (always visible)
-│    [Hyderabad]  ✓ current                      [↓] │
-├────────────────────────────────────────────────────┤  ← Expanded body
-│  Title ___________  Company ___________             │
-│  Location _________  [Start] ── [End] ☐ Current    │
-│                                                     │
-│  Bullets:                                           │
-│  • ________________________________ [✦] [ABC] [×]  │
-│  • ________________________________ [✦] [ABC] [×]  │
-│  [+ Add bullet]                                     │
-└────────────────────────────────────────────────────┘
-```
-
-By default, only the **first** entry is expanded. All others are collapsed but show the job title and date. This reduces scroll length by ~60% on resumes with 3+ jobs.
-
-### 5.4 Skills Input — Tag Chips with Autocomplete
-
-Current: Comma-separated text inputs per category.  
-Proposed: **Tag chip input** with autocomplete dropdown:
-
-```
-Languages: [Python ×] [TypeScript ×] [Go ×] [  type here...  ▾]
-                                              ↓
-                                       Suggestions:
-                                       Java  Ruby  Rust  Kotlin
-```
-
-- Type 2 chars → show matching tech suggestions
-- Press Enter or click suggestion → adds tag
-- Click × to remove
-- Drag to reorder within category
-- No need for category separation — auto-categorize on input
-
-### 5.5 Smart Hints — Inline, Not Panels
-
-Replace the separate "Resume Health" card with **inline hints** that appear contextually:
-
-```
-Experience step:
-┌───────────────────────────────────────────────────────┐
-│  💡 Bullets with numbers get 40% more recruiter calls  │
-│     Add metrics: "$", "%", "×", "users", "team of N"  │
-└───────────────────────────────────────────────────────┘
-(appears only if 3+ bullets have no numbers)
-
-Summary step:
-┌─────────────────────────────────────────────────────────┐
-│  ⚠️  "responsible for" detected — try "Led", "Built"    │
-└─────────────────────────────────────────────────────────┘
-(appears inline below the textarea as user types)
-```
-
-These replace the always-visible health checklist panel. Contextual > persistent.
 
 ---
 
-## 6. Navigation & Accessibility
+## 14. Accessibility (WCAG 2.2 AA)
 
-### 6.1 Keyboard Navigation
-
-Every action must be reachable by keyboard. Full shortcut map:
-
-```
-Ctrl/Cmd + Z       → Undo
-Ctrl/Cmd + Y       → Redo
-Ctrl/Cmd + S       → Save / Export JSON
-Ctrl/Cmd + Enter   → Next step
-Ctrl/Cmd + ←       → Previous step
-Ctrl/Cmd + P       → Open PDF download
-Ctrl/Cmd + D       → Toggle dark mode
-Tab                → Navigate form fields (standard)
-Escape             → Close any modal/panel
-```
-
-Show a keyboard shortcut tooltip on first visit (single, dismissable banner).
-
-### 6.2 Focus Management
-
-- When a new step loads, focus moves to the first input automatically
-- After adding a new experience entry, focus moves to the "Job Title" field of the new card
-- After a modal closes, focus returns to the trigger button
-- All interactive elements have visible `focus-visible` rings
-
-### 6.3 Screen Reader Support
-
-- All form inputs have associated `<label>` elements (not just `aria-label`)
-- Dynamic content changes (parse complete, ATS score update) announced via `aria-live="polite"`
-- Step indicator announces: "Step 3 of 9, Experience. Steps 1 and 2 completed."
-- Loading states: `aria-busy="true"` on the container being updated
-
-### 6.4 Color Contrast
-
-All text/background combinations meet WCAG AA (4.5:1):
-- `text-slate-700` on `bg-white`: ✓ 7.4:1
-- `text-indigo-600` on `bg-indigo-50`: ✓ 5.2:1
-- `text-slate-400` (muted): used only for decorative/supplementary text, never for information
+- All color pairs ≥ 4.5:1 contrast
+- All interactive targets ≥ 44×44px
+- All inputs have `<label>` associations
+- `aria-live="polite"` for score/status changes
+- `aria-expanded` on sidebar and accordion cards
+- `role="navigation"` on sidebar
+- Focus trapped inside drawers/modals
+- `prefers-reduced-motion` disables all animations
+- `prefers-color-scheme` auto dark mode
 
 ---
 
-## 7. Responsive Breakpoints
+## 15. Implementation Priority
 
-```
-xs:   < 480px   — phones in portrait
-sm:   480–640px — large phones
-md:   640–768px — small tablets
-lg:   768–1024px — tablets / small laptops
-xl:   1024–1280px — standard laptops
-2xl:  > 1280px   — large screens
-```
+### Tier 1 — Foundation (Do First)
+- [ ] Collapsible sidebar with step navigation
+- [ ] Template picker in sidebar (inline grid) + sticky dropdown in preview
+- [ ] Mobile: sidebar as full-screen drawer
+- [ ] Sticky bottom navigation bar on mobile/tablet
+- [ ] Feature tabs panel below preview (Score | ATS | JD | Health | Export)
 
-### Behavior at each breakpoint:
+### Tier 2 — Core UX Improvements
+- [ ] Accordion experience/project cards
+- [ ] Tag chip skills input with autocomplete
+- [ ] Horizontal step progress dots in bottom bar
+- [ ] Quick Mode (5 steps) vs Full Mode (9 steps) toggle
+- [ ] Welcome / onboarding screen (Start Fresh vs Import)
 
-| Feature | xs/sm | md | lg+ |
-|---------|-------|-----|-----|
-| Preview panel | Hidden (full-screen modal) | Hidden (slide-up sheet) | Always visible |
-| Step indicator | Progress bar only | Compact dots | Full labels |
-| Experience cards | Single column | Single column | 2-col grid for dates |
-| Smart panel tabs | Swipeable drawer | Bottom sheet | Fixed below preview |
-| Download button | Floating FAB | In bottom bar | In header + preview |
-| Nav links | Hidden (hamburger) | Icons only | Icons + labels |
-
----
-
-## 8. Empty States & Onboarding
-
-### 8.1 Welcome State (First Visit)
-
-Instead of a blank form, greet new users with a choice:
-
-```
-┌─────────────────────────────────────────────────────────────────┐
-│                                                                  │
-│              👋  Welcome to ResumeForge                         │
-│                                                                  │
-│         Build a professional resume in 8 minutes.              │
-│                                                                  │
-│   ┌──────────────────────┐   ┌──────────────────────────────┐   │
-│   │   📄  Start Fresh    │   │   ⬆️  Import Existing Resume │   │
-│   │                      │   │                              │   │
-│   │  Answer 9 quick      │   │  Upload PDF or DOCX —       │   │
-│   │  questions about     │   │  we'll fill everything      │   │
-│   │  yourself            │   │  automatically              │   │
-│   └──────────────────────┘   └──────────────────────────────┘   │
-│                                                                  │
-│              Already have a draft?  [Load backup →]             │
-└─────────────────────────────────────────────────────────────────┘
-```
-
-### 8.2 Empty Section States
-
-Every empty section shows what a complete section looks like:
-
-```
-┌ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ┐
-  Example: Software Engineer @ Google
-│ Jan 2022 – Dec 2023 · Hyderabad         │
-  • Built APIs handling 10M req/day
-│ • Reduced latency by 40% via caching    │
-└ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ┘
-
-          [ + Add your experience ]
-```
-
-Ghost examples (muted, non-editable) show users exactly what to enter.
+### Tier 3 — Delight
+- [ ] Ghost example content in empty sections
+- [ ] Inline contextual hints (replaces static health panel)
+- [ ] Step transition animations (slide left/right)
+- [ ] Keyboard shortcut overlay (first visit)
+- [ ] Command palette (Ctrl+K) for power users
 
 ---
 
-## 9. Micro-Interactions & Motion
-
-All animations use `prefers-reduced-motion` media query — disabled when user has set reduce motion in OS settings.
-
-```css
-@media (prefers-reduced-motion: reduce) {
-  * { animation-duration: 0.01ms !important; }
-}
-```
-
-### Motion Principles:
-
-| Interaction | Animation | Duration | Easing |
-|---|---|---|---|
-| Step transition | Slide left/right | 200ms | ease-in-out |
-| Card expand/collapse | Height + opacity | 200ms | ease |
-| New entry added | Fade + slide down | 250ms | ease-out |
-| Entry removed | Fade + slide up | 200ms | ease-in |
-| Auto-fill populating | Field flash gold → white | 400ms | ease |
-| Score update | Counter animation | 600ms | ease-out |
-| Success toast | Slide in + auto-dismiss | 3000ms | ease |
-| Modal | Fade + scale from 96% | 200ms | ease |
-
----
-
-## 10. Implementation Priority
-
-### Tier 1 — Highest Impact (Do First)
-- [ ] **Tab panel for smart features** — replace 6 stacked cards with tabbed interface
-- [ ] **Accordion experience cards** — collapse all but the active entry
-- [ ] **Tag chip input for skills** — with autocomplete suggestions
-- [ ] **Horizontal step progress bar** — clear completion indicator
-- [ ] **Mobile: sticky bottom nav** with Next/Back + Preview
-
-### Tier 2 — Strong Improvements
-- [ ] **Inline contextual hints** — replace static health panel with in-context nudges
-- [ ] **Quick Mode (5 steps)** — reduce default step count for new users
-- [ ] **Welcome/onboarding screen** — Start Fresh vs Import choice
-- [ ] **Ghost example content** in empty sections
-- [ ] **Keyboard shortcuts overlay** (first visit only)
-
-### Tier 3 — Polish
-- [ ] **Step transition animations** — slide between steps
-- [ ] **Auto-fill staging animation** — progressive field population
-- [ ] **Score counter animation** — numbers count up on first load
-- [ ] **Focus management** — auto-focus first field on step change
-- [ ] **Swipeable tabs** on mobile smart panel
-
----
-
-## 11. Accessibility Checklist (WCAG 2.2 AA)
-
-- [x] All color combinations meet 4.5:1 contrast ratio
-- [x] All interactive elements ≥ 44×44px touch target
-- [x] All inputs have associated labels
-- [x] Keyboard navigation covers all actions
-- [x] Focus indicators visible (2px ring)
-- [x] No content conveyed by color alone
-- [ ] `aria-live` regions for dynamic score/status updates
-- [ ] Screen reader test (NVDA + Chrome, VoiceOver + Safari)
-- [ ] All images have alt text
-- [ ] Form error messages linked via `aria-describedby`
-- [ ] `prefers-reduced-motion` respected
-- [ ] `prefers-color-scheme` respected (dark mode auto)
-
----
-
-*Last updated: April 2026 | Owner: Product & Design*
+*Last updated: April 2026 | v2 — Sidebar-first, mobile-first redesign*
