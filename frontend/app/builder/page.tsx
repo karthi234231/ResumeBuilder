@@ -885,6 +885,39 @@ export default function BuilderPage() {
             </div>
           </div>
 
+          {/* Desktop step stepper */}
+          <div className="hidden lg:flex items-center gap-0 border-b border-slate-100 dark:border-slate-700 bg-white dark:bg-slate-800 overflow-x-auto scrollbar-none shrink-0">
+            {Object.entries(STEP_NAMES).map(([idStr, name]) => {
+              const id = Number(idStr);
+              const isActive = id === currentStep;
+              const isCompleted = id < currentStep;
+              return (
+                <button
+                  key={id}
+                  onClick={() => navigateToStep(id)}
+                  aria-current={isActive ? "step" : undefined}
+                  className={[
+                    "flex items-center gap-1.5 px-3 py-2 text-xs font-medium whitespace-nowrap border-b-2 transition-all duration-150 shrink-0",
+                    isActive
+                      ? "border-indigo-600 text-indigo-600 dark:text-indigo-400 bg-indigo-50/50 dark:bg-indigo-900/20"
+                      : isCompleted
+                      ? "border-transparent text-emerald-600 dark:text-emerald-400 hover:bg-slate-50 dark:hover:bg-slate-700/50"
+                      : "border-transparent text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700/50",
+                  ].join(" ")}
+                >
+                  {isCompleted ? (
+                    <CheckCircle2 className="w-3 h-3 shrink-0" />
+                  ) : isActive ? (
+                    <span className="w-3 h-3 rounded-full bg-indigo-600 dark:bg-indigo-400 shrink-0" />
+                  ) : (
+                    <span className="w-3 h-3 rounded-full border border-slate-300 dark:border-slate-600 shrink-0" />
+                  )}
+                  {name}
+                </button>
+              );
+            })}
+          </div>
+
           {/* Live score bar */}
           <ScoreBar />
 

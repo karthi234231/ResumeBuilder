@@ -1,7 +1,7 @@
 "use client";
 import React, { useState, useEffect, useRef } from "react";
 import { useResumeStore } from "@/store/resumeStore";
-import { TEMPLATES, TemplateId, ResumeData } from "@/types/resume";
+import { TEMPLATES, TemplateId } from "@/types/resume";
 import ThemeToggle from "@/components/ThemeToggle";
 import {
   FileText,
@@ -10,7 +10,6 @@ import {
   ChevronLeft,
   ChevronRight,
   CheckCircle2,
-  Circle,
   Layers,
   ChevronDown,
   ChevronUp,
@@ -33,62 +32,6 @@ interface BuilderSidebarProps {
   onImportJSON: () => void;
   isGenerating: boolean;
   isDownloadingDocx: boolean;
-}
-
-// ── Step definitions ──────────────────────────────────────────────────────────
-
-interface StepDef {
-  id: number;
-  name: string;
-  getCount: (r: ResumeData) => number | null;
-}
-
-const SIDEBAR_STEPS: StepDef[] = [
-  { id: 1, name: "Personal",       getCount: ()  => null },
-  { id: 2, name: "Summary",        getCount: ()  => null },
-  { id: 3, name: "Experience",     getCount: (r) => r.experience.length || null },
-  { id: 4, name: "Education",      getCount: (r) => r.education.length || null },
-  { id: 5, name: "Skills",         getCount: (r) => Object.values(r.skills).flat().length || null },
-  { id: 6, name: "Projects",       getCount: (r) => r.projects.length || null },
-  { id: 7, name: "Certifications", getCount: (r) => r.certifications.length || null },
-  { id: 8, name: "Achievements",   getCount: (r) => r.achievements.length || null },
-  { id: 9, name: "Custom",         getCount: (r) => (r.customSections ?? []).length || null },
-];
-
-// ── Step status helper ────────────────────────────────────────────────────────
-
-type StepStatus = "completed" | "active" | "pending";
-
-function getStatus(stepId: number, currentStep: number): StepStatus {
-  if (stepId < currentStep) return "completed";
-  if (stepId === currentStep) return "active";
-  return "pending";
-}
-
-// ── StepIcon ──────────────────────────────────────────────────────────────────
-
-function StepIcon({ status }: { status: StepStatus }) {
-  if (status === "completed") {
-    return <CheckCircle2 className="w-4 h-4 text-emerald-500 dark:text-emerald-400 shrink-0" />;
-  }
-  if (status === "active") {
-    return (
-      <span className="w-4 h-4 shrink-0 flex items-center justify-center">
-        <span className="w-2.5 h-2.5 rounded-full bg-indigo-600 dark:bg-indigo-400 shadow-sm shadow-indigo-600/30" />
-      </span>
-    );
-  }
-  return <Circle className="w-4 h-4 text-slate-300 dark:text-slate-600 shrink-0" />;
-}
-
-// ── CountBadge ────────────────────────────────────────────────────────────────
-
-function CountBadge({ count }: { count: number }) {
-  return (
-    <span className="ml-auto text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-400 tabular-nums shrink-0">
-      {count}
-    </span>
-  );
 }
 
 // ── TemplateGrid ──────────────────────────────────────────────────────────────
@@ -149,55 +92,6 @@ function SaveIndicator({ collapsed, label }: { collapsed: boolean; label: string
       )}
       {!collapsed && <span>{label}</span>}
     </div>
-  );
-}
-
-// ── StepNavList (module-level to prevent remount on every BuilderSidebar render) ──
-
-interface StepNavListProps {
-  currentStep: number;
-  resume: ResumeData;
-  setStep: (id: number) => void;
-  collapsed: boolean;
-  onStepClick?: () => void;
-}
-
-function StepNavList({ currentStep, resume, setStep, collapsed, onStepClick }: StepNavListProps) {
-  return (
-    <ul className="space-y-0.5">
-      {SIDEBAR_STEPS.map((step) => {
-        const status = getStatus(step.id, currentStep);
-        const count = step.getCount(resume);
-        const isActive = status === "active";
-
-        return (
-          <li key={step.id}>
-            <button
-              onClick={() => {
-                setStep(step.id);
-                onStepClick?.();
-              }}
-              title={collapsed ? step.name : undefined}
-              className={[
-                "w-full flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm transition-all duration-150",
-                isActive
-                  ? "bg-indigo-50 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300 font-semibold"
-                  : "text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800",
-              ].join(" ")}
-              aria-current={isActive ? "step" : undefined}
-            >
-              <StepIcon status={status} />
-              {!collapsed && (
-                <>
-                  <span className="flex-1 text-left truncate">{step.name}</span>
-                  {count !== null && <CountBadge count={count} />}
-                </>
-              )}
-            </button>
-          </li>
-        );
-      })}
-    </ul>
   );
 }
 
@@ -351,7 +245,7 @@ export default function BuilderSidebar({
   isGenerating,
   isDownloadingDocx,
 }: BuilderSidebarProps) {
-  const { currentStep, setStep, resume, template, setTemplate } = useResumeStore();
+  const { template, setTemplate, resume } = useResumeStore();
 
   // Desktop-only local state
   const [collapsed, setCollapsed] = useState(false);
@@ -415,20 +309,6 @@ export default function BuilderSidebar({
           )}
         </button>
       </div>
-
-      {/* Step navigation */}
-      {/* A11Y-05: Wrap step navigation in nav landmark for screen readers */}
-      <nav aria-label="Resume sections" className="flex-1 overflow-y-auto scrollbar-none py-3 px-2">
-        <StepNavList
-          currentStep={currentStep}
-          resume={resume}
-          setStep={setStep}
-          collapsed={collapsed}
-        />
-      </nav>
-
-      {/* Divider */}
-      <div className="divider mx-2" />
 
       {/* Template section */}
       <div className="px-2 py-2 shrink-0">
@@ -503,43 +383,6 @@ export default function BuilderSidebar({
 
         {/* Scrollable body */}
         <div className="flex-1 overflow-y-auto scrollbar-none py-3 px-3 space-y-4">
-          {/* Steps */}
-          <div>
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-2 px-2">
-              Steps
-            </p>
-            {/* Mobile always expanded — onStepClick closes drawer */}
-            <ul className="space-y-0.5">
-              {SIDEBAR_STEPS.map((step) => {
-                const status = getStatus(step.id, currentStep);
-                const count = step.getCount(resume);
-                const isActive = status === "active";
-
-                return (
-                  <li key={step.id}>
-                    <button
-                      onClick={() => {
-                        setStep(step.id);
-                        onClose();
-                      }}
-                      className={[
-                        "w-full flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm transition-all duration-150",
-                        isActive
-                          ? "bg-indigo-50 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300 font-semibold"
-                          : "text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800",
-                      ].join(" ")}
-                      aria-current={isActive ? "step" : undefined}
-                    >
-                      <StepIcon status={status} />
-                      <span className="flex-1 text-left truncate">{step.name}</span>
-                      {count !== null && <CountBadge count={count} />}
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-
           {/* Template section */}
           <div>
             <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-2 px-2">
