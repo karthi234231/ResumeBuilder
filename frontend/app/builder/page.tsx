@@ -17,6 +17,8 @@ import ATSScorecard         from "@/components/ATSScorecard";
 import JDAnalysisPanel      from "@/components/JDAnalysisPanel";
 import ThemeToggle          from "@/components/ThemeToggle";
 import BuilderSidebar       from "@/components/BuilderSidebar";
+import StatusBar            from "@/components/StatusBar";
+import ATSMiniWidget        from "@/components/ATSMiniWidget";
 import { AnimatePresence, motion } from "framer-motion";
 import { TEMPLATES, TemplateId, ResumeData } from "@/types/resume";
 import {
@@ -597,7 +599,7 @@ export default function BuilderPage() {
 
   // ── Rendered JSX ─────────────────────────────────────────────────────────────
   return (
-    <div className="h-screen flex flex-col overflow-hidden bg-slate-100 dark:bg-slate-900">
+    <div className="h-screen flex flex-col overflow-hidden bg-slate-100 dark:bg-slate-900 pb-7">
 
       {/* ── Topbar (unified for all screen sizes) ── */}
       <header className="flex items-center justify-between h-12 px-4 border-b border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shrink-0 z-10">
@@ -1138,17 +1140,19 @@ export default function BuilderPage() {
             <p className="text-[10px] font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
               Resume Analysis
             </p>
-            <ATSScorecard />
+            <ATSMiniWidget onOpenFull={() => {
+              document.getElementById("ats-scorecard-full")?.scrollIntoView({ behavior: "smooth" });
+            }} />
+            <div id="ats-scorecard-full">
+              <ATSScorecard />
+            </div>
             <JDAnalysisPanel resume={resume} />
           </div>
         </div>
 
       </div>
 
-      <p className="hidden lg:block absolute bottom-2 left-0 right-0 text-center text-[10px]
-                   text-slate-400 dark:text-slate-600 pointer-events-none">
-        Data auto-saved locally · Ctrl+Z undo · Ctrl+Y redo
-      </p>
+      <StatusBar />
     </div>
   );
 }

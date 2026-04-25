@@ -72,17 +72,17 @@ function InlineSortableChip({ id }: { id: string }) {
     <div
       ref={setNodeRef}
       style={style}
-      className="flex items-center gap-2 bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-lg px-3 py-2 shadow-sm hover:border-indigo-300 dark:hover:border-indigo-500 transition-colors cursor-default select-none"
+      className="flex items-center gap-2 bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 shadow-sm hover:border-indigo-500 transition-colors cursor-default select-none"
     >
       <button
         {...attributes}
         {...listeners}
-        className="text-slate-300 dark:text-slate-500 hover:text-slate-500 dark:hover:text-slate-300 cursor-grab active:cursor-grabbing touch-none p-0.5"
+        className="text-slate-500 hover:text-slate-300 cursor-grab active:cursor-grabbing touch-none p-0.5"
         aria-label="Drag to reorder"
       >
         <GripVertical className="w-4 h-4" />
       </button>
-      <span className="text-xs font-medium text-slate-700 dark:text-slate-200">
+      <span className="text-xs font-medium text-slate-200">
         {SECTION_LABELS_INLINE[id] ?? id}
       </span>
     </div>
@@ -106,7 +106,7 @@ function InlineSectionOrder() {
   return (
     <div>
       <div className="flex items-center justify-between mb-2">
-        <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+        <span className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider">
           Section Order
         </span>
         <button
@@ -126,7 +126,7 @@ function InlineSectionOrder() {
           </div>
         </SortableContext>
       </DndContext>
-      <p className="text-[10px] text-slate-400 dark:text-slate-500 text-center mt-2">
+      <p className="text-[10px] text-slate-500 text-center mt-2">
         Drag to reorder · changes live preview
       </p>
     </div>
@@ -177,8 +177,8 @@ function TemplateGrid({
             className={[
               "flex items-center gap-1.5 px-2 py-1.5 rounded-lg text-left text-xs font-medium transition-all duration-150",
               isSelected
-                ? "bg-indigo-50 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-700"
-                : "text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 border border-transparent",
+                ? "bg-indigo-600/20 text-indigo-300 border border-indigo-700"
+                : "text-slate-400 hover:bg-slate-800 hover:text-slate-200 border border-transparent",
             ].join(" ")}
           >
             <span
@@ -187,7 +187,7 @@ function TemplateGrid({
             />
             <span className="truncate flex-1">{t.name}</span>
             {isSelected && (
-              <Check className="w-3 h-3 shrink-0 text-indigo-600 dark:text-indigo-400" />
+              <Check className="w-3 h-3 shrink-0 text-indigo-400" />
             )}
           </button>
         );
@@ -204,7 +204,7 @@ function SaveIndicator({ collapsed, label }: { collapsed: boolean; label: string
     <div
       title={collapsed ? label : undefined}
       className={`flex items-center gap-1.5 px-2.5 py-1.5 text-[10px] font-medium ${
-        isSaving ? "text-amber-500" : "text-emerald-600 dark:text-emerald-400"
+        isSaving ? "text-amber-500" : "text-emerald-400"
       }`}
     >
       {isSaving ? (
@@ -233,7 +233,7 @@ function GroupHeader({ label, icon: Icon, isOpen, onToggle, collapsed }: GroupHe
     <button
       onClick={onToggle}
       title={collapsed ? label : undefined}
-      className="w-full flex items-center gap-2.5 px-3 py-2.5 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-colors"
+      className="w-full flex items-center gap-2.5 px-3 py-2.5 text-xs font-semibold text-slate-400 uppercase tracking-wider hover:bg-slate-800 transition-colors"
     >
       <Icon className="w-4 h-4 shrink-0" />
       {!collapsed && <span className="flex-1 text-left">{label}</span>}
@@ -299,13 +299,13 @@ export default function BuilderSidebar({
 
   const desktopSidebar = (
     <aside
-      className={`hidden lg:flex flex-col h-full bg-white dark:bg-slate-800 border-r border-slate-200 dark:border-slate-700 shrink-0 overflow-hidden transition-all duration-200 ${
+      className={`hidden lg:flex flex-col h-full bg-slate-900 border-r border-slate-800 shrink-0 overflow-hidden transition-all duration-200 ${
         collapsed ? "w-14" : "w-[280px]"
       }`}
     >
       {/* Header */}
       <div
-        className={`flex items-center shrink-0 h-12 border-b border-slate-200 dark:border-slate-700 ${
+        className={`flex items-center shrink-0 h-12 border-b border-slate-800 ${
           collapsed ? "justify-center px-0" : "justify-between px-3"
         }`}
       >
@@ -314,7 +314,7 @@ export default function BuilderSidebar({
             <div className="w-6 h-6 rounded-md bg-indigo-600 flex items-center justify-center shrink-0">
               <FileText className="w-3.5 h-3.5 text-white" />
             </div>
-            <span className="font-bold text-slate-900 dark:text-slate-100 text-sm truncate">
+            <span className="font-bold text-slate-100 text-sm truncate">
               ResumeForge
             </span>
           </div>
@@ -350,7 +350,7 @@ export default function BuilderSidebar({
         />
         {openGroups.has("design") && !collapsed && (
           <div className="px-3 pb-3 space-y-3">
-            <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider mt-1">
+            <p className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider mt-1">
               Template
             </p>
             <TemplateGrid currentTemplate={template} onSelect={setTemplate} />
@@ -414,7 +414,7 @@ export default function BuilderSidebar({
             <button
               onClick={onDownloadDOCX}
               disabled={isDownloadingDocx || !isOnline}
-              className="w-full btn-secondary justify-start gap-2.5 text-xs py-2 px-3 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="w-full bg-slate-800 border border-slate-700 text-slate-200 hover:bg-slate-700 rounded-xl px-3 py-2 text-sm flex items-center gap-2 justify-start disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
             >
               {isDownloadingDocx ? (
                 <Loader2 className="w-4 h-4 animate-spin shrink-0" />
@@ -490,7 +490,7 @@ export default function BuilderSidebar({
               className="w-full btn-ghost justify-start gap-2.5 text-xs py-2 px-2.5 opacity-40 cursor-not-allowed"
             >
               <Mail className="w-4 h-4 shrink-0" /> Cover Letter
-              <span className="ml-auto text-[9px] bg-slate-100 dark:bg-slate-700 text-slate-400 px-1.5 py-0.5 rounded-full">
+              <span className="ml-auto text-[9px] bg-slate-800 text-slate-400 px-1.5 py-0.5 rounded-full">
                 soon
               </span>
             </button>
@@ -500,7 +500,7 @@ export default function BuilderSidebar({
       </div>
 
       {/* Footer: offline badge + save indicator */}
-      <div className="border-t border-slate-100 dark:border-slate-700 shrink-0">
+      <div className="border-t border-slate-800 shrink-0">
         {!isOnline && !collapsed && (
           <div className="px-3 py-1.5 flex items-center gap-1.5">
             <span className="w-2 h-2 rounded-full bg-red-500 shrink-0" />
@@ -535,14 +535,14 @@ export default function BuilderSidebar({
       />
 
       {/* Drawer panel */}
-      <div className="relative flex flex-col w-72 max-w-[85vw] h-full bg-white dark:bg-slate-800 shadow-xl animate-fade-in">
+      <div className="relative flex flex-col w-72 max-w-[85vw] h-full bg-slate-900 shadow-xl animate-fade-in">
         {/* Header */}
-        <div className="flex items-center justify-between h-12 px-3 border-b border-slate-200 dark:border-slate-700 shrink-0">
+        <div className="flex items-center justify-between h-12 px-3 border-b border-slate-800 shrink-0">
           <div className="flex items-center gap-2">
             <div className="w-6 h-6 rounded-md bg-indigo-600 flex items-center justify-center shrink-0">
               <FileText className="w-3.5 h-3.5 text-white" />
             </div>
-            <span className="font-bold text-slate-900 dark:text-slate-100 text-sm">
+            <span className="font-bold text-slate-100 text-sm">
               ResumeForge
             </span>
           </div>
@@ -570,7 +570,7 @@ export default function BuilderSidebar({
           />
           {mobileOpenGroups.has("design") && (
             <div className="px-3 pb-3 space-y-3">
-              <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider mt-1">
+              <p className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider mt-1">
                 Template
               </p>
               <TemplateGrid currentTemplate={template} onSelect={setTemplate} />
@@ -626,7 +626,7 @@ export default function BuilderSidebar({
               <button
                 onClick={() => { onDownloadDOCX(); onClose(); }}
                 disabled={isDownloadingDocx || !isOnline}
-                className="w-full btn-secondary justify-start gap-2.5 text-xs py-2 px-3 disabled:opacity-50 disabled:cursor-not-allowed"
+                className="w-full bg-slate-800 border border-slate-700 text-slate-200 hover:bg-slate-700 rounded-xl px-3 py-2 text-sm flex items-center gap-2 justify-start disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
               >
                 {isDownloadingDocx ? (
                   <Loader2 className="w-4 h-4 animate-spin shrink-0" />
@@ -698,7 +698,7 @@ export default function BuilderSidebar({
                 className="w-full btn-ghost justify-start gap-2.5 text-xs py-2 px-2.5 opacity-40 cursor-not-allowed"
               >
                 <Mail className="w-4 h-4 shrink-0" /> Cover Letter
-                <span className="ml-auto text-[9px] bg-slate-100 dark:bg-slate-700 text-slate-400 px-1.5 py-0.5 rounded-full">
+                <span className="ml-auto text-[9px] bg-slate-800 text-slate-400 px-1.5 py-0.5 rounded-full">
                   soon
                 </span>
               </button>
@@ -708,7 +708,7 @@ export default function BuilderSidebar({
         </div>
 
         {/* Footer */}
-        <div className="border-t border-slate-100 dark:border-slate-700 shrink-0">
+        <div className="border-t border-slate-800 shrink-0">
           {!isOnline && (
             <div className="px-3 py-1.5 flex items-center gap-1.5">
               <span className="w-2 h-2 rounded-full bg-red-500 shrink-0" />

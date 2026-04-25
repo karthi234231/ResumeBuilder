@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useResumeStore } from "@/store/resumeStore";
 import { TEMPLATES, TemplateId } from "@/types/resume";
 import { CheckCircle2, ArrowRight, Upload, FileText, Edit3 } from "lucide-react";
+import SectionArchitect from "@/components/SectionArchitect";
 
 // ── Tiny template thumbnail previews ──
 function MinimalThumb() {
@@ -195,8 +196,15 @@ interface Props {
 export default function TemplateGate({ onUpload }: Props) {
   const { template, setTemplate, setTemplateSelected } = useResumeStore();
   const [hovered, setHovered] = useState<TemplateId | null>(null);
+  const [step, setStep] = useState<"template" | "sections">("template");
 
+  const goToSections = () => setStep("sections");
   const confirm = () => setTemplateSelected(true);
+
+  // Step 2: SectionArchitect
+  if (step === "sections") {
+    return <SectionArchitect onConfirm={() => confirm()} />;
+  }
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 dark:from-slate-900 to-indigo-50/40 dark:to-indigo-950/20 flex flex-col items-center justify-center px-4 py-10">
@@ -225,7 +233,7 @@ export default function TemplateGate({ onUpload }: Props) {
               Guided form. Takes ~8 minutes. We walk you through every section.
             </p>
           </div>
-          <button onClick={confirm} className="btn-primary w-full justify-center mt-auto">
+          <button onClick={goToSections} className="btn-primary w-full justify-center mt-auto">
             Start Building
             <ArrowRight className="w-4 h-4" />
           </button>
@@ -243,7 +251,7 @@ export default function TemplateGate({ onUpload }: Props) {
             </p>
           </div>
           <button
-            onClick={() => { confirm(); onUpload(); }}
+            onClick={() => { goToSections(); onUpload(); }}
             className="btn-secondary w-full justify-center mt-auto"
           >
             <Upload className="w-4 h-4" />
@@ -294,9 +302,7 @@ export default function TemplateGate({ onUpload }: Props) {
         Already have a draft?{" "}
         <button
           onClick={() => {
-            confirm();
-            // trigger JSON import by dispatching a click on the hidden json input
-            // Since we can't access the ref here, we use a custom event
+            confirm(); // JSON backup → skip section picker, go straight in
             window.dispatchEvent(new CustomEvent("resumeforge:open-json-import"));
           }}
           className="text-indigo-500 hover:text-indigo-600 dark:text-indigo-400 underline underline-offset-2"
