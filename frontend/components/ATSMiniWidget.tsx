@@ -78,7 +78,7 @@ export default function ATSMiniWidget({ onOpenFull }: Props) {
                 ? <XCircle className="w-3.5 h-3.5 text-red-500 shrink-0 mt-px" />
                 : <AlertTriangle className="w-3.5 h-3.5 text-amber-500 shrink-0 mt-px" />}
               <span className="text-[11px] text-slate-600 dark:text-slate-400 leading-snug line-clamp-2">
-                {issue.tip ?? issue.message}
+                {issue.tip ?? issue.label}
               </span>
             </div>
           ))}
