@@ -55,8 +55,8 @@ export default function StatusBar({ pageCount = 1 }: Props) {
       </div>
 
       {/* Keyboard hint — hidden on small screens */}
-      <div className="hidden lg:flex h-full items-center px-3 gap-1 shrink-0 border-r border-slate-700 text-slate-500">
-        <span>Ctrl+Z undo · Ctrl+B bold on canvas</span>
+      <div className="hidden xl:flex h-full items-center px-3 gap-1 shrink-0 border-r border-slate-700 text-slate-500">
+        <span>Ctrl+Z undo · Ctrl+B bold · Tab next field</span>
       </div>
 
       {/* Spacer */}

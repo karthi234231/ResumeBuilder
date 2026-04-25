@@ -214,7 +214,7 @@ export default function TemplateGate({ onUpload }: Props) {
         <div className="w-9 h-9 rounded-xl bg-indigo-600 flex items-center justify-center shadow-md shadow-indigo-600/30">
           <FileText className="w-5 h-5 text-white" />
         </div>
-        <span className="text-2xl font-bold text-slate-900 dark:text-slate-100">ResumeForge</span>
+        <span className="font-display text-2xl font-bold text-slate-900 dark:text-slate-100">ResumeForge</span>
       </div>
       <p className="text-slate-500 dark:text-slate-400 text-sm mb-8 text-center max-w-sm">
         Professional resumes — faster than Word, smarter than plain text.
@@ -228,7 +228,7 @@ export default function TemplateGate({ onUpload }: Props) {
             <Edit3 className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
           </div>
           <div>
-            <h3 className="font-semibold text-slate-900 dark:text-slate-100 mb-1">Start Fresh</h3>
+            <h3 className="font-display text-lg font-bold text-slate-900 dark:text-slate-100 mb-1">Start Fresh</h3>
             <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
               Guided form. Takes ~8 minutes. We walk you through every section.
             </p>
@@ -245,7 +245,7 @@ export default function TemplateGate({ onUpload }: Props) {
             <Upload className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
           </div>
           <div>
-            <h3 className="font-semibold text-slate-900 dark:text-slate-100 mb-1">Import Resume</h3>
+            <h3 className="font-display text-lg font-bold text-slate-900 dark:text-slate-100 mb-1">Import Resume</h3>
             <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
               Upload PDF or DOCX. We auto-fill everything in ~15 seconds.
             </p>
@@ -262,7 +262,7 @@ export default function TemplateGate({ onUpload }: Props) {
 
       {/* Template picker — horizontal scroll */}
       <div className="w-full max-w-2xl mb-6">
-        <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-3 text-center">
+        <p className="font-display text-sm text-slate-600 dark:text-slate-400 mb-3 text-center italic">
           Choose a starting template
         </p>
         <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-none px-1">

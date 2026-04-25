@@ -136,7 +136,7 @@ export default function SectionArchitect({ onConfirm }: Props) {
   // ── Render ───────────────────────────────────────────────────────────────
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col items-center px-4 py-10">
+    <div className="min-h-screen bg-gradient-to-b from-slate-50 to-white flex flex-col items-center px-4 py-10">
 
       {/* ── Progress bar ────────────────────────────────────────────────── */}
       <nav className="w-full max-w-3xl mb-10">
@@ -175,11 +175,11 @@ export default function SectionArchitect({ onConfirm }: Props) {
 
       {/* ── Heading ─────────────────────────────────────────────────────── */}
       <div className="w-full max-w-3xl mb-8 text-center">
-        <h2 className="text-2xl font-bold text-slate-800 mb-2">
+        <h2 className="font-display text-3xl font-bold text-slate-800 mb-2">
           What goes in your resume?
         </h2>
-        <p className="text-sm text-slate-500">
-          Pick your sections — you can add or remove while building
+        <p className="text-sm text-slate-500 max-w-sm mx-auto">
+          Pick the sections you need — drag to reorder, add or remove anytime while building.
         </p>
       </div>
 
@@ -305,7 +305,7 @@ export default function SectionArchitect({ onConfirm }: Props) {
           type="button"
           onClick={handleConfirm}
           disabled={selected.length === 0}
-          className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-6 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 active:scale-95 transition-all disabled:opacity-40 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
+          className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-6 py-2.5 text-sm font-semibold text-white shadow-sm shadow-indigo-200 hover:from-indigo-700 hover:to-violet-700 hover:shadow-md active:scale-95 transition-all disabled:opacity-40 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
         >
           Start Building
           <span aria-hidden>→</span>

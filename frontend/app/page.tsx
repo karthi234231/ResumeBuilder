@@ -44,14 +44,15 @@ export default function HomePage() {
 
       {/* ── Hero ── */}
       <section className="max-w-5xl mx-auto px-6 pt-20 pb-14 text-center">
-        <h1 className="text-5xl sm:text-6xl font-bold text-slate-900 leading-[1.1] tracking-tight mb-5">
+        <h1 className="font-display text-5xl sm:text-6xl font-bold text-slate-900 leading-[1.1] tracking-tight mb-5">
           Your resume, built to{" "}
           <span className="text-indigo-600">pass ATS</span>
           <br />
           and impress humans.
         </h1>
-        <p className="text-lg text-slate-500 max-w-2xl mx-auto mb-12 leading-relaxed">
-          Research-backed scoring · Canvas editing · Taleo / Workday / Greenhouse simulation
+        <p className="text-lg text-slate-500 max-w-xl mx-auto mb-12 leading-relaxed">
+          50+ ATS rules · live canvas editing · PDF &amp; DOCX export.
+          <span className="block mt-1 text-base text-slate-400">Free. No account required.</span>
         </p>
 
         {/* ── Dual CTA Cards ── */}
@@ -140,7 +141,7 @@ export default function HomePage() {
                 </div>
                 <span className="text-xs font-semibold text-indigo-600 uppercase tracking-widest">ATS Intelligence</span>
               </div>
-              <h2 className="text-3xl font-bold text-slate-900 leading-snug">
+              <h2 className="font-display text-3xl font-bold text-slate-900 leading-snug">
                 Score before you submit
               </h2>
               <p className="text-slate-500 leading-relaxed">
@@ -225,7 +226,7 @@ export default function HomePage() {
                 </div>
                 <span className="text-xs font-semibold text-violet-600 uppercase tracking-widest">Canvas Editing</span>
               </div>
-              <h2 className="text-3xl font-bold text-slate-900 leading-snug">
+              <h2 className="font-display text-3xl font-bold text-slate-900 leading-snug">
                 Edit directly on the document
               </h2>
               <p className="text-slate-500 leading-relaxed">
@@ -257,7 +258,7 @@ export default function HomePage() {
                 </div>
                 <span className="text-xs font-semibold text-emerald-600 uppercase tracking-widest">Export</span>
               </div>
-              <h2 className="text-3xl font-bold text-slate-900 leading-snug">
+              <h2 className="font-display text-3xl font-bold text-slate-900 leading-snug">
                 PDF that matches what you see
               </h2>
               <p className="text-slate-500 leading-relaxed">
@@ -302,28 +303,18 @@ export default function HomePage() {
       <section className="bg-white py-20">
         <div className="max-w-5xl mx-auto px-6">
           <div className="text-center mb-12">
-            <h2 className="text-3xl font-bold text-slate-900 mb-3">{TEMPLATES.length} professional templates</h2>
+            <h2 className="font-display text-3xl font-bold text-slate-900 mb-3">Choose a template, build your resume.</h2>
             <p className="text-slate-500">Every template is ATS-tested and renders pixel-perfectly to PDF.</p>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="flex flex-wrap gap-3 justify-center mt-6">
             {templates.map((t) => (
               <Link
                 key={t.name}
                 href="/builder"
-                className="group rounded-2xl border border-slate-200 p-5 flex flex-col gap-3 hover:shadow-lg hover:border-indigo-200 transition-all duration-200"
+                className="flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:border-indigo-300 hover:text-indigo-700 hover:shadow-sm transition-all"
               >
-                <div className="flex items-center gap-3">
-                  <div className="w-4 h-4 rounded-full border-2 border-white shadow-sm" style={{ backgroundColor: t.accent }} />
-                  <span className="font-semibold text-slate-800 group-hover:text-indigo-600 transition-colors">{t.name}</span>
-                </div>
-                <p className="text-xs text-slate-400 leading-relaxed">{t.desc}</p>
-                <div className="flex flex-wrap gap-1 mt-auto">
-                  {t.tags.map((tag) => (
-                    <span key={tag} className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-500">
-                      {tag}
-                    </span>
-                  ))}
-                </div>
+                <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: t.accent }} />
+                {t.name}
               </Link>
             ))}
           </div>
