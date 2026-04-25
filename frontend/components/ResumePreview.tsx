@@ -1,10 +1,89 @@
 "use client";
+import { useState } from "react";
 import { useResumeStore } from "@/store/resumeStore";
 import {
-  ResumeData, TemplateId, SectionStyle, ResumeStyles, DEFAULT_SECTION_ORDER, CustomSection,
+  ResumeData, TemplateId, SectionStyle, ResumeStyles, DEFAULT_SECTION_ORDER,
+  CustomSection, ExperienceEntry, ProjectEntry,
 } from "@/types/resume";
+import { InlineEditableField } from "@/components/InlineEditableField";
 
-interface Props { resume: ResumeData; template: TemplateId; }
+interface Props { resume: ResumeData; template: TemplateId; editable?: boolean; }
+
+// ── Inline-edit context (only present when editable=true) ─────────────────────
+interface EditCtx {
+  setSummary: (s: string) => void;
+  updateExperienceBullet: (id: string, i: number, v: string) => void;
+  updateExperience: (id: string, data: Partial<ExperienceEntry>) => void;
+  updateProjectBullet: (id: string, i: number, v: string) => void;
+  updateProject: (id: string, data: Partial<ProjectEntry>) => void;
+}
+
+// ── Inline bullet row with delete affordance ──────────────────────────────────
+function EditableBullet({
+  text, onChange, onEnter, onDelete, cfg, ariaLabel,
+}: {
+  text: string;
+  onChange: (v: string) => void;
+  onEnter: () => void;
+  onDelete: () => void;
+  cfg: TC;
+  ariaLabel?: string;
+}) {
+  const [hovered, setHovered] = useState(false);
+  return (
+    <div
+      style={{ display: "flex", alignItems: "flex-start", marginBottom: 1.5 }}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+    >
+      <span style={{ width: 12, flexShrink: 0, fontSize: cfg.bodySize, lineHeight: cfg.lh, color: cfg.body }}>•</span>
+      <InlineEditableField
+        value={text}
+        onChange={onChange}
+        onEnter={onEnter}
+        onDeleteEmpty={onDelete}
+        style={{ fontSize: cfg.bodySize, lineHeight: cfg.lh, color: cfg.body, flex: 1 }}
+        ariaLabel={ariaLabel}
+      />
+      {hovered && (
+        <button
+          onClick={onDelete}
+          tabIndex={-1}
+          aria-label="Delete bullet"
+          style={{
+            flexShrink: 0, color: "#94a3b8", fontSize: 11, lineHeight: 1,
+            background: "none", border: "none", cursor: "pointer",
+            paddingLeft: 3, marginTop: 2,
+          }}
+          onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.color = "#ef4444"; }}
+          onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.color = "#94a3b8"; }}
+        >
+          ×
+        </button>
+      )}
+    </div>
+  );
+}
+
+// ── "Add bullet" row shown at the bottom of each bullet list in edit mode ─────
+function AddBulletRow({ onClick, cfg }: { onClick: () => void; cfg: TC }) {
+  return (
+    <div style={{ paddingLeft: 12, marginTop: 2 }}>
+      <button
+        onClick={onClick}
+        tabIndex={-1}
+        style={{
+          fontSize: cfg.smallSize, color: "#94a3b8",
+          background: "none", border: "none", cursor: "pointer", padding: 0,
+        }}
+        onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.color = "#6366f1"; }}
+        onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.color = "#94a3b8"; }}
+      >
+        + add bullet
+      </button>
+    </div>
+  );
+}
 
 // ── Template design token config ──────────────────────────────────────────────
 interface TC {
@@ -330,19 +409,31 @@ function Header({ resume, cfg, accent }: { resume: ResumeData; cfg: TC; accent: 
 }
 
 // ── Section renderers ─────────────────────────────────────────────────────────
-function renderSummary(resume: ResumeData, cfg: TC, accent: string, title: string, idx: number): JSX.Element | null {
-  if (!resume.summary) return null;
+function renderSummary(resume: ResumeData, cfg: TC, accent: string, title: string, idx: number, ctx?: EditCtx): JSX.Element | null {
+  if (!resume.summary && !ctx) return null;
+  const pStyle: React.CSSProperties = {
+    fontSize: cfg.bodySize, lineHeight: cfg.lh, color: cfg.body, marginBottom: cfg.entryGap + 2,
+  };
   return (
     <>
       <SectionHead title={title} cfg={cfg} accent={accent} idx={idx} />
-      <p style={{ fontSize: cfg.bodySize, lineHeight: cfg.lh, color: cfg.body, marginBottom: cfg.entryGap + 2 }}>
-        {resume.summary}
-      </p>
+      {ctx ? (
+        <InlineEditableField
+          value={resume.summary}
+          onChange={ctx.setSummary}
+          multiline
+          placeholder="Write your professional summary…"
+          style={pStyle}
+          ariaLabel="Professional summary"
+        />
+      ) : (
+        <p style={pStyle}>{resume.summary}</p>
+      )}
     </>
   );
 }
 
-function renderExperience(resume: ResumeData, cfg: TC, accent: string, title: string, idx: number): JSX.Element | null {
+function renderExperience(resume: ResumeData, cfg: TC, accent: string, title: string, idx: number, ctx?: EditCtx): JSX.Element | null {
   if (resume.experience.length === 0) return null;
   return (
     <>
@@ -364,11 +455,40 @@ function renderExperience(resume: ResumeData, cfg: TC, accent: string, title: st
                 {secondaryLabel}{job.location ? `, ${job.location}` : ""}
               </div>
             )}
-            {job.bullets.filter(Boolean).map((b, i) => (
-              <div key={i} style={{ fontSize: cfg.bodySize, paddingLeft: 10, marginBottom: 1.5, lineHeight: cfg.lh, color: cfg.body }}>
-                • {b}
-              </div>
-            ))}
+            {ctx ? (
+              <>
+                {job.bullets.map((b, i) => (
+                  <EditableBullet
+                    key={`${job.id}-${i}`}
+                    text={b}
+                    onChange={(v) => ctx.updateExperienceBullet(job.id, i, v)}
+                    onEnter={() => {
+                      const nb = [...job.bullets];
+                      nb.splice(i + 1, 0, "");
+                      ctx.updateExperience(job.id, { bullets: nb });
+                    }}
+                    onDelete={() => {
+                      if (job.bullets.length <= 1) return;
+                      ctx.updateExperience(job.id, { bullets: job.bullets.filter((_, bi) => bi !== i) });
+                    }}
+                    cfg={cfg}
+                    ariaLabel={`Bullet ${i + 1} for ${job.company || job.title}`}
+                  />
+                ))}
+                <AddBulletRow
+                  onClick={() => ctx.updateExperience(job.id, { bullets: [...job.bullets, ""] })}
+                  cfg={cfg}
+                />
+              </>
+            ) : (
+              <>
+                {job.bullets.filter(Boolean).map((b, i) => (
+                  <div key={i} style={{ fontSize: cfg.bodySize, paddingLeft: 10, marginBottom: 1.5, lineHeight: cfg.lh, color: cfg.body }}>
+                    • {b}
+                  </div>
+                ))}
+              </>
+            )}
           </div>
         );
       })}
@@ -427,7 +547,7 @@ function renderSkills(resume: ResumeData, cfg: TC, accent: string, title: string
   );
 }
 
-function renderProjects(resume: ResumeData, cfg: TC, accent: string, title: string, idx: number): JSX.Element | null {
+function renderProjects(resume: ResumeData, cfg: TC, accent: string, title: string, idx: number, ctx?: EditCtx): JSX.Element | null {
   if (resume.projects.length === 0) return null;
   return (
     <>
@@ -445,11 +565,40 @@ function renderProjects(resume: ResumeData, cfg: TC, accent: string, title: stri
           {proj.description && (
             <div style={{ fontSize: cfg.bodySize - 0.5, color: cfg.muted, marginBottom: 1 }}>{proj.description}</div>
           )}
-          {proj.bullets.filter(Boolean).map((b, i) => (
-            <div key={i} style={{ fontSize: cfg.bodySize, paddingLeft: 10, marginBottom: 1.5, lineHeight: cfg.lh, color: cfg.body }}>
-              • {b}
-            </div>
-          ))}
+          {ctx ? (
+            <>
+              {proj.bullets.map((b, i) => (
+                <EditableBullet
+                  key={`${proj.id}-${i}`}
+                  text={b}
+                  onChange={(v) => ctx.updateProjectBullet(proj.id, i, v)}
+                  onEnter={() => {
+                    const nb = [...proj.bullets];
+                    nb.splice(i + 1, 0, "");
+                    ctx.updateProject(proj.id, { bullets: nb });
+                  }}
+                  onDelete={() => {
+                    if (proj.bullets.length <= 1) return;
+                    ctx.updateProject(proj.id, { bullets: proj.bullets.filter((_, bi) => bi !== i) });
+                  }}
+                  cfg={cfg}
+                  ariaLabel={`Bullet ${i + 1} for ${proj.name}`}
+                />
+              ))}
+              <AddBulletRow
+                onClick={() => ctx.updateProject(proj.id, { bullets: [...proj.bullets, ""] })}
+                cfg={cfg}
+              />
+            </>
+          ) : (
+            <>
+              {proj.bullets.filter(Boolean).map((b, i) => (
+                <div key={i} style={{ fontSize: cfg.bodySize, paddingLeft: 10, marginBottom: 1.5, lineHeight: cfg.lh, color: cfg.body }}>
+                  • {b}
+                </div>
+              ))}
+            </>
+          )}
         </div>
       ))}
     </>
@@ -527,7 +676,7 @@ function renderCustomSectionDirect(cs: CustomSection, cfg: TC, accent: string, i
 }
 
 // ── Section dispatcher ────────────────────────────────────────────────────────
-type Renderer = (resume: ResumeData, cfg: TC, accent: string, title: string, idx: number) => JSX.Element | null;
+type Renderer = (resume: ResumeData, cfg: TC, accent: string, title: string, idx: number, ctx?: EditCtx) => JSX.Element | null;
 
 const SECTION_RENDERERS: Record<string, Renderer> = {
   summary:        renderSummary,
@@ -540,8 +689,17 @@ const SECTION_RENDERERS: Record<string, Renderer> = {
 };
 
 // ── Public component ──────────────────────────────────────────────────────────
-export default function ResumePreview({ resume, template }: Props) {
-  const { sectionOrder, styles } = useResumeStore();
+export default function ResumePreview({ resume, template, editable = false }: Props) {
+  const {
+    sectionOrder, styles,
+    setSummary,
+    updateExperienceBullet, updateExperience,
+    updateProjectBullet,   updateProject,
+  } = useResumeStore();
+
+  const ctx: EditCtx | undefined = editable
+    ? { setSummary, updateExperienceBullet, updateExperience, updateProjectBullet, updateProject }
+    : undefined;
 
   const cfg            = CFG[template] ?? CFG.minimal;
   const effectiveOrder = sectionOrder.length > 0 ? sectionOrder : [...DEFAULT_SECTION_ORDER];
@@ -570,7 +728,7 @@ export default function ResumePreview({ resume, template }: Props) {
         const sStyle       = styles[key as keyof ResumeStyles] as SectionStyle | undefined;
         const effectiveAcc = sStyle?.headingColor ?? cfg.accent;
         const content = renderer
-          ? renderer(resume, cfg, effectiveAcc, secLabel(template, key), idx)
+          ? renderer(resume, cfg, effectiveAcc, secLabel(template, key), idx, ctx)
           : null;
         if (!content) return null;
         return (

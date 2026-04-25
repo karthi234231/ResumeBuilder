@@ -3,8 +3,6 @@ import React, { useState, useEffect, useRef } from "react";
 import { useResumeStore } from "@/store/resumeStore";
 import { TEMPLATES, TemplateId, ResumeData } from "@/types/resume";
 import CompletenessScore from "@/components/CompletenessScore";
-import ATSScorecard from "@/components/ATSScorecard";
-import JDAnalysisPanel from "@/components/JDAnalysisPanel";
 import ResumeHealthPanel from "@/components/ResumeHealthPanel";
 import PlainTextExportPanel from "@/components/PlainTextExportPanel";
 import ShareableResumePanel from "@/components/ShareableResumePanel";
@@ -35,7 +33,6 @@ import {
   X,
   Check,
   CheckCircle2,
-  Circle,
   Palette,
   BarChart3,
   Download,
@@ -159,20 +156,6 @@ interface BuilderSidebarProps {
   onJumpToStep: (step: number) => void;
 }
 
-// ── Step definitions ──────────────────────────────────────────────────────────
-
-const SIDEBAR_STEPS = [
-  { id: 1, name: "Personal",       getCount: (_r: ResumeData) => null },
-  { id: 2, name: "Summary",        getCount: (_r: ResumeData) => null },
-  { id: 3, name: "Experience",     getCount: (r: ResumeData) => r.experience.length || null },
-  { id: 4, name: "Education",      getCount: (r: ResumeData) => r.education.length || null },
-  { id: 5, name: "Skills",         getCount: (r: ResumeData) => Object.values(r.skills).flat().length || null },
-  { id: 6, name: "Projects",       getCount: (r: ResumeData) => r.projects.length || null },
-  { id: 7, name: "Certifications", getCount: (r: ResumeData) => r.certifications.length || null },
-  { id: 8, name: "Achievements",   getCount: (r: ResumeData) => r.achievements.length || null },
-  { id: 9, name: "Custom",         getCount: (r: ResumeData) => (r.customSections ?? []).length || null },
-];
-
 // ── TemplateGrid ──────────────────────────────────────────────────────────────
 
 function TemplateGrid({
@@ -259,85 +242,6 @@ function GroupHeader({ label, icon: Icon, isOpen, onToggle, collapsed }: GroupHe
   );
 }
 
-// ── StepList ──────────────────────────────────────────────────────────────────
-
-function StepList({
-  currentStep,
-  resume,
-  onStepClick,
-  collapsed,
-}: {
-  currentStep: number;
-  resume: ResumeData;
-  onStepClick: (id: number) => void;
-  collapsed: boolean;
-}) {
-  return (
-    <div className="space-y-0.5 px-1">
-      {SIDEBAR_STEPS.map((step) => {
-        const isActive = step.id === currentStep;
-        const isCompleted = step.id < currentStep;
-        const count = step.getCount(resume);
-
-        if (collapsed) {
-          return (
-            <button
-              key={step.id}
-              onClick={() => onStepClick(step.id)}
-              title={step.name}
-              className={[
-                "w-full flex items-center justify-center p-2 rounded-lg transition-colors",
-                isActive
-                  ? "bg-indigo-50 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-400"
-                  : isCompleted
-                  ? "text-emerald-600 dark:text-emerald-400 hover:bg-slate-50 dark:hover:bg-slate-700/50"
-                  : "text-slate-400 dark:text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-700/50",
-              ].join(" ")}
-            >
-              {isCompleted ? (
-                <CheckCircle2 className="w-3.5 h-3.5" />
-              ) : isActive ? (
-                <span className="w-3.5 h-3.5 rounded-full bg-indigo-600 dark:bg-indigo-400" />
-              ) : (
-                <Circle className="w-3.5 h-3.5" />
-              )}
-            </button>
-          );
-        }
-
-        return (
-          <button
-            key={step.id}
-            onClick={() => onStepClick(step.id)}
-            className={[
-              "w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium transition-colors",
-              isActive
-                ? "bg-indigo-50 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300"
-                : isCompleted
-                ? "text-emerald-700 dark:text-emerald-400 hover:bg-slate-50 dark:hover:bg-slate-700/50"
-                : "text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-700/50",
-            ].join(" ")}
-          >
-            {isCompleted ? (
-              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-            ) : isActive ? (
-              <span className="w-3.5 h-3.5 rounded-full bg-indigo-600 dark:bg-indigo-400 shrink-0" />
-            ) : (
-              <Circle className="w-3.5 h-3.5 shrink-0 opacity-40" />
-            )}
-            <span className="flex-1 text-left">{step.name}</span>
-            {count !== null && (
-              <span className="text-[10px] tabular-nums bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-400 px-1.5 py-0.5 rounded-full">
-                {count}
-              </span>
-            )}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
 // ── Main component ────────────────────────────────────────────────────────────
 
 export default function BuilderSidebar({
@@ -359,7 +263,7 @@ export default function BuilderSidebar({
   senderName,
   onJumpToStep,
 }: BuilderSidebarProps) {
-  const { template, setTemplate, currentStep } = useResumeStore();
+  const { template, setTemplate } = useResumeStore();
 
   // Desktop-only local state
   const [collapsed, setCollapsed] = useState(false);
@@ -411,7 +315,7 @@ export default function BuilderSidebar({
               <FileText className="w-3.5 h-3.5 text-white" />
             </div>
             <span className="font-bold text-slate-900 dark:text-slate-100 text-sm truncate">
-              Sections
+              ResumeForge
             </span>
           </div>
         )}
@@ -431,24 +335,7 @@ export default function BuilderSidebar({
       {/* Scrollable groups */}
       <div className="flex-1 overflow-y-auto scrollbar-none">
 
-        {/* ── GROUP 1: Sections (always visible) ── */}
-        <div className="py-2">
-          {!collapsed && (
-            <p className="px-3 pb-1 text-[10px] font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
-              Sections
-            </p>
-          )}
-          <StepList
-            currentStep={currentStep}
-            resume={resume}
-            onStepClick={(id) => onJumpToStep(id)}
-            collapsed={collapsed}
-          />
-        </div>
-
-        <div className="divider mx-3" />
-
-        {/* ── GROUP 2: Design ── */}
+        {/* ── GROUP 1: Design ── */}
         <GroupHeader
           id="design"
           label="Design"
@@ -491,8 +378,6 @@ export default function BuilderSidebar({
           <div className="pb-3 space-y-1">
             <ScoreBar />
             <CompletenessScore />
-            <div className="px-3"><ATSScorecard /></div>
-            <div className="px-3"><JDAnalysisPanel resume={resume} /></div>
             <div className="px-3"><ResumeHealthPanel resume={resume} onJumpToStep={onJumpToStep} /></div>
           </div>
         )}
@@ -674,21 +559,6 @@ export default function BuilderSidebar({
         {/* Scrollable body */}
         <div className="flex-1 overflow-y-auto scrollbar-none">
 
-          {/* Sections */}
-          <div className="py-2">
-            <p className="px-3 pb-1 text-[10px] font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
-              Sections
-            </p>
-            <StepList
-              currentStep={currentStep}
-              resume={resume}
-              onStepClick={(id) => { onJumpToStep(id); onClose(); }}
-              collapsed={false}
-            />
-          </div>
-
-          <div className="divider mx-3" />
-
           {/* Design */}
           <GroupHeader
             id="design"
@@ -724,8 +594,6 @@ export default function BuilderSidebar({
             <div className="pb-3 space-y-1">
               <ScoreBar />
               <CompletenessScore />
-              <div className="px-3"><ATSScorecard /></div>
-              <div className="px-3"><JDAnalysisPanel resume={resume} /></div>
               <div className="px-3"><ResumeHealthPanel resume={resume} onJumpToStep={onJumpToStep} /></div>
             </div>
           )}

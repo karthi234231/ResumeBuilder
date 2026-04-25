@@ -14,9 +14,11 @@ interface Props {
   resume: ResumeData;
   template: TemplateId;
   className?: string;
+  /** When true the canvas becomes a WYSIWYG editor (summary + bullets editable inline) */
+  editable?: boolean;
 }
 
-export default function LivePreview({ resume, template, className = "" }: Props) {
+export default function LivePreview({ resume, template, className = "", editable = false }: Props) {
   const wrapRef      = useRef<HTMLDivElement>(null);
   const contentRef   = useRef<HTMLDivElement>(null);
   const [autoScale, setAutoScale]       = useState(0.5);
@@ -143,9 +145,9 @@ export default function LivePreview({ resume, template, className = "" }: Props)
         className="w-full relative"
         style={{ paddingLeft: "16px", paddingRight: "16px" }}
       >
-        {/* Paper shadow frame — IMP-07: opacity reduces during debounce window */}
+        {/* Paper shadow frame — IMP-07: opacity reduces during debounce window (skipped in editable mode) */}
         <div
-          className={`transition-opacity duration-150 ${isUpdating ? "opacity-70" : "opacity-100"}`}
+          className={`transition-opacity duration-150 ${!editable && isUpdating ? "opacity-70" : "opacity-100"}`}
           style={{
             height: scaledHeight,
             overflow: "hidden",
@@ -169,8 +171,10 @@ export default function LivePreview({ resume, template, className = "" }: Props)
               MozOsxFontSmoothing: "grayscale",
             } as React.CSSProperties}
           >
-            {/* IMP-06: Use displayResume (debounced) for actual preview render */}
-            <ResumePreview resume={displayResume} template={template} />
+            {/* In editable mode use live resume (no debounce) so the isFocused guard in
+                InlineEditableField keeps the active field responsive. In read-only mode
+                use displayResume (debounced) to prevent re-renders on every keystroke. */}
+            <ResumePreview resume={editable ? resume : displayResume} template={template} editable={editable} />
           </div>
 
           {/* Page-break indicator lines */}

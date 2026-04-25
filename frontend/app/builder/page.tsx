@@ -13,6 +13,8 @@ import AchievementsStep     from "@/components/steps/AchievementsStep";
 import CustomSectionsStep   from "@/components/steps/CustomSectionsStep";
 import TemplateGate         from "@/components/TemplateGate";
 import LivePreview          from "@/components/LivePreview";
+import ATSScorecard         from "@/components/ATSScorecard";
+import JDAnalysisPanel      from "@/components/JDAnalysisPanel";
 import ThemeToggle          from "@/components/ThemeToggle";
 import BuilderSidebar       from "@/components/BuilderSidebar";
 import { AnimatePresence, motion } from "framer-motion";
@@ -964,6 +966,40 @@ export default function BuilderPage() {
             )}
           </div>
 
+          {/* Step stepper — desktop only */}
+          <div className="hidden lg:flex items-center border-b border-slate-100 dark:border-slate-700 overflow-x-auto scrollbar-none shrink-0 bg-white dark:bg-slate-800">
+            {Array.from({ length: 9 }, (_, i) => {
+              const step = i + 1;
+              const isActive = step === currentStep;
+              const isCompleted = step < currentStep;
+              return (
+                <button
+                  key={step}
+                  onClick={() => navigateToStep(step)}
+                  className={[
+                    "flex items-center gap-1.5 px-3 py-2.5 text-xs font-medium whitespace-nowrap border-b-2 transition-colors shrink-0",
+                    isActive
+                      ? "border-indigo-600 text-indigo-600 dark:text-indigo-400 dark:border-indigo-400"
+                      : isCompleted
+                      ? "border-transparent text-emerald-600 dark:text-emerald-400 hover:border-slate-200 dark:hover:border-slate-600"
+                      : "border-transparent text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 hover:border-slate-200 dark:hover:border-slate-600",
+                  ].join(" ")}
+                >
+                  {isCompleted ? (
+                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                  ) : (
+                    <span className={`w-4 h-4 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0 ${
+                      isActive
+                        ? "bg-indigo-600 text-white"
+                        : "bg-slate-200 dark:bg-slate-600 text-slate-500 dark:text-slate-400"
+                    }`}>{step}</span>
+                  )}
+                  {STEP_NAMES[step]}
+                </button>
+              );
+            })}
+          </div>
+
           {/* Scrollable form content */}
           <div className="flex-1 overflow-y-auto px-4 pb-6 pt-4">
             <AnimatePresence mode="wait" initial={false}>
@@ -1044,10 +1080,18 @@ export default function BuilderPage() {
           </div>
         </div>
 
-        {/* ────── RIGHT: Live preview — full height, no header ────── */}
-        <div className="hidden lg:flex flex-col w-[50vw] shrink-0 bg-slate-50 dark:bg-slate-900 overflow-hidden">
-          <div className="flex-1 overflow-y-auto scrollbar-none p-4">
-            <LivePreview resume={resume} template={template as TemplateId} />
+        {/* ────── RIGHT: Live preview + Analysis panels ────── */}
+        <div className="hidden lg:flex flex-col w-[50vw] shrink-0 bg-slate-50 dark:bg-slate-900 overflow-y-auto scrollbar-none">
+          <div className="p-4">
+            <LivePreview resume={resume} template={template as TemplateId} editable />
+          </div>
+          {/* ATS + JD Analysis below resume */}
+          <div className="shrink-0 border-t border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-4 space-y-4">
+            <p className="text-[10px] font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
+              Resume Analysis
+            </p>
+            <ATSScorecard />
+            <JDAnalysisPanel resume={resume} />
           </div>
         </div>
 
