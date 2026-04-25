@@ -19,9 +19,11 @@ interface EditCtx {
   setSkillCategory: (category: keyof Skills, values: string[]) => void;
   updateExperienceBullet: (id: string, i: number, v: string) => void;
   updateExperience: (id: string, data: Partial<ExperienceEntry>) => void;
+  moveExperienceBullet: (id: string, from: number, to: number) => void;
   updateEducation: (id: string, data: Partial<EducationEntry>) => void;
   updateProjectBullet: (id: string, i: number, v: string) => void;
   updateProject: (id: string, data: Partial<ProjectEntry>) => void;
+  moveProjectBullet: (id: string, from: number, to: number) => void;
   updateCertification: (id: string, data: Partial<CertificationEntry>) => void;
   updateAchievement: (id: string, data: Partial<AchievementEntry>) => void;
   updateCustomSection: (id: string, data: Partial<CustomSection>) => void;
@@ -50,24 +52,45 @@ function F({
   );
 }
 
+// ── Drag handle icon ─────────────────────────────────────────────────────────
+const DragHandle = () => (
+  <svg width="10" height="14" viewBox="0 0 10 14" fill="currentColor" className="text-slate-300 hover:text-slate-500 cursor-grab active:cursor-grabbing shrink-0">
+    <circle cx="3" cy="3"  r="1.2"/><circle cx="7" cy="3"  r="1.2"/>
+    <circle cx="3" cy="7"  r="1.2"/><circle cx="7" cy="7"  r="1.2"/>
+    <circle cx="3" cy="11" r="1.2"/><circle cx="7" cy="11" r="1.2"/>
+  </svg>
+);
+
 // ── Editable bullet row ───────────────────────────────────────────────────────
 function EditableBullet({
-  text, onChange, onEnter, onDelete, cfg, ariaLabel,
+  text, onChange, onEnter, onDelete, onReorder, index, cfg, ariaLabel,
 }: {
   text: string;
   onChange: (v: string) => void;
   onEnter: () => void;
   onDelete: () => void;
+  onReorder: (from: number, to: number) => void;
+  index: number;
   cfg: TC;
   ariaLabel?: string;
 }) {
   const [hovered, setHovered] = useState(false);
   return (
     <div
-      style={{ display: "flex", alignItems: "flex-start", marginBottom: 1.5 }}
+      draggable
+      onDragStart={(e) => { e.dataTransfer.setData("bullet-index", String(index)); }}
+      onDragOver={(e) => { e.preventDefault(); e.currentTarget.style.borderTop = "2px solid #6366f1"; }}
+      onDragLeave={(e) => { e.currentTarget.style.borderTop = ""; }}
+      onDrop={(e) => {
+        e.currentTarget.style.borderTop = "";
+        const from = parseInt(e.dataTransfer.getData("bullet-index"), 10);
+        if (!isNaN(from) && from !== index) onReorder(from, index);
+      }}
+      style={{ display: "flex", alignItems: "flex-start", gap: 4, cursor: "default", marginBottom: 1.5 }}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
     >
+      <DragHandle />
       <span style={{ width: 12, flexShrink: 0, fontSize: cfg.bodySize, lineHeight: cfg.lh, color: cfg.body }}>•</span>
       <RichEditableField
         value={text}
@@ -406,10 +429,11 @@ function renderExperience(resume: ResumeData, cfg: TC, accent: string, title: st
             {ctx ? (
               <>
                 {job.bullets.map((b, i) => (
-                  <EditableBullet key={`${job.id}-${i}`} text={b}
+                  <EditableBullet key={`${job.id}-${i}`} text={b} index={i}
                     onChange={(v) => ctx.updateExperienceBullet(job.id, i, v)}
                     onEnter={() => { const nb = [...job.bullets]; nb.splice(i + 1, 0, ""); ctx.updateExperience(job.id, { bullets: nb }); }}
                     onDelete={() => { if (job.bullets.length <= 1) return; ctx.updateExperience(job.id, { bullets: job.bullets.filter((_, bi) => bi !== i) }); }}
+                    onReorder={(from, to) => ctx.moveExperienceBullet(job.id, from, to)}
                     cfg={cfg} ariaLabel={`Bullet ${i + 1}`} />
                 ))}
                 <AddBulletRow onClick={() => ctx.updateExperience(job.id, { bullets: [...job.bullets, ""] })} cfg={cfg} />
@@ -551,10 +575,11 @@ function renderProjects(resume: ResumeData, cfg: TC, accent: string, title: stri
           {ctx ? (
             <>
               {proj.bullets.map((b, i) => (
-                <EditableBullet key={`${proj.id}-${i}`} text={b}
+                <EditableBullet key={`${proj.id}-${i}`} text={b} index={i}
                   onChange={(v) => ctx.updateProjectBullet(proj.id, i, v)}
                   onEnter={() => { const nb = [...proj.bullets]; nb.splice(i + 1, 0, ""); ctx.updateProject(proj.id, { bullets: nb }); }}
                   onDelete={() => { if (proj.bullets.length <= 1) return; ctx.updateProject(proj.id, { bullets: proj.bullets.filter((_, bi) => bi !== i) }); }}
+                  onReorder={(from, to) => ctx.moveProjectBullet(proj.id, from, to)}
                   cfg={cfg} ariaLabel={`Bullet ${i + 1}`} />
               ))}
               <AddBulletRow onClick={() => ctx.updateProject(proj.id, { bullets: [...proj.bullets, ""] })} cfg={cfg} />
@@ -664,10 +689,16 @@ function renderCustomSectionDirect(cs: CustomSection, cfg: TC, accent: string, i
           {ctx ? (
             <>
               {entry.bullets.map((b, bi) => (
-                <EditableBullet key={`${entry.id}-${bi}`} text={b}
+                <EditableBullet key={`${entry.id}-${bi}`} text={b} index={bi}
                   onChange={(v) => ctx.updateCustomSection(cs.id, { entries: cs.entries.map((e, i) => i === ei ? { ...e, bullets: e.bullets.map((bv, bii) => bii === bi ? v : bv) } : e) })}
                   onEnter={() => { const nb = [...entry.bullets]; nb.splice(bi + 1, 0, ""); ctx.updateCustomSection(cs.id, { entries: cs.entries.map((e, i) => i === ei ? { ...e, bullets: nb } : e) }); }}
                   onDelete={() => { if (entry.bullets.length <= 1) return; ctx.updateCustomSection(cs.id, { entries: cs.entries.map((e, i) => i === ei ? { ...e, bullets: e.bullets.filter((_, bii) => bii !== bi) } : e) }); }}
+                  onReorder={(from, to) => {
+                    const bullets = [...entry.bullets];
+                    const [item] = bullets.splice(from, 1);
+                    bullets.splice(to, 0, item);
+                    ctx.updateCustomSection(cs.id, { entries: cs.entries.map((e, i) => i === ei ? { ...e, bullets } : e) });
+                  }}
                   cfg={cfg} ariaLabel={`Bullet ${bi + 1}`} />
               ))}
               <AddBulletRow onClick={() => ctx.updateCustomSection(cs.id, { entries: cs.entries.map((e, i) => i === ei ? { ...e, bullets: [...e.bullets, ""] } : e) })} cfg={cfg} />
@@ -699,20 +730,20 @@ const SECTION_RENDERERS: Record<string, Renderer> = {
 // ── Public component ──────────────────────────────────────────────────────────
 export default function ResumePreview({ resume, template, editable = false }: Props) {
   const {
-    sectionOrder, styles, sectionLabels,
+    sectionOrder, styles, sectionLabels, sectionSpacing,
     setSummary, setPersonal, setSectionLabel, setSkillCategory,
-    updateExperienceBullet, updateExperience,
+    updateExperienceBullet, updateExperience, moveExperienceBullet,
     updateEducation,
-    updateProjectBullet, updateProject,
+    updateProjectBullet, updateProject, moveProjectBullet,
     updateCertification, updateAchievement,
     updateCustomSection,
   } = useResumeStore();
 
   const ctx: EditCtx | undefined = editable ? {
     setSummary, setPersonal, setSectionLabel, setSkillCategory,
-    updateExperienceBullet, updateExperience,
+    updateExperienceBullet, updateExperience, moveExperienceBullet,
     updateEducation,
-    updateProjectBullet, updateProject,
+    updateProjectBullet, updateProject, moveProjectBullet,
     updateCertification, updateAchievement,
     updateCustomSection,
   } : undefined;
@@ -741,7 +772,12 @@ export default function ResumePreview({ resume, template, editable = false }: Pr
         const label        = secLabel(template, key, sectionLabels);
         const content      = renderer ? renderer(resume, cfg, effectiveAcc, label, idx, ctx) : null;
         if (!content) return null;
-        return <div key={key} style={sectionWrapStyle(sStyle)}>{content}</div>;
+        const extraSpacing = sectionSpacing[key] ?? 0;
+        return (
+          <div key={key} style={{ ...sectionWrapStyle(sStyle), marginBottom: extraSpacing > 0 ? extraSpacing : undefined }}>
+            {content}
+          </div>
+        );
       })}
 
       {/* Custom sections */}

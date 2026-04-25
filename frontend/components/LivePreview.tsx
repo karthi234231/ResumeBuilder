@@ -22,7 +22,7 @@ interface Props {
 }
 
 export default function LivePreview({ resume, template, className = "", editable = false }: Props) {
-  const { photoPosition, photoSize, setPhotoPosition, setPhotoSize, setPhoto } = useResumeStore();
+  const { photoPosition, photoSize, setPhotoPosition, setPhotoSize, setPhoto, sectionSpacing, setSectionSpacing } = useResumeStore();
 
   const wrapRef      = useRef<HTMLDivElement>(null);
   const contentRef   = useRef<HTMLDivElement>(null);
@@ -143,6 +143,32 @@ export default function LivePreview({ resume, template, className = "", editable
           )}
         </div>
       </div>
+
+      {/* Section spacing controls — editable mode only */}
+      {editable && (
+        <div className="flex items-center gap-2 px-1 mb-2 flex-wrap">
+          <span className="text-[10px] text-slate-400 font-medium">Section gaps:</span>
+          {["summary","experience","education","skills","projects","certifications","achievements"].map(key => {
+            const val = sectionSpacing[key] ?? 0;
+            return (
+              <div key={key} className="flex items-center gap-0.5">
+                <span className="text-[9px] text-slate-400 capitalize w-[52px] truncate">{key}</span>
+                <button
+                  onClick={() => setSectionSpacing(key, -8)}
+                  disabled={val <= 0}
+                  className="w-4 h-4 rounded text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center justify-center text-xs disabled:opacity-30 leading-none"
+                >−</button>
+                <span className="text-[9px] text-slate-500 w-5 text-center font-mono">{val}</span>
+                <button
+                  onClick={() => setSectionSpacing(key, +8)}
+                  disabled={val >= 48}
+                  className="w-4 h-4 rounded text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center justify-center text-xs disabled:opacity-30 leading-none"
+                >+</button>
+              </div>
+            );
+          })}
+        </div>
+      )}
 
       {/* Scaled A4 preview */}
       <div

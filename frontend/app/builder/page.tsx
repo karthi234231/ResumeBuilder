@@ -1082,6 +1082,53 @@ export default function BuilderPage() {
 
         {/* ────── RIGHT: Live preview + Analysis panels ────── */}
         <div className="hidden lg:flex flex-col w-[50vw] shrink-0 bg-slate-50 dark:bg-slate-900 overflow-y-auto scrollbar-none">
+          {/* Download row */}
+          <div className="sticky top-0 z-20 flex items-center gap-2 px-4 py-2 bg-white/90 dark:bg-slate-800/90 backdrop-blur border-b border-slate-200 dark:border-slate-700 shrink-0">
+            {/* PDF download — primary green */}
+            <button
+              onClick={handleGenerate}
+              disabled={isGenerating || !isOnline}
+              className="btn-success flex items-center gap-1.5 text-xs py-1.5 px-3 flex-1"
+            >
+              {isGenerating
+                ? <><Loader2 className="w-3.5 h-3.5 animate-spin" />Generating…</>
+                : <><Download className="w-3.5 h-3.5" />Download PDF</>
+              }
+            </button>
+            {/* DOCX download — secondary */}
+            <button
+              onClick={handleDownloadDOCX}
+              disabled={isDownloadingDocx || !isOnline}
+              className="btn-secondary flex items-center gap-1.5 text-xs py-1.5 px-3"
+              title="Download DOCX"
+            >
+              {isDownloadingDocx
+                ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                : <FileText className="w-3.5 h-3.5" />
+              }
+              <span className="hidden xl:inline">DOCX</span>
+            </button>
+          </div>
+          {/* Template switcher */}
+          <div className="flex items-center gap-2 px-4 py-2 overflow-x-auto scrollbar-none border-b border-slate-100 dark:border-slate-700 bg-white dark:bg-slate-800 shrink-0">
+            <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap shrink-0">Template</span>
+            {TEMPLATES.map((t) => (
+              <button
+                key={t.id}
+                onClick={() => setTemplate(t.id)}
+                className={[
+                  "flex flex-col items-center gap-0.5 shrink-0 rounded-lg border-2 px-2 py-1.5 transition-all text-center",
+                  template === t.id
+                    ? "border-indigo-500 bg-indigo-50 dark:bg-indigo-900/30"
+                    : "border-transparent hover:border-slate-200 dark:hover:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-700",
+                ].join(" ")}
+                title={t.name}
+              >
+                <span className="text-[9px] font-medium text-slate-600 dark:text-slate-300 whitespace-nowrap leading-tight">{t.name}</span>
+                {template === t.id && <span className="w-1 h-1 rounded-full bg-indigo-500" />}
+              </button>
+            ))}
+          </div>
           <div className="p-4">
             <LivePreview resume={resume} template={template as TemplateId} editable />
           </div>

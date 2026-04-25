@@ -137,6 +137,10 @@ interface ResumeStore {
   sectionLabels: Record<string, string>;
   setSectionLabel: (key: string, label: string) => void;
 
+  // Section spacing overrides
+  sectionSpacing: Record<string, number>;
+  setSectionSpacing: (key: string, delta: number) => void;
+
   // Photo position & size (canvas overlay)
   photoPosition: { x: number; y: number } | null;
   photoSize: number;
@@ -167,6 +171,7 @@ export const useResumeStore = create<ResumeStore>()(
       sectionOrder: [...DEFAULT_SECTION_ORDER],
       styles: { global: { scale: 1.09 } },
       sectionLabels: {},
+      sectionSpacing: {},
       photoPosition: null,
       photoSize: 70,
 
@@ -528,6 +533,14 @@ export const useResumeStore = create<ResumeStore>()(
       setSectionLabel: (key, label) =>
         set((s) => ({ sectionLabels: { ...s.sectionLabels, [key]: label } })),
 
+      setSectionSpacing: (key, delta) =>
+        set((s) => ({
+          sectionSpacing: {
+            ...s.sectionSpacing,
+            [key]: Math.max(0, Math.min(48, (s.sectionSpacing[key] ?? 0) + delta)),
+          },
+        })),
+
       setPhotoPosition: (pos) => set({ photoPosition: pos }),
       setPhotoSize: (size) => set({ photoSize: size }),
 
@@ -620,6 +633,7 @@ export const useResumeStore = create<ResumeStore>()(
           sectionOrder: [...DEFAULT_SECTION_ORDER],
           styles: { global: { scale: 1.09 } },
           sectionLabels: {},
+          sectionSpacing: {},
           photoPosition: null,
           photoSize: 70,
         }),
@@ -637,6 +651,7 @@ export const useResumeStore = create<ResumeStore>()(
         sectionOrder:     state.sectionOrder,
         styles:           state.styles,
         sectionLabels:    state.sectionLabels,
+        sectionSpacing:   state.sectionSpacing,
         photoPosition:    state.photoPosition,
         photoSize:        state.photoSize,
       }),
@@ -666,6 +681,10 @@ export const useResumeStore = create<ResumeStore>()(
           // Backfill sectionLabels for existing users
           if (!state.sectionLabels) {
             state.sectionLabels = {};
+          }
+          // Backfill sectionSpacing for existing users
+          if (!state.sectionSpacing) {
+            state.sectionSpacing = {};
           }
           // Backfill photo layout for existing users
           if (state.photoSize == null || isNaN(state.photoSize)) {

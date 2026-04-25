@@ -12,7 +12,32 @@
       "Bash(echo \"EXIT_CODE:$?\")",
       "Bash(node -e ':*)",
       "mcp__ide__getDiagnostics",
-      "Bash(pip install:*)"
+      "Bash(pip install:*)",
+      "Bash(echo \"TSC_EXIT:$?\")",
+      "Bash(mkdir -p /mnt/c/temp)",
+      "Bash(node_modules/.bin/tsc --noEmit)",
+      "Bash(echo \"DONE:$?\")",
+      "Bash(echo \"FINAL_EXIT:$?\")",
+      "WebSearch",
+      "WebFetch(domain:www.22skills.com)",
+      "WebFetch(domain:hirelytica.com)",
+      "WebFetch(domain:resources.workable.com)",
+      "WebFetch(domain:arxiv.org)",
+      "WebFetch(domain:www.brookings.edu)",
+      "WebFetch(domain:scale.jobs)",
+      "WebFetch(domain:www.jobscan.co)",
+      "WebFetch(domain:www.resumeadapter.com)",
+      "WebFetch(domain:www.nature.com)",
+      "WebFetch(domain:www.mdpi.com)",
+      "WebFetch(domain:pmc.ncbi.nlm.nih.gov)",
+      "WebFetch(domain:www.eeoc.gov)",
+      "WebFetch(domain:www.cvowl.com)",
+      "WebFetch(domain:blog.theinterviewguys.com)",
+      "WebFetch(domain:resumegyani.in)",
+      "WebFetch(domain:www.herohunt.ai)",
+      "WebFetch(domain:jobscoutly.com)",
+      "WebFetch(domain:www.washington.edu)",
+      "Bash(npm install:*)"
     ]
   }
 }
