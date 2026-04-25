@@ -13,6 +13,12 @@ const BENCHMARKS: Record<TargetRole, Benchmark> = {
   "mobile-developer":   { p25: 42, p50: 61, p75: 79 },
   "qa-engineer":        { p25: 39, p50: 58, p75: 77 },
   "product-manager":    { p25: 36, p50: 55, p75: 74 },
+  "business-analyst":   { p25: 37, p50: 56, p75: 75 },
+  "ux-designer":        { p25: 38, p50: 57, p75: 76 },
+  "cloud-architect":    { p25: 43, p50: 62, p75: 81 },
+  "finance-analyst":    { p25: 35, p50: 54, p75: 73 },
+  "marketing-manager":  { p25: 34, p50: 53, p75: 72 },
+  "executive":          { p25: 32, p50: 51, p75: 70 },
   "fresher":            { p25: 30, p50: 48, p75: 66 },
 };
 

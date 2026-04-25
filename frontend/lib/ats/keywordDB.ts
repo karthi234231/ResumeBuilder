@@ -9,6 +9,12 @@ export type TargetRole =
   | "mobile-developer"
   | "qa-engineer"
   | "product-manager"
+  | "business-analyst"
+  | "ux-designer"
+  | "cloud-architect"
+  | "finance-analyst"
+  | "marketing-manager"
+  | "executive"
   | "fresher";
 
 interface RoleKeywords {
@@ -68,6 +74,39 @@ export const KEYWORD_DB: Record<TargetRole, RoleKeywords> = {
     important: ["user research", "A/B testing", "product strategy", "cross-functional", "go-to-market", "metrics", "prioritization"],
     bonus: ["SQL", "Figma", "NPS", "churn", "retention", "funnel analysis", "competitive analysis", "product analytics"],
   },
+  "business-analyst": {
+    critical: ["requirements gathering", "user stories", "stakeholders", "process improvement", "SQL", "Jira", "business process", "gap analysis"],
+    important: ["Agile", "Scrum", "UAT", "wireframes", "data analysis", "BPMN", "workflow", "documentation", "BRD"],
+    bonus: ["Visio", "Confluence", "SAP", "Salesforce", "KPIs", "workflow automation", "Tableau", "Power BI"],
+  },
+  "ux-designer": {
+    critical: ["Figma", "user research", "wireframes", "prototyping", "usability testing", "UX", "design systems", "user flows"],
+    important: ["Adobe XD", "Sketch", "journey mapping", "accessibility", "A/B testing", "Invision", "responsive design", "interaction design"],
+    bonus: ["Framer", "design tokens", "component library", "motion design", "HTML", "CSS", "Principle", "Zeplin"],
+  },
+  "cloud-architect": {
+    critical: ["AWS", "Azure", "GCP", "Kubernetes", "Docker", "Terraform", "microservices", "system design", "networking"],
+    important: ["IAM", "VPC", "serverless", "Lambda", "EKS", "CI/CD", "infrastructure as code", "security", "observability"],
+    bonus: ["eBPF", "service mesh", "Istio", "FinOps", "cost optimization", "multi-cloud", "Vault", "Consul", "ArgoCD"],
+  },
+  // Research §3.4 — Finance & Accounting
+  "finance-analyst": {
+    critical: ["GAAP", "Excel", "financial modeling", "variance analysis", "SQL", "financial statements", "budgeting", "forecasting"],
+    important: ["IFRS", "SAP", "Oracle Financials", "Hyperion", "DCF", "Bloomberg", "ERP", "reconciliation", "reporting"],
+    bonus: ["SOX", "PCAOB", "M&A", "due diligence", "FactSet", "LBO", "EBITDA", "Power BI", "VBA"],
+  },
+  // Research §3.6 — Marketing & Creative
+  "marketing-manager": {
+    critical: ["SEO", "Google Analytics", "content strategy", "campaign management", "social media", "email marketing", "CRM", "digital marketing"],
+    important: ["HubSpot", "Salesforce", "SEM", "PPC", "A/B testing", "conversion rate", "Marketo", "brand strategy", "analytics"],
+    bonus: ["CAC", "LTV", "ROAS", "CTR", "UTM tracking", "attribution", "programmatic", "Google Ads", "Meta Ads"],
+  },
+  // Research §3.7 — Executive & Leadership
+  "executive": {
+    critical: ["P&L", "strategic planning", "organizational leadership", "stakeholder management", "revenue growth", "board", "C-suite"],
+    important: ["digital transformation", "M&A", "EBITDA", "organizational design", "change management", "talent development", "OKRs"],
+    bonus: ["IPO", "turnaround", "succession planning", "market expansion", "enterprise", "business development", "governance", "ESG"],
+  },
   "fresher": {
     critical: ["Git", "SQL", "internship", "project", "team", "learning", "problem solving"],
     important: ["Java", "Python", "JavaScript", "data structures", "algorithms", "HTML", "CSS", "communication"],
@@ -86,6 +125,12 @@ export const ROLE_LABELS: Record<TargetRole, string> = {
   "mobile-developer":   "Mobile Developer",
   "qa-engineer":        "QA Engineer",
   "product-manager":    "Product Manager",
+  "business-analyst":   "Business Analyst",
+  "ux-designer":        "UX Designer",
+  "cloud-architect":    "Cloud Architect",
+  "finance-analyst":    "Finance Analyst",
+  "marketing-manager":  "Marketing Manager",
+  "executive":          "Executive / C-Suite",
   "fresher":            "Fresher / Entry Level",
 };
 

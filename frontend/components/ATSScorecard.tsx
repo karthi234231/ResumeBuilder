@@ -16,8 +16,12 @@ import { analyzeWritingQuality } from "@/lib/ats/passiveVoice";
 import {
   Shield, ChevronDown, ChevronUp, CheckCircle2, XCircle,
   AlertCircle, Sparkles, X, FileText, TrendingUp,
-  Zap, Target, BookOpen, PenLine,
+  Zap, Target, BookOpen, PenLine, Building2,
 } from "lucide-react";
+import {
+  simulateTaleo, simulateWorkday, simulateGreenhouse,
+  TaleoResult, WorkdayResult, GreenhouseResult,
+} from "@/lib/ats/platformSimulator";
 
 // ─────────────────────────────────────────
 // Score ring (SVG donut)
@@ -607,6 +611,241 @@ function JDMatchPanel({ resume }: { resume: ReturnType<typeof useResumeStore.get
 }
 
 // ─────────────────────────────────────────
+// Platform Simulator panels
+// ─────────────────────────────────────────
+
+function TierDot({ tier }: { tier: "weak" | "moderate" | "strong" | "low" | "medium" | "high" }) {
+  const good  = tier === "strong" || tier === "high";
+  const mid   = tier === "moderate" || tier === "medium";
+  const color = good ? "#059669" : mid ? "#d97706" : "#dc2626";
+  const label = good ? "Strong" : mid ? "Moderate" : "Weak";
+  return (
+    <span className="inline-flex items-center gap-1.5 text-xs font-bold" style={{ color }}>
+      <span className="w-2 h-2 rounded-full inline-block" style={{ backgroundColor: color }} />
+      {label}
+    </span>
+  );
+}
+
+function PlatformScoreBar({ score, color }: { score: number; color: string }) {
+  return (
+    <div className="flex items-center gap-2">
+      <div className="flex-1 h-2 bg-slate-100 dark:bg-slate-700 rounded-full overflow-hidden">
+        <div className="h-full rounded-full transition-all duration-700" style={{ width: `${score}%`, backgroundColor: color }} />
+      </div>
+      <span className="text-xs font-black tabular-nums w-8 text-right" style={{ color }}>{score}</span>
+    </div>
+  );
+}
+
+function TaleoPanel({ result }: { result: TaleoResult }) {
+  const color = result.exactHits >= 15 ? "#059669" : result.exactHits >= 10 ? "#d97706" : "#dc2626";
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between">
+        <div>
+          <p className="text-sm font-bold text-slate-900 dark:text-slate-100">Taleo / Oracle HCM</p>
+          <p className="text-[11px] text-slate-400 mt-0.5">Exact-substring keyword gate · used by ~30% of Fortune 500</p>
+        </div>
+        <TierDot tier={result.passTier} />
+      </div>
+
+      <PlatformScoreBar score={result.score} color={color} />
+
+      <div className="grid grid-cols-2 gap-2 text-center">
+        <div className="rounded-xl p-2.5 bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-100 dark:border-emerald-800">
+          <p className="text-xl font-black text-emerald-600 dark:text-emerald-400">{result.exactHits}</p>
+          <p className="text-[10px] text-slate-400">Exact hits</p>
+        </div>
+        <div className="rounded-xl p-2.5 bg-red-50 dark:bg-red-900/20 border border-red-100 dark:border-red-800">
+          <p className="text-xl font-black text-red-500">{result.missedKeywords.length}</p>
+          <p className="text-[10px] text-slate-400">Missed keywords</p>
+        </div>
+      </div>
+
+      <div className="rounded-xl p-3 border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
+        <span className="font-semibold text-slate-800 dark:text-slate-200 block mb-1">Recruiter insight</span>
+        {result.tip}
+      </div>
+
+      {result.missedKeywords.length > 0 && (
+        <div>
+          <p className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5">
+            Add these verbatim (top {Math.min(8, result.missedKeywords.length)})
+          </p>
+          <div className="flex flex-wrap gap-1.5">
+            {result.missedKeywords.slice(0, 8).map((kw) => (
+              <span key={kw} className="text-[11px] px-2 py-0.5 rounded-full bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-700 text-red-600 dark:text-red-400 font-medium">
+                {kw}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function WorkdayPanel({ result }: { result: WorkdayResult }) {
+  const color = result.score >= 75 ? "#059669" : result.score >= 55 ? "#d97706" : "#dc2626";
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between">
+        <div>
+          <p className="text-sm font-bold text-slate-900 dark:text-slate-100">Workday / HiredScore AI</p>
+          <p className="text-[11px] text-slate-400 mt-0.5">Skills ontology + semantic expansion · handles plurals & gerunds</p>
+        </div>
+        <TierDot tier={result.confidenceTier} />
+      </div>
+
+      <PlatformScoreBar score={result.score} color={color} />
+
+      <div className="grid grid-cols-2 gap-2">
+        <div className="rounded-xl p-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+          <p className="text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Critical</p>
+          <p className="text-sm font-black text-slate-900 dark:text-slate-100">
+            {result.criticalMatched}<span className="text-slate-400 font-normal">/{result.criticalTotal}</span>
+          </p>
+        </div>
+        <div className="rounded-xl p-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+          <p className="text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Important</p>
+          <p className="text-sm font-black text-slate-900 dark:text-slate-100">
+            {result.importantMatched}<span className="text-slate-400 font-normal">/{result.importantTotal}</span>
+          </p>
+        </div>
+      </div>
+
+      {result.variationMatches.length > 0 && (
+        <div className="rounded-xl p-2.5 bg-indigo-50 dark:bg-indigo-900/20 border border-indigo-100 dark:border-indigo-800">
+          <p className="text-[10px] font-semibold text-indigo-700 dark:text-indigo-300 mb-1">
+            Workday matched via variation (would miss on Taleo)
+          </p>
+          <div className="flex flex-wrap gap-1">
+            {result.variationMatches.map((kw) => (
+              <span key={kw} className="text-[11px] px-2 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300 font-medium">
+                {kw}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div className="rounded-xl p-3 border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
+        <span className="font-semibold text-slate-800 dark:text-slate-200 block mb-1">Recruiter insight</span>
+        {result.tip}
+      </div>
+    </div>
+  );
+}
+
+function GreenhousePanel({ result }: { result: GreenhouseResult }) {
+  const color = result.score >= 75 ? "#059669" : result.score >= 55 ? "#d97706" : "#dc2626";
+  const subBar = (label: string, val: number, weight: string) => {
+    const c = val >= 75 ? "#059669" : val >= 55 ? "#d97706" : "#dc2626";
+    return (
+      <div key={label} className="flex items-center gap-2">
+        <span className="text-[10px] text-slate-400 w-16 shrink-0">{label}</span>
+        <span className="text-[9px] text-slate-300 dark:text-slate-600 w-7 text-right shrink-0">{weight}</span>
+        <div className="flex-1 h-1.5 bg-slate-100 dark:bg-slate-700 rounded-full overflow-hidden">
+          <div className="h-full rounded-full transition-all duration-700" style={{ width: `${val}%`, backgroundColor: c }} />
+        </div>
+        <span className="text-[10px] font-bold tabular-nums w-7 text-right shrink-0" style={{ color: c }}>{val}%</span>
+      </div>
+    );
+  };
+
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between">
+        <div>
+          <p className="text-sm font-bold text-slate-900 dark:text-slate-100">Greenhouse</p>
+          <p className="text-[11px] text-slate-400 mt-0.5">Human scorecard — no algorithmic filter · 6-second recruiter scan</p>
+        </div>
+        <TierDot tier={result.readabilityTier} />
+      </div>
+
+      <PlatformScoreBar score={result.score} color={color} />
+
+      <div className="space-y-2">
+        {subBar("Format",  result.formatScore,  "40%")}
+        {subBar("Content", result.contentScore, "35%")}
+        {subBar("Writing", result.writingScore, "25%")}
+      </div>
+
+      <div className="rounded-xl p-3 border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
+        <span className="font-semibold text-slate-800 dark:text-slate-200 block mb-1">Recruiter insight</span>
+        {result.tip}
+      </div>
+
+      {result.weakSignals.length > 0 && (
+        <div className="space-y-1.5">
+          <p className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Weak signals</p>
+          {result.weakSignals.map((sig, i) => (
+            <div key={i} className="flex items-start gap-2 text-[11px] text-amber-700 dark:text-amber-300">
+              <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-px text-amber-500" />
+              <span>{sig}</span>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function PlatformSimPanel({ resumeText, role }: { resumeText: string; role: TargetRole }) {
+  const [platform, setPlatform] = useState<"taleo" | "workday" | "greenhouse">("taleo");
+
+  const taleo      = useMemo(() => simulateTaleo(resumeText, role),      [resumeText, role]);
+  const workday    = useMemo(() => simulateWorkday(resumeText, role),     [resumeText, role]);
+  const greenhouse = useMemo(() => simulateGreenhouse(resumeText, role),  [resumeText, role]);
+
+  const scores = [
+    { key: "taleo"      as const, label: "Taleo",      score: taleo.score,      color: taleo.score >= 70 ? "#059669" : taleo.score >= 50 ? "#d97706" : "#dc2626" },
+    { key: "workday"    as const, label: "Workday",    score: workday.score,    color: workday.score >= 70 ? "#059669" : workday.score >= 50 ? "#d97706" : "#dc2626" },
+    { key: "greenhouse" as const, label: "Greenhouse", score: greenhouse.score, color: greenhouse.score >= 70 ? "#059669" : greenhouse.score >= 50 ? "#d97706" : "#dc2626" },
+  ];
+
+  return (
+    <div className="space-y-4">
+      {/* Platform score overview */}
+      <div className="card p-4 space-y-3">
+        <p className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+          <Building2 className="w-3.5 h-3.5 text-indigo-500" />
+          Platform Simulation — how 3 major ATS systems score your resume
+        </p>
+        <div className="grid grid-cols-3 gap-2">
+          {scores.map(({ key, label, score, color }) => (
+            <button
+              key={key}
+              onClick={() => setPlatform(key)}
+              className={[
+                "rounded-xl p-3 text-center border-2 transition-all",
+                platform === key
+                  ? "border-indigo-400 bg-indigo-50 dark:bg-indigo-900/30"
+                  : "border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:border-slate-300",
+              ].join(" ")}
+            >
+              <p className="text-lg font-black tabular-nums" style={{ color }}>{score}</p>
+              <p className="text-[10px] text-slate-500 dark:text-slate-400 font-medium mt-0.5">{label}</p>
+            </button>
+          ))}
+        </div>
+        <p className="text-[10px] text-slate-400 dark:text-slate-500 leading-relaxed">
+          Each platform evaluates resumes differently. Taleo uses exact-match only; Workday applies AI semantic expansion; Greenhouse goes directly to human reviewers.
+        </p>
+      </div>
+
+      {/* Detail panel */}
+      <div className="card p-4">
+        {platform === "taleo"      && <TaleoPanel      result={taleo} />}
+        {platform === "workday"    && <WorkdayPanel    result={workday} />}
+        {platform === "greenhouse" && <GreenhousePanel result={greenhouse} />}
+      </div>
+    </div>
+  );
+}
+
+// ─────────────────────────────────────────
 // Debounce hook (PERF-03)
 // ─────────────────────────────────────────
 function useDebounce<T>(value: T, delay: number): T {
@@ -628,7 +867,7 @@ export default function ATSScorecard() {
   const setTargetRole = useResumeStore((s) => s.setTargetRole);
   const setSkillCategory = useResumeStore((s) => s.setSkillCategory);
   const [show, setShow]     = useState(false);
-  const [tab,  setTab]      = useState<"overview" | "bullets" | "jd" | "writing">("overview");
+  const [tab,  setTab]      = useState<"overview" | "bullets" | "jd" | "writing" | "platforms">("overview");
 
   // PERF-03: Debounce resume for expensive ATS computations
   const debouncedResume = useDebounce(resume, 400);
@@ -795,9 +1034,9 @@ export default function ATSScorecard() {
 
           {/* ── Tabs ── (A11Y-04: tablist + tab + tabpanel roles) */}
           <div role="tablist" aria-label="ATS analysis sections" className="flex rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 p-1 gap-1">
-            {(["overview", "bullets", "jd", "writing"] as const).map((t) => {
-              const labels = { overview: "Category Scores", bullets: "Bullet Impact", jd: "JD Match", writing: "Writing" };
-              const icons  = { overview: <BookOpen className="w-3.5 h-3.5" />, bullets: <Zap className="w-3.5 h-3.5" />, jd: <FileText className="w-3.5 h-3.5" />, writing: <PenLine className="w-3.5 h-3.5" /> };
+            {(["overview", "bullets", "jd", "writing", "platforms"] as const).map((t) => {
+              const labels = { overview: "Scores", bullets: "Bullets", jd: "JD Match", writing: "Writing", platforms: "Platforms" };
+              const icons  = { overview: <BookOpen className="w-3.5 h-3.5" />, bullets: <Zap className="w-3.5 h-3.5" />, jd: <FileText className="w-3.5 h-3.5" />, writing: <PenLine className="w-3.5 h-3.5" />, platforms: <Building2 className="w-3.5 h-3.5" /> };
               return (
                 <button
                   key={t}
@@ -883,6 +1122,12 @@ export default function ATSScorecard() {
           {tab === "jd" && (
             <div role="tabpanel" id="ats-tabpanel-jd" aria-labelledby="ats-tab-jd">
               <JDMatchPanel resume={resume} />
+            </div>
+          )}
+
+          {tab === "platforms" && (
+            <div role="tabpanel" id="ats-tabpanel-platforms" aria-labelledby="ats-tab-platforms" className="animate-fade-in">
+              <PlatformSimPanel resumeText={resumeText} role={targetRole} />
             </div>
           )}
 
