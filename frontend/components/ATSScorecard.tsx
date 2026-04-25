@@ -2,11 +2,13 @@
 import { useState, useMemo, useCallback, useEffect } from "react";
 import { useResumeStore } from "@/store/resumeStore";
 import {
-  runAllRules, computeOverallScore, resumeToText,
+  runAllRules, resumeToText,
+  computeWeightedScore, getScoreThreshold,
+  WeightedScoreBreakdown, ScoreThreshold,
   CategoryResult, RuleResult,
 } from "@/lib/atsRules";
 import { matchJD, JDMatchResult } from "@/lib/jdMatcher";
-import { getMissingKeywords, ROLE_LABELS, TargetRole } from "@/lib/ats/keywordDB";
+import { getMissingKeywords, getDetailedKeywordMatch, ROLE_LABELS, TargetRole } from "@/lib/ats/keywordDB";
 import { scoreBullet } from "@/lib/ats/bulletScorer";
 import { getBenchmarkText, getBenchmarkPct } from "@/lib/ats/benchmarks";
 import { computeReadability } from "@/lib/ats/readability";
@@ -46,6 +48,93 @@ function ScoreRing({ score, size = 96 }: { score: number; size?: number }) {
         <text x="50" y="58" textAnchor="middle" fontSize="9"  fill="#94a3b8">/100</text>
       </svg>
       <span className="text-xs font-semibold" style={{ color }}>{label}</span>
+    </div>
+  );
+}
+
+// ─────────────────────────────────────────
+// Threshold badge — ATS filter tier label
+// ─────────────────────────────────────────
+function ThresholdBadge({ threshold }: { threshold: ScoreThreshold }) {
+  const icon = threshold.passes ? "✓" : "✗";
+  return (
+    <div
+      className="flex items-start gap-2 px-3 py-2 rounded-xl border text-xs"
+      style={{
+        borderColor: threshold.color + "44",
+        backgroundColor: threshold.color + "12",
+      }}
+    >
+      <span className="font-black shrink-0 mt-px" style={{ color: threshold.color }}>{icon}</span>
+      <div className="min-w-0">
+        <span className="font-bold" style={{ color: threshold.color }}>{threshold.label}</span>
+        <p className="text-slate-500 dark:text-slate-400 mt-0.5 leading-tight">{threshold.context}</p>
+      </div>
+    </div>
+  );
+}
+
+// ─────────────────────────────────────────
+// Score breakdown — 5-component formula bars
+// ─────────────────────────────────────────
+const BREAKDOWN_ITEMS: Array<{
+  key: keyof WeightedScoreBreakdown;
+  label: string;
+  weight: number;
+  tip: string;
+}> = [
+  { key: "keyword",      label: "Keywords",      weight: 45, tip: "Weighted 3:1 (critical:important) match against role keyword database + section placement bonus" },
+  { key: "experience",   label: "Experience",    weight: 25, tip: "Completeness of work history — titles, companies, dates, bullets, and action verbs" },
+  { key: "education",    label: "Education",     weight: 15, tip: "Degree, institution, graduation year, GPA, and honors fields" },
+  { key: "completeness", label: "Completeness",  weight: 10, tip: "Presence of all major resume sections — summary, projects, certifications" },
+  { key: "certification",label: "Certifications",weight:  5, tip: "Verified credentials add high-value keywords; required for some ATS filters" },
+];
+
+function ScoreBreakdown({ breakdown, sectionPlacementBonus }: {
+  breakdown: WeightedScoreBreakdown;
+  sectionPlacementBonus: number;
+}) {
+  return (
+    <div className="space-y-2">
+      <p className="text-[10px] font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
+        Score Formula — ATS Research §2.5
+      </p>
+      {BREAKDOWN_ITEMS.map(({ key, label, weight, tip }) => {
+        const val = breakdown[key];
+        const barColor =
+          val >= 80 ? "#059669" :
+          val >= 60 ? "#d97706" :
+          val >= 40 ? "#ea580c" : "#dc2626";
+        return (
+          <div key={key} className="group relative">
+            <div className="flex items-center gap-2">
+              <span className="text-[10px] text-slate-400 dark:text-slate-500 w-[76px] shrink-0 truncate">{label}</span>
+              <span className="text-[9px] font-semibold text-slate-300 dark:text-slate-600 shrink-0 w-7 text-right">{weight}%</span>
+              <div className="flex-1 h-1.5 bg-slate-100 dark:bg-slate-700 rounded-full overflow-hidden">
+                <div
+                  className="h-full rounded-full transition-all duration-700"
+                  style={{ width: `${val}%`, backgroundColor: barColor }}
+                />
+              </div>
+              <span
+                className="text-[10px] font-bold tabular-nums shrink-0 w-7 text-right"
+                style={{ color: barColor }}
+              >
+                {val}%
+              </span>
+            </div>
+            {/* Tooltip on hover */}
+            <div className="hidden group-hover:block absolute z-20 left-0 top-full mt-1 p-2 bg-slate-800 dark:bg-slate-900 text-white text-[10px] rounded-lg max-w-[230px] shadow-lg pointer-events-none leading-snug">
+              {tip}
+              {key === "keyword" && sectionPlacementBonus > 0 && (
+                <span className="block mt-1 text-emerald-400">
+                  +{sectionPlacementBonus}pt section-placement bonus applied
+                </span>
+              )}
+            </div>
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -115,65 +204,141 @@ function MissingKeywords({
   role: TargetRole;
   onAddSkill: (skill: string) => void;
 }) {
-  const { critical, important } = useMemo(
+  const detail = useMemo(
+    () => getDetailedKeywordMatch(resumeText, role),
+    [resumeText, role]
+  );
+  // Also get the capped display list (important capped at 8 for display)
+  const { critical: missingCritDisplay, important: missingImpDisplay } = useMemo(
     () => getMissingKeywords(resumeText, role),
     [resumeText, role]
   );
 
-  if (critical.length === 0 && important.length === 0) {
-    return (
-      <div className="flex items-center gap-2 p-3 rounded-xl bg-emerald-50 dark:bg-emerald-900/30 border border-emerald-100 dark:border-emerald-800">
-        <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-        <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">
-          All key role keywords are present — great coverage!
-        </p>
-      </div>
-    );
-  }
+  const allClear = detail.missingCritical.length === 0 && detail.missingImportant.length === 0;
 
   return (
     <div className="space-y-3">
-      {critical.length > 0 && (
-        <div>
-          <p className="text-[11px] font-semibold text-red-600 mb-1.5 flex items-center gap-1">
-            <XCircle className="w-3.5 h-3.5" /> Critical keywords missing
-          </p>
-          <div className="flex flex-wrap gap-1.5">
-            {critical.map((kw) => (
-              <button
-                key={kw}
-                onClick={() => onAddSkill(kw)}
-                title="Click to add to Skills"
-                className="text-[11px] px-2.5 py-1 rounded-full bg-red-50 border border-red-200
-                           text-red-700 font-medium hover:bg-red-100 transition-colors"
-              >
-                + {kw}
-              </button>
-            ))}
+      {/* Keyword tier summary bar */}
+      <div className="grid grid-cols-3 gap-1.5">
+        {[
+          {
+            label: "Critical",
+            found: detail.criticalFound,
+            total: detail.criticalTotal,
+            foundColor: "#059669",
+            missingColor: "#dc2626",
+            bgCls: detail.criticalFound === detail.criticalTotal
+              ? "bg-emerald-50 dark:bg-emerald-900/20 border-emerald-100 dark:border-emerald-800"
+              : "bg-red-50 dark:bg-red-900/20 border-red-100 dark:border-red-800",
+            textCls: detail.criticalFound === detail.criticalTotal
+              ? "text-emerald-700 dark:text-emerald-400"
+              : "text-red-700 dark:text-red-400",
+            weight: "3× weight",
+          },
+          {
+            label: "Important",
+            found: detail.importantFound,
+            total: detail.importantTotal,
+            foundColor: "#059669",
+            missingColor: "#d97706",
+            bgCls: detail.importantFound === detail.importantTotal
+              ? "bg-emerald-50 dark:bg-emerald-900/20 border-emerald-100 dark:border-emerald-800"
+              : "bg-amber-50 dark:bg-amber-900/20 border-amber-100 dark:border-amber-800",
+            textCls: detail.importantFound === detail.importantTotal
+              ? "text-emerald-700 dark:text-emerald-400"
+              : "text-amber-700 dark:text-amber-400",
+            weight: "1× weight",
+          },
+          {
+            label: "Bonus",
+            found: detail.bonusFound,
+            total: detail.bonusTotal,
+            foundColor: "#059669",
+            missingColor: "#94a3b8",
+            bgCls: "bg-slate-50 dark:bg-slate-700 border-slate-100 dark:border-slate-600",
+            textCls: "text-slate-600 dark:text-slate-300",
+            weight: "0.5× weight",
+          },
+        ].map(({ label, found, total, bgCls, textCls, weight }) => (
+          <div key={label} className={`rounded-lg p-2 text-center border ${bgCls}`}>
+            <p className={`text-sm font-black tabular-nums ${textCls}`}>{found}<span className="text-[10px] font-medium opacity-60">/{total}</span></p>
+            <p className="text-[9px] font-semibold text-slate-500 dark:text-slate-400">{label}</p>
+            <p className="text-[9px] text-slate-400 dark:text-slate-500">{weight}</p>
           </div>
+        ))}
+      </div>
+
+      {/* Weighted score bar */}
+      <div className="flex items-center gap-2">
+        <span className="text-[10px] text-slate-400 dark:text-slate-500 shrink-0">Keyword score</span>
+        <div className="flex-1 h-1.5 bg-slate-100 dark:bg-slate-700 rounded-full overflow-hidden">
+          <div
+            className="h-full rounded-full transition-all duration-700"
+            style={{
+              width: `${detail.weightedScore}%`,
+              backgroundColor: detail.weightedScore >= 80 ? "#059669" : detail.weightedScore >= 60 ? "#d97706" : "#dc2626",
+            }}
+          />
         </div>
-      )}
-      {important.length > 0 && (
-        <div>
-          <p className="text-[11px] font-semibold text-amber-600 mb-1.5 flex items-center gap-1">
-            <AlertCircle className="w-3.5 h-3.5" /> Important keywords missing
+        <span className="text-[10px] font-bold tabular-nums shrink-0"
+          style={{ color: detail.weightedScore >= 80 ? "#059669" : detail.weightedScore >= 60 ? "#d97706" : "#dc2626" }}>
+          {detail.weightedScore}%
+        </span>
+      </div>
+
+      {allClear ? (
+        <div className="flex items-center gap-2 p-3 rounded-xl bg-emerald-50 dark:bg-emerald-900/30 border border-emerald-100 dark:border-emerald-800">
+          <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+          <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+            All role keywords present — excellent keyword coverage!
           </p>
-          <div className="flex flex-wrap gap-1.5">
-            {important.map((kw) => (
-              <button
-                key={kw}
-                onClick={() => onAddSkill(kw)}
-                title="Click to add to Skills"
-                className="text-[11px] px-2.5 py-1 rounded-full bg-amber-50 border border-amber-200
-                           text-amber-700 font-medium hover:bg-amber-100 transition-colors"
-              >
-                + {kw}
-              </button>
-            ))}
-          </div>
         </div>
+      ) : (
+        <>
+          {missingCritDisplay.length > 0 && (
+            <div>
+              <p className="text-[11px] font-semibold text-red-600 mb-1.5 flex items-center gap-1">
+                <XCircle className="w-3.5 h-3.5" />
+                Critical missing ({missingCritDisplay.length}) — 3× ATS weight
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {missingCritDisplay.map((kw) => (
+                  <button
+                    key={kw}
+                    onClick={() => onAddSkill(kw)}
+                    title="Click to add to Skills"
+                    className="text-[11px] px-2.5 py-1 rounded-full bg-red-50 border border-red-200
+                               text-red-700 font-medium hover:bg-red-100 transition-colors"
+                  >
+                    + {kw}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          {missingImpDisplay.length > 0 && (
+            <div>
+              <p className="text-[11px] font-semibold text-amber-600 mb-1.5 flex items-center gap-1">
+                <AlertCircle className="w-3.5 h-3.5" /> Important missing ({missingImpDisplay.length})
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {missingImpDisplay.map((kw) => (
+                  <button
+                    key={kw}
+                    onClick={() => onAddSkill(kw)}
+                    title="Click to add to Skills"
+                    className="text-[11px] px-2.5 py-1 rounded-full bg-amber-50 border border-amber-200
+                               text-amber-700 font-medium hover:bg-amber-100 transition-colors"
+                  >
+                    + {kw}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          <p className="text-[10px] text-slate-400 dark:text-slate-500">Click a keyword to add it to your Skills section</p>
+        </>
       )}
-      <p className="text-[10px] text-slate-400 dark:text-slate-500">Click a keyword to add it to your Skills section</p>
     </div>
   );
 }
@@ -469,7 +634,12 @@ export default function ATSScorecard() {
   const debouncedResume = useDebounce(resume, 400);
 
   const categories     = useMemo(() => runAllRules(debouncedResume), [debouncedResume]);
-  const overall        = useMemo(() => computeOverallScore(categories), [categories]);
+  const weightedResult = useMemo(
+    () => computeWeightedScore(categories, debouncedResume, targetRole),
+    [categories, debouncedResume, targetRole]
+  );
+  const overall        = weightedResult.overall;
+  const threshold      = useMemo(() => getScoreThreshold(overall), [overall]);
   const resumeText     = useMemo(() => resumeToText(debouncedResume), [debouncedResume]);
   const readability    = useMemo(() => computeReadability(resumeText), [resumeText]);
   const writingQuality = useMemo(() => analyzeWritingQuality(resumeText), [resumeText]);
@@ -557,7 +727,8 @@ export default function ATSScorecard() {
         <div className="mt-4 space-y-4 animate-fade-in">
 
           {/* ── Summary card ── */}
-          <div className="card p-4">
+          <div className="card p-4 space-y-4">
+            {/* Top row: ring + role selector + benchmark */}
             <div className="flex items-start gap-4">
               <ScoreRing score={overall} size={88} />
               <div className="flex-1 min-w-0">
@@ -578,32 +749,44 @@ export default function ATSScorecard() {
                   ))}
                 </select>
 
-                {/* Benchmark */}
-                <div className="flex items-center gap-2 mb-1.5">
+                {/* Benchmark percentile */}
+                <div className="flex items-center gap-2 mb-1">
                   <div className="h-1.5 flex-1 bg-slate-100 dark:bg-slate-700 rounded-full overflow-hidden">
                     <div
                       className="h-full rounded-full transition-all duration-700"
                       style={{ width: `${benchPct}%`, backgroundColor: scoreColor }}
                     />
                   </div>
-                  <span className="text-[10px] font-semibold tabular-nums text-slate-500 dark:text-slate-400 shrink-0">{benchPct}%</span>
+                  <span className="text-[10px] font-semibold tabular-nums text-slate-500 dark:text-slate-400 shrink-0">{benchPct}%ile</span>
                 </div>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">{benchText}</p>
-
-                {/* Issue breakdown */}
-                <div className="grid grid-cols-3 gap-1.5 mt-3">
-                  {[
-                    { label: "Critical",  count: critFailed,                                                                                                         bgCls: "bg-red-50 dark:bg-red-900/20",    textCls: "text-red-600 dark:text-red-400"   },
-                    { label: "Important", count: categories.flatMap((c) => c.rules).filter((r) => !r.passed && r.severity === "important").length,                   bgCls: "bg-amber-50 dark:bg-amber-900/20", textCls: "text-amber-600 dark:text-amber-400" },
-                    { label: "Minor",     count: categories.flatMap((c) => c.rules).filter((r) => !r.passed && r.severity === "minor").length,                       bgCls: "bg-slate-50 dark:bg-slate-700",   textCls: "text-slate-500 dark:text-slate-400" },
-                  ].map((item) => (
-                    <div key={item.label} className={`rounded-lg p-2 text-center ${item.bgCls}`}>
-                      <p className={`text-base font-black ${item.textCls}`}>{item.count}</p>
-                      <p className="text-[10px] text-slate-400 dark:text-slate-500">{item.label}</p>
-                    </div>
-                  ))}
-                </div>
               </div>
+            </div>
+
+            {/* ATS threshold badge */}
+            <ThresholdBadge threshold={threshold} />
+
+            {/* Score formula breakdown */}
+            <ScoreBreakdown
+              breakdown={weightedResult.breakdown}
+              sectionPlacementBonus={weightedResult.sectionPlacementBonus}
+            />
+
+            {/* Issue breakdown pills */}
+            <div className="grid grid-cols-3 gap-1.5">
+              {[
+                { label: "Critical",  count: critFailed,
+                  bgCls: "bg-red-50 dark:bg-red-900/20",    textCls: "text-red-600 dark:text-red-400"    },
+                { label: "Important", count: categories.flatMap((c) => c.rules).filter((r) => !r.passed && r.severity === "important").length,
+                  bgCls: "bg-amber-50 dark:bg-amber-900/20", textCls: "text-amber-600 dark:text-amber-400" },
+                { label: "Minor",     count: categories.flatMap((c) => c.rules).filter((r) => !r.passed && r.severity === "minor").length,
+                  bgCls: "bg-slate-50 dark:bg-slate-700",   textCls: "text-slate-500 dark:text-slate-400" },
+              ].map((item) => (
+                <div key={item.label} className={`rounded-lg p-2 text-center ${item.bgCls}`}>
+                  <p className={`text-base font-black ${item.textCls}`}>{item.count}</p>
+                  <p className="text-[10px] text-slate-400 dark:text-slate-500">{item.label}</p>
+                </div>
+              ))}
             </div>
           </div>
 

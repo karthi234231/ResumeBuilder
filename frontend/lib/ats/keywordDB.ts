@@ -106,11 +106,59 @@ export function getMissingKeywords(
   };
 }
 
-/** Returns found keywords count for a role — used in score calculation. */
+/**
+ * Weighted keyword match score using 3:1:0.5 (critical:important:bonus) ratio.
+ * Based on ATS research §2.7 — required keywords carry 3× the weight of preferred.
+ */
 export function getKeywordMatchScore(resumeText: string, role: TargetRole): number {
   const lower = resumeText.toLowerCase();
   const db = KEYWORD_DB[role];
-  const all = [...db.critical, ...db.important];
-  const found = all.filter((kw) => lower.includes(kw.toLowerCase())).length;
-  return Math.round((found / all.length) * 100);
+
+  const critFound  = db.critical.filter((kw) => lower.includes(kw.toLowerCase())).length;
+  const impFound   = db.important.filter((kw) => lower.includes(kw.toLowerCase())).length;
+  const bonusFound = db.bonus.filter((kw) => lower.includes(kw.toLowerCase())).length;
+
+  const maxScore = db.critical.length * 3 + db.important.length * 1 + db.bonus.length * 0.5;
+  const gotScore = critFound * 3 + impFound * 1 + bonusFound * 0.5;
+
+  return maxScore === 0 ? 0 : Math.round((gotScore / maxScore) * 100);
+}
+
+export interface DetailedKeywordMatch {
+  criticalFound: number;
+  criticalTotal: number;
+  importantFound: number;
+  importantTotal: number;
+  bonusFound: number;
+  bonusTotal: number;
+  weightedScore: number;
+  missingCritical: string[];
+  missingImportant: string[];
+}
+
+/**
+ * Returns per-tier keyword counts and weighted score — used in ATSScorecard breakdown.
+ */
+export function getDetailedKeywordMatch(resumeText: string, role: TargetRole): DetailedKeywordMatch {
+  const lower = resumeText.toLowerCase();
+  const db = KEYWORD_DB[role];
+
+  const criticalFound  = db.critical.filter((kw) => lower.includes(kw.toLowerCase())).length;
+  const importantFound = db.important.filter((kw) => lower.includes(kw.toLowerCase())).length;
+  const bonusFound     = db.bonus.filter((kw) => lower.includes(kw.toLowerCase())).length;
+
+  const maxScore = db.critical.length * 3 + db.important.length * 1 + db.bonus.length * 0.5;
+  const gotScore = criticalFound * 3 + importantFound * 1 + bonusFound * 0.5;
+
+  return {
+    criticalFound,
+    criticalTotal:  db.critical.length,
+    importantFound,
+    importantTotal: db.important.length,
+    bonusFound,
+    bonusTotal:     db.bonus.length,
+    weightedScore:  maxScore === 0 ? 0 : Math.round((gotScore / maxScore) * 100),
+    missingCritical:  db.critical.filter((kw) => !lower.includes(kw.toLowerCase())),
+    missingImportant: db.important.filter((kw) => !lower.includes(kw.toLowerCase())),
+  };
 }
