@@ -9,6 +9,8 @@
 \usepackage{xcolor}
 \usepackage{enumitem}
 \usepackage{parskip}
+\usepackage{graphicx}
+\usepackage{tikz}
 
 \definecolor{accent}{RGB}{15, 23, 42}
 \definecolor{muted}{RGB}{100, 116, 139}
@@ -33,10 +35,11 @@
 
 \begin{document}
 
+\noindent\begin{minipage}[t]{\BLOCK{ if has_photo }\dimexpr\textwidth-22mm\relax\BLOCK{ else }\textwidth\BLOCK{ endif }}%
 {\Large\bfseries \VAR{personal.name}}
 
 \vspace{2pt}
-{\color{accent}\rule{\textwidth}{2pt}}
+{\color{accent}\rule{\linewidth}{2pt}}
 \vspace{3pt}
 
 {\color{muted}\small%
@@ -46,7 +49,16 @@
 \BLOCK{ if personal.linkedin } \textbullet{} \href{https://\VAR{personal.linkedin}}{LinkedIn}\BLOCK{ endif }%
 \BLOCK{ if personal.github } \textbullet{} \href{https://\VAR{personal.github}}{GitHub}\BLOCK{ endif }%
 \BLOCK{ if personal.portfolio } \textbullet{} \href{https://\VAR{personal.portfolio}}{Portfolio}\BLOCK{ endif }%
-}
+}%
+\end{minipage}%
+\BLOCK{ if has_photo }\hfill\begin{minipage}[t]{20mm}%
+\vspace{0pt}%
+\begin{tikzpicture}[baseline=(current bounding box.north)]
+  \clip (0,0) circle (9mm);
+  \node[inner sep=0pt] at (0,0) {\includegraphics[width=18mm,height=18mm]{photo.jpg}};
+\end{tikzpicture}%
+\end{minipage}%
+\BLOCK{ endif }
 
 \normalsize
 

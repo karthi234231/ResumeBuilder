@@ -1,3 +1,4 @@
+import base64 as _base64
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import Response
 from models.resume import GenerateRequest
@@ -21,9 +22,21 @@ async def generate_pdf(request: GenerateRequest):
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Template rendering failed: {str(e)}")
 
+    # Extract photo bytes for embedding in PDF
+    extra_files: dict[str, bytes] = {}
+    photo_b64: str = getattr(request.resume.personal, "photo", "") or ""
+    if photo_b64:
+        # Strip data-URL prefix if present: "data:image/jpeg;base64,..."
+        if "," in photo_b64:
+            photo_b64 = photo_b64.split(",", 1)[1]
+        try:
+            extra_files["photo.jpg"] = _base64.b64decode(photo_b64)
+        except Exception:
+            pass  # malformed photo — compile without it
+
     try:
         # Step 2: Compile LaTeX → PDF
-        pdf_bytes = await compile_latex(tex_content)
+        pdf_bytes = await compile_latex(tex_content, extra_files or None)
     except Exception as e:
         error_msg = str(e)
         # Surface LaTeX-specific errors with a clear prefix so the frontend

@@ -1,0 +1,284 @@
+# Resume Skills Taxonomy
+# Format: category: [list of canonical skill names]
+# Add new skills here — the parser hot-reloads on change.
+
+languages:
+  - Java
+  - Python
+  - SQL
+  - JavaScript
+  - TypeScript
+  - C++
+  - C#
+  - Kotlin
+  - Go
+  - Rust
+  - Ruby
+  - Scala
+  - Swift
+  - R
+  - MATLAB
+  - Bash
+  - Shell
+  - PHP
+  - Dart
+  - HTML
+  - CSS
+  - Solidity
+  - Elixir
+  - Haskell
+  - Clojure
+  - Lua
+  - Perl
+  - Groovy
+  - Julia
+  - Assembly
+
+frameworks:
+  - Spring Boot
+  - Spring
+  - React
+  - Next.js
+  - Angular
+  - Vue.js
+  - Node.js
+  - Express
+  - Django
+  - Flask
+  - FastAPI
+  - Hibernate
+  - TensorFlow
+  - PyTorch
+  - scikit-learn
+  - Bootstrap
+  - Tailwind CSS
+  - GraphQL
+  - REST API
+  - Microservices
+  - Spring Batch
+  - Spring MVC
+  - JUnit
+  - Mockito
+  - Selenium
+  - Kafka
+  - Spark
+  - Hadoop
+  - NestJS
+  - Svelte
+  - SolidJS
+  - Remix
+  - Astro
+  - HTMX
+  - Nuxt.js
+  - Gatsby
+  - Electron
+  - React Native
+  - Flutter
+  - Expo
+  - tRPC
+  - Prisma
+  - Drizzle
+  - SQLAlchemy
+  - Tortoise ORM
+  - Pydantic
+  - Celery
+  - RabbitMQ
+  - gRPC
+  - WebSockets
+  - OpenAPI
+  - LangChain
+  - LlamaIndex
+  - CrewAI
+  - DSPy
+  - AutoGen
+  - Semantic Kernel
+  - Haystack
+  - Transformers
+  - Diffusers
+  - Gradio
+  - Streamlit
+  - Plotly
+  - Dash
+  - Hugging Face
+  - OpenCV
+  - NLTK
+  - spaCy
+  - Gensim
+  - XGBoost
+  - LightGBM
+  - CatBoost
+  - Pandas
+  - NumPy
+  - SciPy
+  - Matplotlib
+  - Seaborn
+  - Apache Airflow
+  - Dagster
+  - Prefect
+  - MLflow
+  - Weights & Biases
+  - Ray
+  - Dask
+  - Polars
+  - dbt
+  - Great Expectations
+
+databases:
+  - PostgreSQL
+  - MySQL
+  - MongoDB
+  - Redis
+  - SQLite
+  - Oracle
+  - Cassandra
+  - Elasticsearch
+  - DynamoDB
+  - Firebase
+  - Neo4j
+  - SQL Server
+  - NoSQL
+  - Supabase
+  - PlanetScale
+  - Neon
+  - CockroachDB
+  - Turso
+  - Pinecone
+  - Weaviate
+  - Chroma
+  - Qdrant
+  - Milvus
+  - FAISS
+  - ClickHouse
+  - TimescaleDB
+  - InfluxDB
+  - Couchbase
+  - Memcached
+  - Valkey
+  - ScyllaDB
+  - ArangoDB
+  - RethinkDB
+  - FaunaDB
+
+cloud:
+  - AWS
+  - Azure
+  - GCP
+  - Docker
+  - Kubernetes
+  - CI/CD
+  - Jenkins
+  - GitHub Actions
+  - Terraform
+  - Ansible
+  - Linux
+  - Nginx
+  - Apache
+  - Heroku
+  - Netlify
+  - Vercel
+  - EC2
+  - S3
+  - Lambda
+  - CloudFront
+  - RDS
+  - EKS
+  - ECS
+  - Fargate
+  - CloudFormation
+  - CDK
+  - Pulumi
+  - Crossplane
+  - ArgoCD
+  - Flux
+  - Helm
+  - Istio
+  - Envoy
+  - Consul
+  - Vault
+  - OpenShift
+  - Rancher
+  - Digital Ocean
+  - Cloudflare
+  - Fastly
+  - Fly.io
+  - Railway
+  - Render
+  - Azure DevOps
+  - GitLab CI
+  - CircleCI
+  - Travis CI
+  - Buildkite
+  - vLLM
+  - Ollama
+  - OpenAI API
+  - Anthropic API
+
+tools:
+  - Git
+  - GitHub
+  - GitLab
+  - Bitbucket
+  - Jira
+  - Confluence
+  - Agile
+  - Scrum
+  - Postman
+  - Swagger
+  - Maven
+  - Gradle
+  - npm
+  - pip
+  - VSCode
+  - IntelliJ
+  - Eclipse
+  - Figma
+  - Tableau
+  - Power BI
+  - Looker
+  - Metabase
+  - Datadog
+  - Grafana
+  - Prometheus
+  - Jaeger
+  - OpenTelemetry
+  - Sentry
+  - PagerDuty
+  - Splunk
+  - ELK Stack
+  - Logstash
+  - Kibana
+  - pytest
+  - Jest
+  - Vitest
+  - Playwright
+  - Cypress
+  - Storybook
+  - Webpack
+  - Vite
+  - esbuild
+  - Rollup
+  - Turbopack
+  - Docker Compose
+  - Makefile
+  - pre-commit
+  - Black
+  - ESLint
+  - Prettier
+  - SonarQube
+  - Snyk
+  - Dependabot
+  - GitHub Copilot
+  - Cursor
+  - Tabnine
+  - Codeium
+  - Notion
+  - Linear
+  - Slack
+  - LangSmith
+  - Langfuse
+  - Stripe
+  - Twilio
+  - SendGrid
+  - Auth0
+  - Clerk
+  - Keycloak

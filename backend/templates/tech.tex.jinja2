@@ -10,6 +10,8 @@
 \usepackage{titlesec}
 \usepackage{enumitem}
 \usepackage{parskip}
+\usepackage{graphicx}
+\usepackage{tikz}
 
 \definecolor{accent}{RGB}{14, 165, 233}
 \definecolor{bodycolor}{RGB}{15, 23, 42}
@@ -32,6 +34,7 @@
 
 \begin{document}
 
+\noindent\begin{minipage}[t]{\BLOCK{ if has_photo }\dimexpr\textwidth-22mm\relax\BLOCK{ else }\textwidth\BLOCK{ endif }}%
 {\color{bodycolor}\LARGE\bfseries \VAR{personal.name}}
 
 \vspace{4pt}
@@ -42,7 +45,16 @@
 \BLOCK{ if personal.linkedin } \textbullet{} \href{https://\VAR{personal.linkedin}}{LinkedIn}\BLOCK{ endif }%
 \BLOCK{ if personal.github } \textbullet{} \href{https://\VAR{personal.github}}{GitHub}\BLOCK{ endif }%
 \BLOCK{ if personal.portfolio } \textbullet{} \href{https://\VAR{personal.portfolio}}{Portfolio}\BLOCK{ endif }%
-}
+}%
+\end{minipage}%
+\BLOCK{ if has_photo }\hfill\begin{minipage}[t]{20mm}%
+\vspace{0pt}%
+\begin{tikzpicture}[baseline=(current bounding box.north)]
+  \clip (0,0) circle (9mm);
+  \node[inner sep=0pt] at (0,0) {\includegraphics[width=18mm,height=18mm]{photo.jpg}};
+\end{tikzpicture}%
+\end{minipage}%
+\BLOCK{ endif }
 
 \vspace{4pt}
 {\color{accent}\rule{\textwidth}{1.5pt}}

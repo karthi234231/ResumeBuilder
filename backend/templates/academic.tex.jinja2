@@ -9,6 +9,8 @@
 \usepackage{titlesec}
 \usepackage{enumitem}
 \usepackage{parskip}
+\usepackage{graphicx}
+\usepackage{tikz}
 
 \definecolor{bodycolor}{RGB}{26, 26, 26}
 \definecolor{navyblue}{RGB}{30, 58, 95}
@@ -28,12 +30,13 @@
 
 \begin{document}
 
-\begin{center}
-  {\rule{\textwidth}{1pt}}
-  \vspace{1pt}
-  {\rule{\textwidth}{0.4pt}}
-  \vspace{8pt}
+{\rule{\textwidth}{1pt}}
+\vspace{1pt}
+{\rule{\textwidth}{0.4pt}}
+\vspace{8pt}
 
+\noindent\begin{minipage}[t]{\BLOCK{ if has_photo }\dimexpr\textwidth-22mm\relax\BLOCK{ else }\textwidth\BLOCK{ endif }}%
+\begin{center}
   {\LARGE\bfseries \VAR{personal.name}}
 
   \vspace{6pt}
@@ -45,12 +48,21 @@
   \BLOCK{ if personal.github } $\cdot$ \href{https://\VAR{personal.github}}{GitHub}\BLOCK{ endif }%
   \BLOCK{ if personal.portfolio } $\cdot$ \href{https://\VAR{personal.portfolio}}{Portfolio}\BLOCK{ endif }%
   }
-
-  \vspace{8pt}
-  {\rule{\textwidth}{0.4pt}}
-  \vspace{1pt}
-  {\rule{\textwidth}{1pt}}
 \end{center}
+\end{minipage}%
+\BLOCK{ if has_photo }\hfill\begin{minipage}[t]{20mm}%
+\vspace{4pt}%
+\begin{tikzpicture}[baseline=(current bounding box.north)]
+  \clip (0,0) circle (9mm);
+  \node[inner sep=0pt] at (0,0) {\includegraphics[width=18mm,height=18mm]{photo.jpg}};
+\end{tikzpicture}%
+\end{minipage}%
+\BLOCK{ endif }
+
+\vspace{8pt}
+{\rule{\textwidth}{0.4pt}}
+\vspace{1pt}
+{\rule{\textwidth}{1pt}}
 
 \vspace{4pt}
 \normalsize

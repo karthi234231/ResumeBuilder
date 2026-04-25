@@ -8,6 +8,8 @@
 \usepackage{enumitem}
 \usepackage{parskip}
 \usepackage{tabularx}
+\usepackage{graphicx}
+\usepackage{tikz}
 
 \pagestyle{empty}
 \setlength{\parindent}{0pt}
@@ -22,6 +24,7 @@
 \begin{document}
 
 %--- HEADER ---%
+\noindent\begin{minipage}[t]{\BLOCK{ if has_photo }\dimexpr\textwidth-22mm\relax\BLOCK{ else }\textwidth\BLOCK{ endif }}%
 {\LARGE\bfseries \VAR{personal.name}}
 
 \vspace{4pt}
@@ -31,7 +34,16 @@
 \BLOCK{ if personal.location } $\cdot$ \VAR{personal.location}\BLOCK{ endif }%
 \BLOCK{ if personal.linkedin } $\cdot$ \href{https://\VAR{personal.linkedin}}{LinkedIn}\BLOCK{ endif }%
 \BLOCK{ if personal.github } $\cdot$ \href{https://\VAR{personal.github}}{GitHub}\BLOCK{ endif }%
-\BLOCK{ if personal.portfolio } $\cdot$ \href{https://\VAR{personal.portfolio}}{Portfolio}\BLOCK{ endif }
+\BLOCK{ if personal.portfolio } $\cdot$ \href{https://\VAR{personal.portfolio}}{Portfolio}\BLOCK{ endif }%
+\end{minipage}%
+\BLOCK{ if has_photo }\hfill\begin{minipage}[t]{20mm}%
+\vspace{0pt}%
+\begin{tikzpicture}[baseline=(current bounding box.north)]
+  \clip (0,0) circle (9mm);
+  \node[inner sep=0pt] at (0,0) {\includegraphics[width=18mm,height=18mm]{photo.jpg}};
+\end{tikzpicture}%
+\end{minipage}%
+\BLOCK{ endif }
 
 \normalsize
 

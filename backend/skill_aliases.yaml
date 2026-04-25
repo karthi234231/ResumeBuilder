@@ -1,0 +1,281 @@
+# Skill Aliases — lowercased variant → canonical name
+# The canonical name must appear in skills_taxonomy.yaml
+
+# JavaScript variants
+js: JavaScript
+javascript: JavaScript
+ecmascript: JavaScript
+es6: JavaScript
+
+# TypeScript
+ts: TypeScript
+typescript: TypeScript
+
+# Python
+py: Python
+python3: Python
+
+# Java
+java: Java
+
+# C++
+c plus plus: C++
+cpp: C++
+c/c++: C++
+
+# C#
+c sharp: C#
+dotnet: C#
+".net": C#
+asp.net: C#
+.net core: C#
+
+# Go
+golang: Go
+go lang: Go
+
+# Kotlin
+kotlin: Kotlin
+
+# React
+react js: React
+reactjs: React
+react.js: React
+
+# Next.js
+next js: Next.js
+nextjs: Next.js
+
+# Vue.js
+vue: Vue.js
+vuejs: Vue.js
+vue js: Vue.js
+vue.js: Vue.js
+
+# Angular
+angularjs: Angular
+
+# Node.js
+node js: Node.js
+nodejs: Node.js
+node.js: Node.js
+
+# NestJS
+nest js: NestJS
+nestjs: NestJS
+
+# Express
+express js: Express
+expressjs: Express
+express.js: Express
+
+# Django
+django rest: Django
+django rest framework: Django
+drf: Django
+
+# Flask
+flask api: Flask
+
+# FastAPI
+fast api: FastAPI
+
+# PostgreSQL
+postgres: PostgreSQL
+psql: PostgreSQL
+postgresql: PostgreSQL
+
+# MySQL
+mysql: MySQL
+
+# MongoDB
+mongo: MongoDB
+mongo db: MongoDB
+mongodb: MongoDB
+
+# Redis
+redis cache: Redis
+redis: Redis
+
+# SQL Server
+mssql: SQL Server
+sql server: SQL Server
+microsoft sql server: SQL Server
+
+# Elasticsearch
+elastic: Elasticsearch
+elasticsearch: Elasticsearch
+
+# Kubernetes
+k8s: Kubernetes
+kubernetes: Kubernetes
+
+# Docker
+docker: Docker
+
+# AWS
+amazon web services: AWS
+aws: AWS
+
+# GCP
+google cloud: GCP
+google cloud platform: GCP
+gcp: GCP
+
+# Azure
+microsoft azure: Azure
+azure: Azure
+
+# GitHub Actions
+gh actions: GitHub Actions
+github actions: GitHub Actions
+
+# CI/CD
+cicd: CI/CD
+ci/cd: CI/CD
+
+# TensorFlow
+tf: TensorFlow
+tensorflow: TensorFlow
+
+# PyTorch
+pytorch: PyTorch
+
+# scikit-learn
+sklearn: scikit-learn
+sk-learn: scikit-learn
+scikit learn: scikit-learn
+
+# LangChain
+langchain: LangChain
+lang chain: LangChain
+
+# LlamaIndex
+llamaindex: LlamaIndex
+llama index: LlamaIndex
+llama-index: LlamaIndex
+
+# Hugging Face
+huggingface: Hugging Face
+hf: Hugging Face
+
+# Tailwind CSS
+tailwind: Tailwind CSS
+tailwindcss: Tailwind CSS
+
+# Spring Boot
+spring boot: Spring Boot
+
+# Prisma
+prisma: Prisma
+
+# GraphQL
+graphql: GraphQL
+graph ql: GraphQL
+
+# REST API
+rest: REST API
+restful: REST API
+rest api: REST API
+
+# Generative AI
+genai: Generative AI
+gen ai: Generative AI
+generative ai: Generative AI
+
+# LLM
+llm: LLM
+llms: LLM
+large language model: LLM
+
+# RAG
+rag: RAG
+retrieval augmented generation: RAG
+
+# MLOps
+mlops: MLOps
+
+# DevOps
+devops: DevOps
+
+# Microservices
+microservices: Microservices
+micro services: Microservices
+
+# Pandas
+pandas: Pandas
+
+# NumPy
+numpy: NumPy
+
+# Power BI
+power bi: Power BI
+powerbi: Power BI
+
+# Tableau
+tableau: Tableau
+
+# Grafana
+grafana: Grafana
+
+# Prometheus
+prometheus: Prometheus
+
+# Apache Airflow
+airflow: Apache Airflow
+apache airflow: Apache Airflow
+
+# dbt
+dbt: dbt
+
+# Streamlit
+streamlit: Streamlit
+
+# OpenCV
+opencv: OpenCV
+open cv: OpenCV
+
+# vLLM
+vllm: vLLM
+
+# Ollama
+ollama: Ollama
+
+# Supabase
+supabase: Supabase
+
+# Pinecone
+pinecone: Pinecone
+
+# Weaviate
+weaviate: Weaviate
+
+# ArgoCD
+argocd: ArgoCD
+argo cd: ArgoCD
+argo: ArgoCD
+
+# Terraform
+terraform: Terraform
+
+# Ansible
+ansible: Ansible
+
+# Helm
+helm: Helm
+
+# Flutter
+flutter: Flutter
+
+# React Native
+react native: React Native
+
+# GitHub Copilot
+github copilot: GitHub Copilot
+copilot: GitHub Copilot
+
+# Cursor (AI editor)
+cursor: Cursor
+
+# Stripe
+stripe: Stripe

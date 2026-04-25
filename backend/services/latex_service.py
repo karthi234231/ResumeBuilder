@@ -2,6 +2,7 @@ import httpx
 import tempfile
 import os
 import asyncio
+import re as _re
 
 
 LATEX_API_URL = os.getenv("LATEX_API_URL", "https://latex.ytotech.com/builds/sync")
@@ -61,17 +62,72 @@ def escape_list(data: list) -> list:
     return result
 
 
-async def compile_via_api(tex_content: str) -> bytes:
+def _html_node_to_latex(text: str) -> str:
+    """
+    Convert an HTML fragment with <strong>/<em>/<b>/<i> to LaTeX,
+    escaping text content portions individually.
+    """
+    TAG_MAP = {"strong": r"\textbf", "em": r"\textit"}
+    out: list[str] = []
+    pos = 0
+    while pos < len(text):
+        lt = text.find("<", pos)
+        if lt < 0:
+            out.append(escape_latex(text[pos:]))
+            break
+        if lt > pos:
+            out.append(escape_latex(text[pos:lt]))
+        gt = text.find(">", lt)
+        if gt < 0:
+            out.append(escape_latex(text[lt:]))
+            break
+        raw_tag = text[lt + 1 : gt].strip().lower()
+        if raw_tag in TAG_MAP:
+            close = f"</{raw_tag}>"
+            cp = text.lower().find(close, gt + 1)
+            if cp < 0:
+                pos = gt + 1
+            else:
+                inner = text[gt + 1 : cp]
+                out.append(f"{TAG_MAP[raw_tag]}{{{_html_node_to_latex(inner)}}}")
+                pos = cp + len(close)
+        else:
+            pos = gt + 1  # skip unknown / closing tags
+    return "".join(out)
+
+
+def html_to_safe_latex(html: str) -> str:
+    """
+    Convert user-typed HTML (may contain <strong>/<em>/<b>/<i>) to safe LaTeX.
+    Text content is escaped; recognised tags become \\textbf{} / \\textit{}.
+    Plain text (no tags) is just escaped normally.
+    Also handles <br> as a single space (resume bullets rarely span lines).
+    """
+    if not html:
+        return ""
+    if "<" not in html:
+        return escape_latex(html)
+    # Normalise b/i → strong/em
+    html = _re.sub(r"<b(?:\s[^>]*)?>", "<strong>", html, flags=_re.IGNORECASE)
+    html = _re.sub(r"</b>", "</strong>", html, flags=_re.IGNORECASE)
+    html = _re.sub(r"<i(?:\s[^>]*)?>", "<em>", html, flags=_re.IGNORECASE)
+    html = _re.sub(r"</i>", "</em>", html, flags=_re.IGNORECASE)
+    # Collapse <br> to a space
+    html = _re.sub(r"<br\s*/?>", " ", html, flags=_re.IGNORECASE)
+    return _html_node_to_latex(html)
+
+
+async def compile_via_api(tex_content: str, extra_files: dict | None = None) -> bytes:
     """Compile LaTeX via external API (latex.ytotech.com)."""
-    payload = {
-        "compiler": "pdflatex",
-        "resources": [
-            {
-                "main": True,
-                "content": tex_content
-            }
-        ]
-    }
+    import base64 as _b64
+    resources: list[dict] = [{"main": True, "content": tex_content}]
+    for filename, content_bytes in (extra_files or {}).items():
+        resources.append({
+            "path": filename,
+            "content": _b64.b64encode(content_bytes).decode("ascii"),
+            "file": True,
+        })
+    payload = {"compiler": "pdflatex", "resources": resources}
     async with httpx.AsyncClient(timeout=60.0) as client:
         response = await client.post(LATEX_API_URL, json=payload)
         if response.status_code == 201:
@@ -79,11 +135,16 @@ async def compile_via_api(tex_content: str) -> bytes:
         raise Exception(f"LaTeX API error {response.status_code}: {response.text}")
 
 
-async def compile_local(tex_content: str) -> bytes:
+async def compile_local(tex_content: str, extra_files: dict | None = None) -> bytes:
     """Compile LaTeX locally using pdflatex or tectonic."""
     with tempfile.TemporaryDirectory() as tmpdir:
         tex_path = os.path.join(tmpdir, "resume.tex")
         pdf_path = os.path.join(tmpdir, "resume.pdf")
+
+        # Write supplementary files (e.g. photo.jpg) into the temp dir
+        for filename, content_bytes in (extra_files or {}).items():
+            with open(os.path.join(tmpdir, filename), "wb") as fbin:
+                fbin.write(content_bytes)
 
         with open(tex_path, "w", encoding="utf-8") as f:
             f.write(tex_content)
@@ -157,13 +218,13 @@ async def compile_local(tex_content: str) -> bytes:
         raise Exception("No LaTeX compiler available locally (tectonic or pdflatex).")
 
 
-async def compile_latex(tex_content: str) -> bytes:
+async def compile_latex(tex_content: str, extra_files: dict | None = None) -> bytes:
     """
     Try external API first, fall back to local compiler.
     Returns raw PDF bytes.
     """
     try:
-        return await compile_via_api(tex_content)
+        return await compile_via_api(tex_content, extra_files)
     except Exception as api_err:
         print(f"[LaTeX API] Failed: {api_err}. Trying local compiler...")
-        return await compile_local(tex_content)
+        return await compile_local(tex_content, extra_files)

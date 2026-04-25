@@ -8,6 +8,8 @@
 \usepackage{titlesec}
 \usepackage{enumitem}
 \usepackage{parskip}
+\usepackage{graphicx}
+\usepackage{tikz}
 
 \definecolor{darkgray}{RGB}{50,50,50}
 \definecolor{medgray}{RGB}{120,120,120}
@@ -28,6 +30,7 @@
 \begin{document}
 
 %--- HEADER ---%
+\noindent\begin{minipage}[t]{\BLOCK{ if has_photo }\dimexpr\textwidth-22mm\relax\BLOCK{ else }\textwidth\BLOCK{ endif }}%
 \begin{center}
 {\LARGE\bfseries\scshape \VAR{personal.name}}\\[6pt]
 {\small\color{medgray}
@@ -41,6 +44,15 @@
 \BLOCK{ if personal.portfolio } $\cdot$ \href{https://\VAR{personal.portfolio}}{Portfolio}\BLOCK{ endif }%
 }
 \end{center}
+\end{minipage}%
+\BLOCK{ if has_photo }\hfill\begin{minipage}[t]{20mm}%
+\vspace{4pt}%
+\begin{tikzpicture}[baseline=(current bounding box.north)]
+  \clip (0,0) circle (9mm);
+  \node[inner sep=0pt] at (0,0) {\includegraphics[width=18mm,height=18mm]{photo.jpg}};
+\end{tikzpicture}%
+\end{minipage}%
+\BLOCK{ endif }
 
 \vspace{4pt}
 {\color{rulecol}\rule{\textwidth}{1.5pt}}

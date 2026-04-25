@@ -1,7 +1,7 @@
 import jinja2
 import os
 from models.resume import ResumeData
-from services.latex_service import escape_dict, escape_list, escape_latex
+from services.latex_service import escape_dict, escape_list, escape_latex, html_to_safe_latex
 
 TEMPLATES_DIR = os.path.join(os.path.dirname(__file__), "..", "templates")
 
@@ -30,11 +30,14 @@ def _prepare_context(resume: ResumeData) -> dict:
     """Convert ResumeData to a dict and escape all LaTeX special chars."""
     raw = resume.model_dump()
 
+    # Photo flag — actual image bytes are passed separately as extra_files
+    raw["has_photo"] = bool(resume.personal.photo)
+
     # Escape personal fields
     raw["personal"] = escape_dict(raw["personal"])
 
-    # Escape summary
-    raw["summary"] = escape_latex(raw.get("summary", ""))
+    # Escape summary (may contain bold/italic HTML from canvas editor)
+    raw["summary"] = html_to_safe_latex(raw.get("summary", ""))
 
     # Escape experience
     for exp in raw.get("experience", []):
@@ -43,7 +46,7 @@ def _prepare_context(resume: ResumeData) -> dict:
         exp["location"] = escape_latex(exp.get("location", ""))
         exp["startDate"]= escape_latex(exp.get("startDate", ""))
         exp["endDate"]  = escape_latex(exp.get("endDate", ""))
-        exp["bullets"]  = [escape_latex(b) for b in exp.get("bullets", [])]
+        exp["bullets"]  = [html_to_safe_latex(b) for b in exp.get("bullets", [])]
 
     # Escape education
     for edu in raw.get("education", []):
@@ -66,7 +69,7 @@ def _prepare_context(resume: ResumeData) -> dict:
         proj["description"] = escape_latex(proj.get("description", ""))
         proj["tech"]        = [escape_latex(t) for t in proj.get("tech", [])]
         proj["link"]        = escape_latex(proj.get("link", ""))
-        proj["bullets"]     = [escape_latex(b) for b in proj.get("bullets", [])]
+        proj["bullets"]     = [html_to_safe_latex(b) for b in proj.get("bullets", [])]
 
     # Escape certifications
     for cert in raw.get("certifications", []):

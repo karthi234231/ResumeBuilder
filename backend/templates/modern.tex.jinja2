@@ -8,6 +8,8 @@
 \usepackage{titlesec}
 \usepackage{enumitem}
 \usepackage{parskip}
+\usepackage{graphicx}
+\usepackage{tikz}
 
 % Accent color — indigo
 \definecolor{accent}{RGB}{79, 70, 229}
@@ -31,6 +33,7 @@
 \begin{document}
 
 %--- HEADER ---%
+\noindent\begin{minipage}[t]{\BLOCK{ if has_photo }\dimexpr\textwidth-22mm\relax\BLOCK{ else }\textwidth\BLOCK{ endif }}%
 {\color{accent}\LARGE\bfseries \VAR{personal.name}}
 
 \vspace{4pt}
@@ -41,7 +44,16 @@
 \BLOCK{ if personal.linkedin } \textbullet{} \href{https://\VAR{personal.linkedin}}{linkedin.com/in/\VAR{personal.linkedin | replace("linkedin.com/in/", "")}}\BLOCK{ endif }%
 \BLOCK{ if personal.github } \textbullet{} \href{https://\VAR{personal.github}}{github.com/\VAR{personal.github | replace("github.com/", "")}}\BLOCK{ endif }%
 \BLOCK{ if personal.portfolio } \textbullet{} \href{https://\VAR{personal.portfolio}}{\VAR{personal.portfolio}}\BLOCK{ endif }%
-}
+}%
+\end{minipage}%
+\BLOCK{ if has_photo }\hfill\begin{minipage}[t]{20mm}%
+\vspace{0pt}%
+\begin{tikzpicture}[baseline=(current bounding box.north)]
+  \clip (0,0) circle (9mm);
+  \node[inner sep=0pt] at (0,0) {\includegraphics[width=18mm,height=18mm]{photo.jpg}};
+\end{tikzpicture}%
+\end{minipage}%
+\BLOCK{ endif }
 
 \normalsize\vspace{2pt}
 {\color{accent}\rule{\textwidth}{1.5pt}}

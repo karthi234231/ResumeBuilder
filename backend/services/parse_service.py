@@ -24,6 +24,9 @@ import io
 import json
 import os
 import re
+import threading
+import time
+import unicodedata
 import uuid
 from typing import Optional
 
@@ -39,6 +42,186 @@ NER_AVAILABLE = False
 try:
     import spacy  # type: ignore
     _nlp = spacy.load("en_core_web_sm")
+
+    # ── Resume-domain EntityRuler ─────────────────────────────────────────────
+    # Added BEFORE the existing NER component so our rule-based labels take
+    # priority over the statistical model for resume-specific entity types.
+    if not _nlp.has_pipe("resume_ruler"):
+        # Use before="ner" only when the pipeline has an "ner" component
+        # (en_core_web_sm always does, but guard against custom models)
+        if _nlp.has_pipe("ner"):
+            ruler = _nlp.add_pipe("entity_ruler", name="resume_ruler", before="ner")
+        else:
+            ruler = _nlp.add_pipe("entity_ruler", name="resume_ruler")
+
+        # ── JOB_TITLE patterns ────────────────────────────────────────────────
+        _JOB_TITLE_TERMS = [
+            "software engineer", "senior software engineer", "staff software engineer",
+            "principal engineer", "lead engineer", "engineering manager",
+            "software developer", "full stack developer", "backend developer",
+            "frontend developer", "full-stack developer", "web developer",
+            "mobile developer", "ios developer", "android developer",
+            "data scientist", "data engineer", "data analyst", "ml engineer",
+            "machine learning engineer", "ai engineer", "research scientist",
+            "devops engineer", "site reliability engineer", "sre", "platform engineer",
+            "cloud engineer", "cloud architect", "solutions architect",
+            "software architect", "system architect", "technical architect",
+            "product manager", "technical product manager", "program manager",
+            "engineering lead", "tech lead", "technical lead",
+            "vp engineering", "vp of engineering", "cto", "chief technology officer",
+            "director of engineering", "head of engineering",
+            "qa engineer", "test engineer", "sdet", "automation engineer",
+            "security engineer", "cybersecurity engineer", "network engineer",
+            "database administrator", "dba", "systems administrator",
+            "business analyst", "systems analyst", "scrum master",
+            "ui developer", "ux developer", "ui/ux designer",
+            "embedded engineer", "firmware engineer", "hardware engineer",
+            "intern", "software intern", "engineering intern",
+            "associate engineer", "junior engineer", "junior developer",
+        ]
+        _job_title_patterns = [
+            {"label": "JOB_TITLE", "pattern": term} for term in _JOB_TITLE_TERMS
+        ]
+        _job_title_patterns += [
+            {"label": "JOB_TITLE", "pattern": [{"LOWER": w} for w in term.split()]}
+            for term in _JOB_TITLE_TERMS if len(term.split()) > 1
+        ]
+
+        # ── DEGREE patterns ───────────────────────────────────────────────────
+        _DEGREE_STRINGS = [
+            "b.tech", "m.tech", "b.e", "m.e", "b.sc", "m.sc", "bsc", "msc",
+            "b.com", "m.com", "bcom", "mcom", "mba", "phd", "ph.d", "ph.d.",
+            "bachelor of technology", "master of technology",
+            "bachelor of engineering", "master of engineering",
+            "bachelor of science", "master of science",
+            "bachelor of commerce", "master of commerce",
+            "bachelor of arts", "master of arts",
+            "bachelor of computer applications", "bca",
+            "master of computer applications", "mca",
+            "bachelor of business administration", "bba",
+            "master of business administration",
+            "doctor of philosophy",
+            "associate degree", "associate of science",
+            "b.s.", "m.s.", "b.a.", "m.a.", "llb", "llm",
+            "b.arch", "m.arch",
+            "diploma", "advanced diploma",
+            "high school diploma", "ged",
+            "10th", "12th", "ssc", "hsc", "cbse", "icse",
+        ]
+        _degree_patterns = [
+            {"label": "DEGREE", "pattern": d} for d in _DEGREE_STRINGS
+        ]
+        _degree_patterns += [
+            {"label": "DEGREE", "pattern": [{"LOWER": w} for w in d.split()]}
+            for d in _DEGREE_STRINGS if len(d.split()) > 1
+        ]
+
+        # ── INSTITUTION patterns ──────────────────────────────────────────────
+        _INSTITUTION_STRINGS = [
+            "iit bombay", "iit delhi", "iit madras", "iit kanpur", "iit kharagpur",
+            "iit roorkee", "iit guwahati", "iit hyderabad", "iit bhubaneswar",
+            "iit indore", "iit jodhpur", "iit mandi", "iit patna", "iit tirupati",
+            "nit warangal", "nit trichy", "nit surathkal", "nit calicut",
+            "nit rourkela", "nit silchar", "nit kurukshetra",
+            "bits pilani", "bits goa", "bits hyderabad",
+            "iiit hyderabad", "iiit bangalore", "iiit delhi", "iiit allahabad",
+            "vit vellore", "vit chennai", "srm university", "amity university",
+            "manipal university", "manipal institute of technology",
+            "anna university", "pune university", "mumbai university",
+            "delhi university", "university of delhi",
+            "mit", "stanford university", "harvard university",
+            "carnegie mellon university", "cmu", "georgia tech",
+            "university of california", "uc berkeley", "ucla", "ucsd",
+            "university of michigan", "university of texas", "ut austin",
+            "university of illinois", "uiuc",
+            "columbia university", "cornell university", "yale university",
+            "princeton university", "nyu", "new york university",
+            "oxford university", "cambridge university",
+        ]
+        _inst_patterns = [
+            {"label": "INSTITUTION", "pattern": s} for s in _INSTITUTION_STRINGS
+        ]
+        _inst_patterns += [
+            {"label": "INSTITUTION", "pattern": [{"LOWER": w} for w in s.split()]}
+            for s in _INSTITUTION_STRINGS if len(s.split()) > 1
+        ]
+
+        # ── COMPANY patterns ──────────────────────────────────────────────────
+        _COMPANY_STRINGS = [
+            "google", "microsoft", "amazon", "meta", "apple", "netflix", "uber",
+            "airbnb", "twitter", "linkedin", "salesforce", "oracle", "ibm",
+            "intel", "nvidia", "amd", "qualcomm", "broadcom",
+            "infosys", "tcs", "wipro", "hcl", "cognizant", "tech mahindra",
+            "accenture", "capgemini", "deloitte", "pwc", "kpmg", "ey",
+            "jpmorgan", "jp morgan", "goldman sachs", "morgan stanley",
+            "citibank", "bank of america", "wells fargo", "barclays",
+            "paypal", "stripe", "square", "visa", "mastercard",
+            "adobe", "atlassian", "servicenow", "workday", "sap", "vmware",
+            "cisco", "juniper", "palo alto networks", "crowdstrike",
+            "spotify", "snapchat", "tiktok", "bytedance",
+            "samsung", "lg", "sony", "toshiba", "fujitsu", "nec",
+            "zoho", "freshworks", "razorpay", "swiggy", "zomato",
+            "flipkart", "paytm", "ola", "meesho",
+            "mphasis", "hexaware", "mindtree", "niit technologies",
+        ]
+        _company_patterns = [
+            {"label": "COMPANY", "pattern": c} for c in _COMPANY_STRINGS
+        ]
+        _company_patterns += [
+            {"label": "COMPANY", "pattern": [{"LOWER": w} for w in c.split()]}
+            for c in _COMPANY_STRINGS if len(c.split()) > 1
+        ]
+
+        # ── SKILL patterns ────────────────────────────────────────────────────
+        _SKILL_STRINGS = [
+            "langchain", "llamaindex", "crewai", "dspy", "autogen",
+            "pinecone", "weaviate", "chroma", "qdrant", "faiss",
+            "vllm", "ollama", "hugging face", "transformers", "diffusers",
+            "openai", "anthropic", "gemini", "mistral", "llama",
+            "supabase", "neon", "planetscale", "turso", "cockroachdb",
+            "bun", "deno", "htmx", "astro", "remix",
+            "shadcn", "radix ui", "tanstack", "zustand", "jotai",
+            "prisma", "drizzle", "sqlalchemy", "tortoise",
+            "celery", "dramatiq", "rq", "apscheduler",
+            "pydantic", "marshmallow", "typer", "click",
+            "pytest", "vitest", "playwright", "cypress", "storybook",
+            "github copilot", "cursor", "tabnine",
+            "datadog", "grafana", "prometheus", "jaeger", "opentelemetry",
+            "pulumi", "crossplane", "argo cd", "flux cd",
+            "apache airflow", "dagster", "prefect", "dbt", "great expectations",
+        ]
+        _skill_patterns = [
+            {"label": "SKILL", "pattern": s} for s in _SKILL_STRINGS
+        ]
+        _skill_patterns += [
+            {"label": "SKILL", "pattern": [{"LOWER": w} for w in s.split()]}
+            for s in _SKILL_STRINGS if len(s.split()) > 1
+        ]
+
+        # ── DATE_RANGE patterns ───────────────────────────────────────────────
+        _date_range_patterns = [
+            {
+                "label": "DATE_RANGE",
+                "pattern": [
+                    {"TEXT": {"REGEX": r'(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?'}, "OP": "?"},
+                    {"TEXT": {"REGEX": r'\d{4}'}},
+                    {"TEXT": {"REGEX": r'[-–—]'}, "OP": "?"},
+                    {"TEXT": {"REGEX": r'(?:\d{4}|[Pp]resent|[Cc]urrent|[Nn]ow)'}, "OP": "?"},
+                ],
+            },
+        ]
+
+        # Combine and register all patterns
+        all_patterns = (
+            _job_title_patterns
+            + _degree_patterns
+            + _inst_patterns
+            + _company_patterns
+            + _skill_patterns
+            + _date_range_patterns
+        )
+        ruler.add_patterns(all_patterns)
+
     NER_AVAILABLE = True
 except Exception:
     pass
@@ -64,12 +247,93 @@ _GEMINI_MODELS = [
     "gemini-2.0-flash-lite",
 ]
 
+# ── Optional instructor structured-output client ─────────────────────────────
+# instructor wraps Gemini to return validated Pydantic models directly.
+_instructor_client = None
+INSTRUCTOR_AVAILABLE = False
+try:
+    import instructor as _instructor  # type: ignore
+    if GEMINI_AVAILABLE and _gemini_client is not None:
+        _instructor_client = _instructor.from_gemini(
+            client=_gemini_client,
+            mode=_instructor.Mode.GEMINI_JSON,
+        )
+        INSTRUCTOR_AVAILABLE = True
+except Exception:
+    pass
+
 
 def _ner_entities(text: str) -> list[tuple[str, str]]:
     if _nlp is None:
         return []
     doc = _nlp(text[:5000])
     return [(ent.text.strip(), ent.label_) for ent in doc.ents]
+
+
+def _ner_resume_entities(text: str) -> dict[str, list[str]]:
+    """
+    Run spaCy NER (with EntityRuler) on resume text and return entities grouped
+    by label.  Keys include resume-specific labels (JOB_TITLE, COMPANY,
+    INSTITUTION, DEGREE, SKILL, DATE_RANGE) as well as standard OntoNotes labels
+    (PERSON, ORG, GPE, LOC, …).  Values are deduplicated lists preserving
+    first-seen order.  Returns an empty dict when spaCy is unavailable.
+    """
+    if _nlp is None:
+        return {}
+    doc = _nlp(text[:5000])
+    result: dict[str, list[str]] = {}
+    for ent in doc.ents:
+        label = ent.label_
+        val = ent.text.strip()
+        if not val:
+            continue
+        bucket = result.setdefault(label, [])
+        if val not in bucket:
+            bucket.append(val)
+    return result
+
+
+# ── Unicode normalization helpers ─────────────────────────────────────────────
+
+def normalize_unicode(text: str) -> str:
+    """
+    Normalize Unicode text before parsing:
+    - NFC normalization (precomposed forms)
+    - Replace non-breaking/thin/narrow spaces → regular space
+    - Replace smart quotes → ASCII quotes
+    - Expand common ligatures (fi, fl, ffi, ffl)
+    """
+    text = unicodedata.normalize("NFC", text)
+    # Non-breaking and narrow space variants
+    text = (text
+            .replace("\u00a0", " ")   # NO-BREAK SPACE
+            .replace("\u2009", " ")   # THIN SPACE
+            .replace("\u202f", " ")   # NARROW NO-BREAK SPACE
+            .replace("\u2002", " ")   # EN SPACE
+            .replace("\u2003", " "))  # EM SPACE
+    # Smart quotes → ASCII
+    text = (text
+            .replace("\u2018", "'").replace("\u2019", "'")
+            .replace("\u201c", '"').replace("\u201d", '"')
+            .replace("\u2013", "-").replace("\u2014", "-"))
+    # Common ligatures that break keyword matching
+    text = (text
+            .replace("\ufb01", "fi")
+            .replace("\ufb02", "fl")
+            .replace("\ufb03", "ffi")
+            .replace("\ufb04", "ffl"))
+    return text
+
+
+def fix_hyphenation(text: str) -> str:
+    """
+    Rejoin words that were split across lines with a hard hyphen.
+    e.g. "develop-\\nment" → "development"
+    Also strips soft hyphens (U+00AD).
+    """
+    text = text.replace("\u00ad", "")            # soft hyphen
+    text = re.sub(r'(\w)-\n(\w)', r'\1\2', text) # hard line-break hyphen
+    return text
 
 
 # ── Text extraction ──────────────────────────────────────────────────────────
@@ -86,18 +350,71 @@ def extract_text_from_pdf(file_bytes: bytes) -> str:
     return "\n".join(pages).strip()
 
 
-def extract_text_from_docx(file_bytes: bytes) -> str:
+def extract_docx_with_styles(file_bytes: bytes) -> tuple[str, list[dict]]:
+    """
+    Extract text AND style metadata from a DOCX file.
+
+    For each non-empty paragraph collects:
+      {"text": str, "style": str, "is_heading": bool, "font_size": float|None, "is_bold": bool}
+
+    is_heading = True when the paragraph style name starts with "heading",
+                 or equals "title" or "subtitle" (case-insensitive).
+    font_size  = first run's font.size.pt if set, else None.
+    is_bold    = any run has run.bold == True.
+
+    Also processes tables (same as the old extract_text_from_docx).
+    Returns (plain_text, style_blocks).
+    """
     doc = Document(io.BytesIO(file_bytes))
-    parts = []
+    parts: list[str] = []
+    style_blocks: list[dict] = []
+
     for p in doc.paragraphs:
-        if p.text.strip():
-            parts.append(p.text)
+        text = p.text
+        if not text.strip():
+            continue
+
+        style_name = (p.style.name or "").lower()
+        is_heading = (
+            style_name.startswith("heading")
+            or style_name in ("title", "subtitle")
+        )
+
+        # Font size: first run that has a size set
+        font_size: float | None = None
+        for run in p.runs:
+            if run.font.size is not None:
+                try:
+                    font_size = run.font.size.pt
+                except Exception:
+                    pass
+                break
+
+        # Bold: any run with bold == True
+        is_bold = any(run.bold is True for run in p.runs)
+
+        style_blocks.append({
+            "text":       text,
+            "style":      p.style.name or "",
+            "is_heading": is_heading,
+            "font_size":  font_size,
+            "is_bold":    is_bold,
+        })
+        parts.append(text)
+
     for table in doc.tables:
         for row in table.rows:
             row_texts = [cell.text.strip() for cell in row.cells if cell.text.strip()]
             if row_texts:
                 parts.append("  |  ".join(row_texts))
-    return "\n".join(parts).strip()
+
+    return "\n".join(parts).strip(), style_blocks
+
+
+def extract_text_from_docx(file_bytes: bytes) -> str:
+    """Thin wrapper around extract_docx_with_styles — returns only the plain text."""
+    text, _ = extract_docx_with_styles(file_bytes)
+    return text
 
 
 def extract_pdf_with_layout(file_bytes: bytes) -> tuple[str, list[dict]]:
@@ -175,12 +492,16 @@ def detect_columns(blocks: list[dict]) -> list[list[dict]]:
         # Split only if two clusters explain >40% more variance
         if k1_inertia > 0 and (k1_inertia - k2_inertia) / k1_inertia > 0.40:
             labels = k2_model.labels_
+            centroids = k2_model.cluster_centers_.flatten()
+            # Sort by centroid x-position so label 0 is always the LEFT column
+            left_label  = int(np.argmin(centroids))
+            right_label = 1 - left_label
             col0 = sorted(
-                [b for b, l in zip(blocks, labels) if l == 0],
+                [b for b, l in zip(blocks, labels) if l == left_label],
                 key=lambda b: (b["page"], b["y0"])
             )
             col1 = sorted(
-                [b for b, l in zip(blocks, labels) if l == 1],
+                [b for b, l in zip(blocks, labels) if l == right_label],
                 key=lambda b: (b["page"], b["y0"])
             )
             return [col0, col1]
@@ -189,10 +510,56 @@ def detect_columns(blocks: list[dict]) -> list[list[dict]]:
     return [sorted(blocks, key=lambda b: (b["page"], b["y0"]))]
 
 
+def detect_section_headers_by_font(blocks: list[dict]) -> set[str]:
+    """
+    Detect section headers in a PDF by analysing font size and bold flags.
+
+    Input: the layout_blocks list from extract_pdf_with_layout() —
+           each dict has at least: text (str), font_size (float), is_bold (bool).
+
+    Algorithm:
+      - Compute median_size = median of all non-zero font_size values.
+      - A block is a heading candidate if:
+          • font_size >= median_size * 1.2  AND  text length 2–65 chars
+          • OR  is_bold == True  AND  text length 2–50 chars  AND  word count <= 6
+      - Returns a set[str] of stripped text values for all heading candidates.
+    """
+    if not blocks:
+        return set()
+
+    try:
+        import statistics
+        sizes = [b["font_size"] for b in blocks if b.get("font_size", 0) > 0]
+        if not sizes:
+            return set()
+        median_size = statistics.median(sizes)
+    except Exception:
+        return set()
+
+    headers: set[str] = set()
+    for b in blocks:
+        text = b.get("text", "").strip()
+        if not text:
+            continue
+        tlen   = len(text)
+        fsize  = b.get("font_size", 0)
+        bold   = b.get("is_bold", False)
+        wcount = len(text.split())
+
+        is_large = (fsize >= median_size * 1.2) and (2 <= tlen <= 65)
+        is_bold_short = bold and (2 <= tlen <= 50) and (wcount <= 6)
+
+        if is_large or is_bold_short:
+            headers.add(text)
+
+    return headers
+
+
 # ── Regex helpers ────────────────────────────────────────────────────────────
 
 EMAIL_RE    = re.compile(r'[\w.+-]+@[\w-]+\.[\w.]+')
-PHONE_RE    = re.compile(r'(\+?\d[\d\s\-().]{7,}\d)')
+# Indian 10-digit mobiles (start 6-9) matched first; generic international second
+PHONE_RE    = re.compile(r'(\b[6-9]\d{9}\b|\+?\d[\d\s\-().]{7,}\d)')
 LINKEDIN_RE = re.compile(r'(?:https?://)?(?:www\.)?linkedin\.com/in/[\w\-]+', re.I)
 GITHUB_RE   = re.compile(r'(?:https?://)?(?:www\.)?github\.com/[\w\-]+(?:/[\w\-]+)?', re.I)
 URL_RE      = re.compile(r'https?://[\w./\-?=#&@%+:~]+', re.I)
@@ -203,6 +570,9 @@ DATE_RE = re.compile(
     r'(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s*\d{4}'
     r'|\d{4}\s*[-–—]\s*(?:\d{4}|present|current|now)'
     r'|\d{1,2}[/\-]\d{4}'
+    r'|Q[1-4]\s*\d{4}'                                      # Q3 2023, Q1 2025
+    r'|(?:Spring|Summer|Fall|Winter|Autumn)\s+\d{4}'        # Spring 2022
+    r'|(?:Since|From)\s+(?:19|20)\d{2}'                     # Since 2019
     r'|\d{4}'
     r')',
     re.I,
@@ -287,7 +657,7 @@ SECTION_PATTERNS: list[tuple[str, re.Pattern]] = [
     for key, pat in _RAW_SECTION_PATTERNS
 ]
 
-TECH_SKILLS = {
+_TECH_SKILLS_DEFAULT = {
     "languages": [
         "java","python","sql","javascript","typescript","c++","c#","kotlin","go","rust",
         "ruby","scala","swift","r","matlab","bash","shell","php","dart","html","css",
@@ -322,7 +692,7 @@ CERT_ISSUERS = {
 }
 
 # Normalization map: lowercased variant → canonical display name
-SKILL_ALIASES: dict[str, str] = {
+_SKILL_ALIASES_DEFAULT: dict[str, str] = {
     # Node.js
     "node js": "Node.js", "nodejs": "Node.js", "node.js": "Node.js",
     # React
@@ -364,6 +734,116 @@ SKILL_ALIASES: dict[str, str] = {
     "django rest": "Django",
     "flask api": "Flask",
 }
+
+# ── Skills taxonomy — loaded from YAML, hot-reloadable ───────────────────────
+
+_TAXONOMY_PATH = os.path.join(os.path.dirname(__file__), "..", "skills_taxonomy.yaml")
+_ALIASES_PATH  = os.path.join(os.path.dirname(__file__), "..", "skill_aliases.yaml")
+
+
+def _load_taxonomy() -> tuple[dict[str, list[str]], dict[str, str]]:
+    """
+    Load TECH_SKILLS and SKILL_ALIASES from YAML files.
+    Falls back to the hardcoded defaults if files are missing or malformed.
+    Returns (tech_skills_dict, skill_aliases_dict).
+    """
+    try:
+        import yaml  # type: ignore  (PyYAML)
+        with open(_TAXONOMY_PATH, encoding="utf-8") as f:
+            taxonomy = yaml.safe_load(f) or {}
+        # Normalize: all skill names stored lowercase for matching
+        tech_skills: dict[str, list[str]] = {}
+        for cat, skills in taxonomy.items():
+            if isinstance(skills, list):
+                tech_skills[cat] = [str(s) for s in skills if s]
+
+        with open(_ALIASES_PATH, encoding="utf-8") as f:
+            raw_aliases = yaml.safe_load(f) or {}
+        aliases: dict[str, str] = {
+            str(k).lower().strip(): str(v).strip()
+            for k, v in raw_aliases.items()
+            if k and v
+        }
+        return tech_skills, aliases
+    except Exception:
+        # YAML not installed or files missing — use hardcoded fallback
+        return _TECH_SKILLS_DEFAULT, _SKILL_ALIASES_DEFAULT
+
+
+# Live references — updated by hot-reload
+TECH_SKILLS, SKILL_ALIASES = _load_taxonomy()
+
+
+def _build_reverse_lookup(
+    tech_skills: dict[str, list[str]], aliases: dict[str, str]
+) -> dict[str, tuple[str, str]]:
+    """
+    Build a reverse lookup: lowercased skill text → (canonical_name, category).
+    Covers all skills in TECH_SKILLS and all alias targets.
+    """
+    lookup: dict[str, tuple[str, str]] = {}
+    for cat, skill_list in tech_skills.items():
+        for skill in skill_list:
+            lookup[skill.lower()] = (skill, cat)
+    for alias_lower, canonical in aliases.items():
+        # Find category for this canonical name
+        for cat, skill_list in tech_skills.items():
+            if any(s.lower() == canonical.lower() for s in skill_list):
+                lookup[alias_lower] = (canonical, cat)
+                break
+        else:
+            lookup[alias_lower] = (canonical, "tools")  # default category
+    return lookup
+
+
+_SKILL_REVERSE: dict[str, tuple[str, str]] = _build_reverse_lookup(TECH_SKILLS, SKILL_ALIASES)
+
+
+def lookup_skill(text: str) -> tuple[str, str] | None:
+    """
+    Given any skill text (any case), return (canonical_name, category) or None.
+
+    Example:
+        lookup_skill("langchain")  → ("LangChain", "frameworks")
+        lookup_skill("k8s")        → ("Kubernetes", "cloud")
+        lookup_skill("unknown")    → None
+    """
+    return _SKILL_REVERSE.get(text.strip().lower())
+
+
+def _start_taxonomy_watcher() -> None:
+    """
+    Start a background thread that watches skills_taxonomy.yaml and
+    skill_aliases.yaml for changes and reloads them automatically.
+    Runs as a daemon thread so it doesn't block process exit.
+    """
+    def _watch() -> None:
+        global TECH_SKILLS, SKILL_ALIASES, _SKILL_REVERSE
+        paths = [_TAXONOMY_PATH, _ALIASES_PATH]
+        try:
+            last_mtimes = [os.path.getmtime(p) if os.path.exists(p) else 0 for p in paths]
+        except Exception:
+            last_mtimes = [0, 0]
+
+        while True:
+            time.sleep(10)  # check every 10 seconds
+            try:
+                new_mtimes = [os.path.getmtime(p) if os.path.exists(p) else 0 for p in paths]
+                if new_mtimes != last_mtimes:
+                    new_skills, new_aliases = _load_taxonomy()
+                    TECH_SKILLS    = new_skills
+                    SKILL_ALIASES  = new_aliases
+                    _SKILL_REVERSE = _build_reverse_lookup(TECH_SKILLS, SKILL_ALIASES)
+                    last_mtimes    = new_mtimes
+                    print("[SkillsTaxonomy] Reloaded from YAML.")
+            except Exception:
+                pass
+
+    t = threading.Thread(target=_watch, daemon=True, name="taxonomy-watcher")
+    t.start()
+
+
+_start_taxonomy_watcher()
 
 ACHIEVEMENT_SIGNALS = {
     "hackathon", "winner", "1st", "2nd", "3rd", "rank", "ranked", "award",
@@ -462,6 +942,25 @@ def _is_tech_stack_line(stripped: str) -> bool:
 
 # ── Location helper ──────────────────────────────────────────────────────────
 
+# Words that look like "City, State" but are actually tech/resume terms
+_NON_LOCATION_WORDS = frozenset({
+    # Programming languages / frameworks that start with a capital
+    "java", "python", "javascript", "typescript", "sql", "html", "css",
+    "react", "angular", "vue", "next", "node", "express", "django", "flask",
+    "spring", "boot", "hibernate", "kafka", "spark", "hadoop", "flutter",
+    "kotlin", "swift", "scala", "ruby", "golang", "rust", "dart", "php",
+    "docker", "kubernetes", "aws", "azure", "gcp", "linux", "unix",
+    "git", "github", "gitlab", "jenkins", "maven", "gradle", "terraform",
+    "mysql", "mongodb", "postgresql", "postgres", "redis", "oracle", "sqlite",
+    "rest", "api", "graphql", "microservices", "agile", "scrum",
+    # Common resume section / title words that share capitalisation
+    "present", "current", "ongoing", "remote",
+    "bachelor", "master", "degree", "university", "college",
+    "intern", "senior", "junior", "lead", "principal", "associate",
+    "engineer", "developer", "analyst", "manager", "architect",
+})
+
+
 def _extract_location_from_text(text: str, exclude: list[str]) -> str:
     if NER_AVAILABLE:
         for ent_text, ent_label in _ner_entities(text):
@@ -469,7 +968,11 @@ def _extract_location_from_text(text: str, exclude: list[str]) -> str:
                 return ent_text.strip()
     m = LOCATION_RE.search(text)
     if m and m.group() not in exclude:
-        return m.group()
+        # Guard: reject matches where either component is a known non-location word
+        city_word  = m.group(1).split()[0].lower()
+        state_word = m.group(2).split()[0].lower()
+        if city_word not in _NON_LOCATION_WORDS and state_word not in _NON_LOCATION_WORDS:
+            return m.group()
     return ""
 
 
@@ -490,11 +993,20 @@ def _classify_header_line(raw: str) -> str | None:
         if pat.match(clean):
             return key if key != "other" else None
 
-    if clean.upper() == clean and clean.lower() != clean and len(clean.split()) <= 4:
+    # ALL-CAPS headers: "WORK EXPERIENCE", "PROFESSIONAL SUMMARY", etc.
+    if clean.upper() == clean and clean.lower() != clean and len(clean.split()) <= 6:
         title_clean = clean.title()
         for key, pat in SECTION_PATTERNS:
             if pat.match(title_clean):
                 return key if key != "other" else None
+        # Strip one leading word ("PROFESSIONAL WORK EXPERIENCE" → "WORK EXPERIENCE")
+        # and retry — handles prefixed decorators like "PROFESSIONAL", "KEY", "MY"
+        words = clean.split()
+        for skip in range(1, min(3, len(words))):
+            title_short = " ".join(words[skip:]).title()
+            for key, pat in SECTION_PATTERNS:
+                if pat.match(title_short):
+                    return key if key != "other" else None
 
     return None
 
@@ -513,7 +1025,15 @@ def _line_is_header_candidate(line: str) -> bool:
 
 # ── Section splitter ─────────────────────────────────────────────────────────
 
-def split_sections(text: str) -> dict:
+def split_sections(text: str, heading_hints: set[str] | None = None) -> dict:
+    """
+    Split resume text into named sections.
+
+    heading_hints: optional set of text strings known to be headings
+    (from DOCX style metadata or PDF font analysis).  When a stripped line is
+    found in heading_hints the normal _line_is_header_candidate gate is bypassed
+    and _classify_header_line() is called directly.
+    """
     lines = text.split("\n")
     sections: dict = {
         "header": [], "summary": [], "experience": [], "education": [],
@@ -527,6 +1047,19 @@ def split_sections(text: str) -> dict:
         if not stripped:
             continue
 
+        # ── Heading-hints fast path (bypass shape check) ──────────────────────
+        if heading_hints is not None and stripped in heading_hints:
+            matched = _classify_header_line(stripped)
+            if matched is None:
+                # Try stripping colon / decoration
+                matched = _classify_header_line(stripped.split(":")[0].strip())
+            # Whether classifiable or not, this IS a heading line
+            if matched:
+                current = matched
+            header_done = True
+            continue
+
+        # ── Normal path ───────────────────────────────────────────────────────
         matched = None
         if _line_is_header_candidate(stripped):
             matched = _classify_header_line(stripped)
@@ -798,9 +1331,11 @@ def parse_contact(header_lines: list, full_text: str) -> dict:
 
     name = ""
     if NER_AVAILABLE:
-        for ent_text, ent_label in _ner_entities(blob):
-            if ent_label == "PERSON" and len(ent_text.split()) >= 2:
-                name = ent_text
+        resume_ents = _ner_resume_entities(blob)
+        # PERSON entities carry the highest confidence for a candidate name
+        for candidate in resume_ents.get("PERSON", []):
+            if len(candidate.split()) >= 2:
+                name = candidate
                 break
 
     if not name:
@@ -955,8 +1490,10 @@ def parse_experience(lines: list) -> list:
                         stripped, [entry["title"], entry["company"]]
                     )
                 if NER_AVAILABLE and entry["title"] and not entry["company"]:
-                    for et, el in _ner_entities(stripped):
-                        if el == "ORG" and et.lower() != entry["title"].lower():
+                    _ents = _ner_resume_entities(stripped)
+                    # Prefer specific COMPANY label; fall back to generic ORG
+                    for et in _ents.get("COMPANY", []) + _ents.get("ORG", []):
+                        if et.lower() != entry["title"].lower():
                             entry["company"] = et
                             break
                 continue
@@ -978,10 +1515,11 @@ def parse_experience(lines: list) -> list:
                 if not entry["company"] and len(clean.split()) <= 7:
                     org = ""
                     if NER_AVAILABLE:
-                        for et, el in _ner_entities(clean):
-                            if el == "ORG":
-                                org = et
-                                break
+                        _ents = _ner_resume_entities(clean)
+                        # Prefer specific COMPANY label; fall back to generic ORG
+                        for et in _ents.get("COMPANY", []) + _ents.get("ORG", []):
+                            org = et
+                            break
                     entry["company"] = org or clean
                     continue
                 if not entry["location"] and len(clean.split()) <= 7:
@@ -1178,6 +1716,14 @@ def parse_skills(lines: list, full_text: str) -> dict:
                     break
             if canonical not in skills[cat_found]:
                 skills[cat_found].append(canonical)
+            continue
+
+        # Reverse lookup: check SKILL_REVERSE for exact/alias match
+        rev = lookup_skill(token_clean)
+        if rev:
+            canonical, cat_found = rev
+            if canonical not in skills.get(cat_found, []):
+                skills.setdefault(cat_found, []).append(canonical)
             continue
 
         # Fuzzy match against known skills (0.88 cutoff = tight, avoids false positives)
@@ -1625,6 +2171,29 @@ def _extract_with_gemini(file_bytes: bytes, filename: str) -> dict | None:
             "webp": "image/webp",
         }.get(ext, "application/pdf")
 
+        # ── instructor path: returns a validated Pydantic ResumeData model ────
+        if INSTRUCTOR_AVAILABLE and _instructor_client is not None:
+            try:
+                # Import here to avoid circular dependency at module level
+                from models.resume import ResumeData as _ResumeData
+                contents_text = _GEMINI_PROMPT
+                result_model = _instructor_client.chat.completions.create(
+                    model=_GEMINI_MODELS[0],
+                    response_model=_ResumeData,
+                    messages=[{
+                        "role": "user",
+                        "content": [
+                            _gtypes.Part.from_bytes(data=file_bytes, mime_type=mime),
+                            contents_text,
+                        ]
+                    }],
+                )
+                # Convert Pydantic model to dict and add IDs
+                data = result_model.model_dump()
+                return _add_ids(data)
+            except Exception:
+                pass  # fall through to manual Gemini path
+
         # Build request: file bytes inline + prompt text
         # Try each model in fallback order — stops on first success
         contents = [
@@ -1662,10 +2231,24 @@ def _extract_with_gemini(file_bytes: bytes, filename: str) -> dict | None:
 
 # ── Main entry point ─────────────────────────────────────────────────────────
 
-def score_parsed_resume(result: dict) -> dict:
+# Per-source confidence ceilings: AI sources are slightly less trusted than
+# direct regex extraction because they may hallucinate or misformat fields.
+_SOURCE_CONFIDENCE_CEILING: dict[str, float] = {
+    "regex":  1.00,
+    "gemini": 0.92,
+    "spacy":  0.88,
+}
+
+
+def score_parsed_resume(result: dict, source: str = "regex") -> dict:
     """
     Compute per-field confidence scores (0.0–1.0) and add as '_confidence' key.
     Does not modify any existing fields.
+
+    source: one of "regex" (default), "gemini", or "spacy".
+            Each source has a confidence ceiling defined in
+            _SOURCE_CONFIDENCE_CEILING — AI-sourced results are capped lower
+            because they may misformat or hallucinate field values.
     """
     personal = result.get("personal", {})
     conf: dict[str, float] = {}
@@ -1721,59 +2304,103 @@ def score_parsed_resume(result: dict) -> dict:
     weighted = sum(conf.get(k, 0) * w for k, w in weights.items())
     conf["overall"] = round(weighted / total_w, 2)
 
+    # Apply per-source ceiling so AI-sourced results never exceed their trust level
+    ceiling = _SOURCE_CONFIDENCE_CEILING.get(source, 1.00)
+    conf = {k: min(v, ceiling) for k, v in conf.items()}
+
     result["_confidence"] = conf
+    result["_source"]     = source
     return result
 
 
 def parse_resume_file(file_bytes: bytes, filename: str) -> dict:
     """
-    Two-stage parsing pipeline:
+    Quality-gated parsing pipeline:
 
-    Stage 1 — Gemini Vision (if API key is set):
-      Sends the file directly to Gemini. Reads it visually — handles scanned
-      PDFs, multi-column layouts, tables, and any complex format perfectly.
-      Returns structured JSON in one shot.
+    1. Extract text (regex, always runs).
+    2. Scanned PDF detection — if no extractable text and Gemini is available,
+       route directly to Gemini; otherwise raise a clear error.
+    3. Multi-column reordering via KMeans (PDF only).
+    4. Unicode normalization + hyphenation fix.
+    5. Regex parsing (section split → per-field parsers).
+    6. Quality check via _extraction_quality():
+         ≥ 70 pts  → return regex result directly (no API call needed).
+         < 70 pts  → try Gemini Vision as enhancement; fall back to regex result
+                     if Gemini is unavailable or fails.
 
-    Stage 2 — Regex parser fallback (always available, no API needed):
-      Runs when Gemini is unavailable, hits a rate limit, or returns no data.
-      PyMuPDF extracts raw text → regex/block logic segments into fields.
-      Works perfectly for standard single-column digital PDFs.
-
-    DOCX files skip Stage 1 — python-docx handles them reliably and Gemini
-    cannot read binary Office formats visually.
+    DOCX files skip Gemini entirely — python-docx handles them reliably and
+    Gemini cannot read binary Office formats visually.
     """
     ext = filename.lower().rsplit(".", 1)[-1] if "." in filename else ""
 
     if ext not in ("pdf", "docx", "doc"):
         raise ValueError(f"Unsupported file type .{ext} — upload PDF or DOCX.")
 
-    # ── Stage 1: Gemini Vision ───────────────────────────────────────────────
-    if GEMINI_AVAILABLE and ext == "pdf":
-        gemini_result = _extract_with_gemini(file_bytes, filename)
-        if gemini_result:
-            return gemini_result
+    # ── DOCX: style-aware regex extraction ──────────────────────────────────
+    if ext in ("docx", "doc"):
+        text, style_blocks = extract_docx_with_styles(file_bytes)
+        if not text.strip():
+            raise ValueError("No text found in the DOCX file. The document may be empty or corrupt.")
+        text = normalize_unicode(fix_hyphenation(text))
 
-    # ── Stage 2: regex parser fallback ──────────────────────────────────────
-    layout_blocks: list[dict] = []
-    if ext == "pdf":
-        text, layout_blocks = extract_pdf_with_layout(file_bytes)
-    else:
-        text = extract_text_from_docx(file_bytes)
+        # Build heading hints from DOCX style metadata
+        heading_hints: set[str] = {
+            b["text"].strip() for b in style_blocks if b["is_heading"]
+        }
+        # Also treat short bold lines as potential section headers
+        heading_hints |= {
+            b["text"].strip() for b in style_blocks
+            if b["is_bold"]
+            and 0 < len(b["text"].strip()) <= 50
+            and len(b["text"].strip().split()) <= 6
+        }
 
-    if not text.strip():
-        raise ValueError("No text found. Make sure the file is not a scanned image.")
+        sections = split_sections(text, heading_hints=heading_hints if heading_hints else None)
+        sections = _reclassify_by_content(sections)
+        result = {
+            "personal":       parse_contact(sections["header"], text),
+            "summary":        parse_summary(sections["summary"]),
+            "experience":     parse_experience(sections["experience"]),
+            "education":      parse_education(sections["education"]),
+            "skills":         parse_skills(sections["skills"], text),
+            "projects":       parse_projects(sections["projects"]),
+            "certifications": parse_certifications(sections["certifications"]),
+            "achievements":   parse_achievements(sections["achievements"]),
+        }
+        return score_parsed_resume(result)
+
+    # ── PDF: extract text + layout ───────────────────────────────────────────
+    text, layout_blocks = extract_pdf_with_layout(file_bytes)
+
+    # Scanned / image-based PDF detection
+    if len(text.strip()) < 80:
+        if GEMINI_AVAILABLE:
+            gemini_result = _extract_with_gemini(file_bytes, filename)
+            if gemini_result:
+                return score_parsed_resume(gemini_result, source="gemini")
+        raise ValueError(
+            "This appears to be a scanned or image-based PDF — no extractable text was found. "
+            "Please upload a digitally-created PDF, export your resume to DOCX, "
+            "or enable AI parsing by setting GEMINI_API_KEY to process scanned documents."
+        )
 
     # Multi-column reordering: read each column top-to-bottom before the next
     if layout_blocks:
         columns = detect_columns(layout_blocks)
         if len(columns) > 1:
-            # Reconstruct text: left column fully, then right column fully
             text = "\n".join(
                 "\n".join(b["text"] for b in col)
                 for col in columns
             )
 
-    sections = split_sections(text)
+    # Font-based section header hints for PDF
+    font_hints = detect_section_headers_by_font(layout_blocks) if layout_blocks else set()
+
+    # Normalize Unicode ligatures, smart quotes, soft hyphens, etc.
+    text = normalize_unicode(fix_hyphenation(text))
+
+    # Regex parsing — pass font-based heading hints to improve section detection
+    sections = split_sections(text, heading_hints=font_hints if font_hints else None)
     sections = _reclassify_by_content(sections)
     result = {
         "personal":       parse_contact(sections["header"], text),
@@ -1785,4 +2412,12 @@ def parse_resume_file(file_bytes: bytes, filename: str) -> dict:
         "certifications": parse_certifications(sections["certifications"]),
         "achievements":   parse_achievements(sections["achievements"]),
     }
+
+    # Quality-gated Gemini enhancement: only call the API when regex result is weak
+    quality = _extraction_quality(result)
+    if quality < 70 and GEMINI_AVAILABLE:
+        gemini_result = _extract_with_gemini(file_bytes, filename)
+        if gemini_result:
+            return score_parsed_resume(gemini_result, source="gemini")
+
     return score_parsed_resume(result)

@@ -129,11 +129,19 @@ interface ResumeStore {
   setError: (err: string | null) => void;
   dismissSessionRestore: () => void;
 
-  // Section order & styles
+  // Section order, styles & custom labels
   setSectionOrder: (order: string[]) => void;
   setSectionStyle: (section: string, style: Partial<SectionStyle>) => void;
   resetStyles: () => void;
   resetSectionOrder: () => void;
+  sectionLabels: Record<string, string>;
+  setSectionLabel: (key: string, label: string) => void;
+
+  // Photo position & size (canvas overlay)
+  photoPosition: { x: number; y: number } | null;
+  photoSize: number;
+  setPhotoPosition: (pos: { x: number; y: number } | null) => void;
+  setPhotoSize: (size: number) => void;
 
   // Direct resume set (for undo/redo)
   setResume: (resume: ResumeData) => void;
@@ -158,6 +166,9 @@ export const useResumeStore = create<ResumeStore>()(
       targetRole: "software-engineer" as TargetRole,
       sectionOrder: [...DEFAULT_SECTION_ORDER],
       styles: { global: { scale: 1.09 } },
+      sectionLabels: {},
+      photoPosition: null,
+      photoSize: 70,
 
       setStep: (step) => set({ currentStep: step }),
       nextStep: () => set((s) => ({ currentStep: Math.min(s.currentStep + 1, TOTAL_STEPS) })),
@@ -514,6 +525,11 @@ export const useResumeStore = create<ResumeStore>()(
 
       // ── Section order & styles ──
       setSectionOrder: (order) => set({ sectionOrder: order }),
+      setSectionLabel: (key, label) =>
+        set((s) => ({ sectionLabels: { ...s.sectionLabels, [key]: label } })),
+
+      setPhotoPosition: (pos) => set({ photoPosition: pos }),
+      setPhotoSize: (size) => set({ photoSize: size }),
 
       setSectionStyle: (section, style) =>
         set((s) => {
@@ -603,6 +619,9 @@ export const useResumeStore = create<ResumeStore>()(
           targetRole: "software-engineer" as TargetRole,
           sectionOrder: [...DEFAULT_SECTION_ORDER],
           styles: { global: { scale: 1.09 } },
+          sectionLabels: {},
+          photoPosition: null,
+          photoSize: 70,
         }),
     }),
     {
@@ -617,6 +636,9 @@ export const useResumeStore = create<ResumeStore>()(
         currentStep:      state.currentStep,
         sectionOrder:     state.sectionOrder,
         styles:           state.styles,
+        sectionLabels:    state.sectionLabels,
+        photoPosition:    state.photoPosition,
+        photoSize:        state.photoSize,
       }),
       onRehydrateStorage: () => (state) => {
         if (state) {
@@ -640,6 +662,17 @@ export const useResumeStore = create<ResumeStore>()(
           // Backfill customSections for existing users
           if (!state.resume.customSections) {
             state.resume.customSections = [];
+          }
+          // Backfill sectionLabels for existing users
+          if (!state.sectionLabels) {
+            state.sectionLabels = {};
+          }
+          // Backfill photo layout for existing users
+          if (state.photoSize == null || isNaN(state.photoSize)) {
+            state.photoSize = 70;
+          }
+          if (state.photoPosition !== null && typeof state.photoPosition !== "object") {
+            state.photoPosition = null;
           }
           // BUG-08: Defensively coerce skill category arrays to prevent crashes
           // when localStorage has null/undefined values from older schema versions.

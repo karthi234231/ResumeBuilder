@@ -1,6 +1,9 @@
 "use client";
 import { useEffect, useRef, useState, useCallback } from "react";
 import ResumePreview from "@/components/ResumePreview";
+import { FormatToolbar } from "@/components/FormatToolbar";
+import { PhotoOverlay } from "@/components/PhotoOverlay";
+import { useResumeStore } from "@/store/resumeStore";
 import { ResumeData, TemplateId } from "@/types/resume";
 import { AlertTriangle, ZoomIn, ZoomOut, RotateCcw } from "lucide-react";
 
@@ -19,6 +22,8 @@ interface Props {
 }
 
 export default function LivePreview({ resume, template, className = "", editable = false }: Props) {
+  const { photoPosition, photoSize, setPhotoPosition, setPhotoSize, setPhoto } = useResumeStore();
+
   const wrapRef      = useRef<HTMLDivElement>(null);
   const contentRef   = useRef<HTMLDivElement>(null);
   const [autoScale, setAutoScale]       = useState(0.5);
@@ -175,6 +180,21 @@ export default function LivePreview({ resume, template, className = "", editable
                 InlineEditableField keeps the active field responsive. In read-only mode
                 use displayResume (debounced) to prevent re-renders on every keystroke. */}
             <ResumePreview resume={editable ? resume : displayResume} template={template} editable={editable} />
+
+            {/* Photo overlay — absolutely positioned over the A4 canvas */}
+            {(resume.personal.photo || editable) && (
+              <PhotoOverlay
+                photo={resume.personal.photo ?? ""}
+                position={photoPosition}
+                size={photoSize}
+                editable={editable}
+                scale={scale}
+                onPositionChange={setPhotoPosition}
+                onSizeChange={setPhotoSize}
+                onUpload={(b64) => setPhoto(b64)}
+                onRemove={() => { setPhoto(""); setPhotoPosition(null); }}
+              />
+            )}
           </div>
 
           {/* Page-break indicator lines */}
@@ -218,6 +238,9 @@ export default function LivePreview({ resume, template, className = "", editable
           Preview mirrors your PDF exactly · download for the final file
         </p>
       )}
+
+      {/* Floating format toolbar — only active in editable mode */}
+      {editable && <FormatToolbar />}
     </div>
   );
 }
