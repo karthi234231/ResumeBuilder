@@ -20,12 +20,22 @@ interface EditCtx {
   updateExperienceBullet: (id: string, i: number, v: string) => void;
   updateExperience: (id: string, data: Partial<ExperienceEntry>) => void;
   moveExperienceBullet: (id: string, from: number, to: number) => void;
+  addExperience: () => void;
+  removeExperience: (id: string) => void;
   updateEducation: (id: string, data: Partial<EducationEntry>) => void;
+  addEducation: () => void;
+  removeEducation: (id: string) => void;
   updateProjectBullet: (id: string, i: number, v: string) => void;
   updateProject: (id: string, data: Partial<ProjectEntry>) => void;
   moveProjectBullet: (id: string, from: number, to: number) => void;
+  addProject: () => void;
+  removeProject: (id: string) => void;
   updateCertification: (id: string, data: Partial<CertificationEntry>) => void;
+  addCertification: () => void;
+  removeCertification: (id: string) => void;
   updateAchievement: (id: string, data: Partial<AchievementEntry>) => void;
+  addAchievement: () => void;
+  removeAchievement: (id: string) => void;
   updateCustomSection: (id: string, data: Partial<CustomSection>) => void;
 }
 
@@ -382,7 +392,7 @@ function renderSummary(resume: ResumeData, cfg: TC, accent: string, title: strin
 }
 
 function renderExperience(resume: ResumeData, cfg: TC, accent: string, title: string, idx: number, ctx?: EditCtx): JSX.Element | null {
-  if (resume.experience.length === 0) return null;
+  if (resume.experience.length === 0 && !ctx) return null;
   return (
     <>
       <SectionHead title={title} cfg={cfg} accent={accent} idx={idx} onEditTitle={ctx ? (v) => ctx.setSectionLabel("experience", v) : undefined} />
@@ -393,7 +403,7 @@ function renderExperience(resume: ResumeData, cfg: TC, accent: string, title: st
         const secLabel2 = job[secKey as keyof typeof job] as string;
         const secColor  = cfg.compFirst ? cfg.muted : accent;
         return (
-          <div key={job.id} style={{ marginBottom: cfg.entryGap }}>
+          <div key={job.id} style={{ marginBottom: cfg.entryGap, position: "relative" }}>
             {/* Primary label + dates */}
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
               {ctx
@@ -437,6 +447,7 @@ function renderExperience(resume: ResumeData, cfg: TC, accent: string, title: st
                     cfg={cfg} ariaLabel={`Bullet ${i + 1}`} />
                 ))}
                 <AddBulletRow onClick={() => ctx.updateExperience(job.id, { bullets: [...job.bullets, ""] })} cfg={cfg} />
+                <EntryRemoveBtn onRemove={() => ctx.removeExperience(job.id)} cfg={cfg} />
               </>
             ) : (
               job.bullets.filter(Boolean).map((b, i) => (
@@ -448,17 +459,18 @@ function renderExperience(resume: ResumeData, cfg: TC, accent: string, title: st
           </div>
         );
       })}
+      {ctx && <AddEntryRow label="experience" onClick={ctx.addExperience} cfg={cfg} />}
     </>
   );
 }
 
 function renderEducation(resume: ResumeData, cfg: TC, accent: string, title: string, idx: number, ctx?: EditCtx): JSX.Element | null {
-  if (resume.education.length === 0) return null;
+  if (resume.education.length === 0 && !ctx) return null;
   return (
     <>
       <SectionHead title={title} cfg={cfg} accent={accent} idx={idx} onEditTitle={ctx ? (v) => ctx.setSectionLabel("education", v) : undefined} />
       {resume.education.map((edu) => (
-        <div key={edu.id} style={{ marginBottom: cfg.entryGap }}>
+        <div key={edu.id} style={{ marginBottom: cfg.entryGap, position: "relative" }}>
           {/* Degree + dates */}
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
             {ctx
@@ -493,8 +505,10 @@ function renderEducation(resume: ResumeData, cfg: TC, accent: string, title: str
           {ctx
             ? <F value={edu.honors ?? ""} onChange={(v) => ctx.updateEducation(edu.id, { honors: v })} placeholder="Honors, awards…" style={{ fontSize: cfg.smallSize, color: cfg.muted }} ariaLabel="Honors" />
             : edu.honors && <div style={{ fontSize: cfg.smallSize, color: cfg.muted }}>{edu.honors}</div>}
+          {ctx && <EntryRemoveBtn onRemove={() => ctx.removeEducation(edu.id)} cfg={cfg} />}
         </div>
       ))}
+      {ctx && <AddEntryRow label="education" onClick={ctx.addEducation} cfg={cfg} />}
     </>
   );
 }
@@ -538,12 +552,12 @@ function renderSkills(resume: ResumeData, cfg: TC, accent: string, title: string
 }
 
 function renderProjects(resume: ResumeData, cfg: TC, accent: string, title: string, idx: number, ctx?: EditCtx): JSX.Element | null {
-  if (resume.projects.length === 0) return null;
+  if (resume.projects.length === 0 && !ctx) return null;
   return (
     <>
       <SectionHead title={title} cfg={cfg} accent={accent} idx={idx} onEditTitle={ctx ? (v) => ctx.setSectionLabel("projects", v) : undefined} />
       {resume.projects.map((proj) => (
-        <div key={proj.id} style={{ marginBottom: cfg.entryGap }}>
+        <div key={proj.id} style={{ marginBottom: cfg.entryGap, position: "relative" }}>
           {/* Project name + tech */}
           {ctx ? (
             <div style={{ display: "flex", alignItems: "baseline", flexWrap: "wrap", gap: "0 2px" }}>
@@ -583,6 +597,7 @@ function renderProjects(resume: ResumeData, cfg: TC, accent: string, title: stri
                   cfg={cfg} ariaLabel={`Bullet ${i + 1}`} />
               ))}
               <AddBulletRow onClick={() => ctx.updateProject(proj.id, { bullets: [...proj.bullets, ""] })} cfg={cfg} />
+              <EntryRemoveBtn onRemove={() => ctx.removeProject(proj.id)} cfg={cfg} />
             </>
           ) : (
             proj.bullets.filter(Boolean).map((b, i) => (
@@ -593,24 +608,28 @@ function renderProjects(resume: ResumeData, cfg: TC, accent: string, title: stri
           )}
         </div>
       ))}
+      {ctx && <AddEntryRow label="project" onClick={ctx.addProject} cfg={cfg} />}
     </>
   );
 }
 
 function renderCertifications(resume: ResumeData, cfg: TC, accent: string, title: string, idx: number, ctx?: EditCtx): JSX.Element | null {
-  if (resume.certifications.length === 0) return null;
+  if (resume.certifications.length === 0 && !ctx) return null;
   return (
     <>
       <SectionHead title={title} cfg={cfg} accent={accent} idx={idx} onEditTitle={ctx ? (v) => ctx.setSectionLabel("certifications", v) : undefined} />
       {resume.certifications.map((cert) =>
         ctx ? (
-          <div key={cert.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 2.5 }}>
+          <div key={cert.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 2.5, position: "relative" }}>
             <span style={{ display: "flex", alignItems: "center", gap: 2 }}>
               <F value={cert.name} onChange={(v) => ctx.updateCertification(cert.id, { name: v })} style={{ fontWeight: 700, fontSize: cfg.bodySize, color: cfg.body }} ariaLabel="Name" />
               <span style={{ color: cfg.body, fontSize: cfg.bodySize }}> — </span>
               <F value={cert.issuer ?? ""} onChange={(v) => ctx.updateCertification(cert.id, { issuer: v })} placeholder="Issuer" style={{ fontSize: cfg.bodySize, color: cfg.body }} ariaLabel="Issuer" />
             </span>
-            <F value={cert.date ?? ""} onChange={(v) => ctx.updateCertification(cert.id, { date: v })} placeholder="Date" style={{ fontSize: cfg.smallSize, color: cfg.muted }} ariaLabel="Date" />
+            <span style={{ display: "flex", alignItems: "center", gap: 4 }}>
+              <F value={cert.date ?? ""} onChange={(v) => ctx.updateCertification(cert.id, { date: v })} placeholder="Date" style={{ fontSize: cfg.smallSize, color: cfg.muted }} ariaLabel="Date" />
+              <EntryRemoveBtn onRemove={() => ctx.removeCertification(cert.id)} cfg={cfg} />
+            </span>
           </div>
         ) : (
           <div key={cert.id} style={{ display: "flex", justifyContent: "space-between", fontSize: cfg.bodySize, marginBottom: 2.5, color: cfg.body }}>
@@ -619,19 +638,20 @@ function renderCertifications(resume: ResumeData, cfg: TC, accent: string, title
           </div>
         )
       )}
+      {ctx && <AddEntryRow label="certification" onClick={ctx.addCertification} cfg={cfg} />}
     </>
   );
 }
 
 function renderAchievements(resume: ResumeData, cfg: TC, accent: string, title: string, idx: number, ctx?: EditCtx): JSX.Element | null {
   const list = resume.achievements ?? [];
-  if (list.length === 0) return null;
+  if (list.length === 0 && !ctx) return null;
   return (
     <>
       <SectionHead title={title} cfg={cfg} accent={accent} idx={idx} onEditTitle={ctx ? (v) => ctx.setSectionLabel("achievements", v) : undefined} />
       {list.map((ach) =>
         ctx ? (
-          <div key={ach.id} style={{ marginBottom: cfg.entryGap }}>
+          <div key={ach.id} style={{ marginBottom: cfg.entryGap, position: "relative" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
               <span style={{ display: "flex", alignItems: "center", gap: 2 }}>
                 <F value={ach.title} onChange={(v) => ctx.updateAchievement(ach.id, { title: v })} style={{ fontWeight: 700, fontSize: cfg.bodySize, color: cfg.body }} ariaLabel="Title" />
@@ -641,6 +661,7 @@ function renderAchievements(resume: ResumeData, cfg: TC, accent: string, title: 
               <F value={ach.date ?? ""} onChange={(v) => ctx.updateAchievement(ach.id, { date: v })} placeholder="Date" style={{ fontSize: cfg.smallSize, color: cfg.muted }} ariaLabel="Date" />
             </div>
             <F value={ach.description ?? ""} onChange={(v) => ctx.updateAchievement(ach.id, { description: v })} placeholder="Description…" multiline style={{ fontSize: cfg.bodySize - 0.5, color: cfg.muted, marginTop: 1 }} ariaLabel="Description" />
+            <EntryRemoveBtn onRemove={() => ctx.removeAchievement(ach.id)} cfg={cfg} />
           </div>
         ) : (
           <div key={ach.id} style={{ marginBottom: cfg.entryGap, color: cfg.body }}>
@@ -652,6 +673,7 @@ function renderAchievements(resume: ResumeData, cfg: TC, accent: string, title: 
           </div>
         )
       )}
+      {ctx && <AddEntryRow label="achievement" onClick={ctx.addAchievement} cfg={cfg} />}
     </>
   );
 }
@@ -727,24 +749,64 @@ const SECTION_RENDERERS: Record<string, Renderer> = {
   achievements:   renderAchievements,
 };
 
+// ── Entry-level remove button (appears on hover) ──────────────────────────────
+function EntryRemoveBtn({ onRemove, cfg }: { onRemove: () => void; cfg: TC }) {
+  const [hovered, setHovered] = useState(false);
+  return (
+    <button
+      onClick={onRemove}
+      title="Remove entry"
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      style={{
+        position: "absolute", top: 0, right: -16, fontSize: 11, lineHeight: 1,
+        background: "none", border: "none", cursor: "pointer", padding: "1px 3px",
+        color: hovered ? "#ef4444" : "#cbd5e1", transition: "color 0.1s",
+        flexShrink: 0,
+      }}
+    >×</button>
+  );
+}
+
+// ── "Add entry" row ───────────────────────────────────────────────────────────
+function AddEntryRow({ label, onClick, cfg }: { label: string; onClick: () => void; cfg: TC }) {
+  return (
+    <div style={{ textAlign: "center", marginTop: 4 }}>
+      <button
+        onClick={onClick}
+        tabIndex={-1}
+        style={{ fontSize: cfg.smallSize, color: "#94a3b8", background: "none", border: "none", cursor: "pointer", padding: 0 }}
+        onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.color = "#6366f1"; }}
+        onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.color = "#94a3b8"; }}
+      >+ add {label}</button>
+    </div>
+  );
+}
+
 // ── Public component ──────────────────────────────────────────────────────────
 export default function ResumePreview({ resume, template, editable = false }: Props) {
   const {
     sectionOrder, styles, sectionLabels, sectionSpacing,
     setSummary, setPersonal, setSectionLabel, setSkillCategory,
     updateExperienceBullet, updateExperience, moveExperienceBullet,
-    updateEducation,
+    addExperience, removeExperience,
+    updateEducation, addEducation, removeEducation,
     updateProjectBullet, updateProject, moveProjectBullet,
-    updateCertification, updateAchievement,
+    addProject, removeProject,
+    updateCertification, addCertification, removeCertification,
+    updateAchievement, addAchievement, removeAchievement,
     updateCustomSection,
   } = useResumeStore();
 
   const ctx: EditCtx | undefined = editable ? {
     setSummary, setPersonal, setSectionLabel, setSkillCategory,
     updateExperienceBullet, updateExperience, moveExperienceBullet,
-    updateEducation,
+    addExperience, removeExperience,
+    updateEducation, addEducation, removeEducation,
     updateProjectBullet, updateProject, moveProjectBullet,
-    updateCertification, updateAchievement,
+    addProject, removeProject,
+    updateCertification, addCertification, removeCertification,
+    updateAchievement, addAchievement, removeAchievement,
     updateCustomSection,
   } : undefined;
 

@@ -5,7 +5,7 @@ import { FormatToolbar } from "@/components/FormatToolbar";
 import { PhotoOverlay } from "@/components/PhotoOverlay";
 import { useResumeStore } from "@/store/resumeStore";
 import { ResumeData, TemplateId } from "@/types/resume";
-import { AlertTriangle, ZoomIn, ZoomOut, RotateCcw } from "lucide-react";
+import { AlertTriangle, ZoomIn, ZoomOut, RotateCcw, Download, Loader2 } from "lucide-react";
 
 // A4 at 96 dpi: 210mm × 297mm = 794px × 1123px
 const A4_W = 794;
@@ -19,9 +19,13 @@ interface Props {
   className?: string;
   /** When true the canvas becomes a WYSIWYG editor (summary + bullets editable inline) */
   editable?: boolean;
+  /** Optional download handlers — when provided a small download icon appears in the zoom bar */
+  onDownloadPDF?: () => void;
+  onDownloadDOCX?: () => void;
+  isGenerating?: boolean;
 }
 
-export default function LivePreview({ resume, template, className = "", editable = false }: Props) {
+export default function LivePreview({ resume, template, className = "", editable = false, onDownloadPDF, onDownloadDOCX, isGenerating }: Props) {
   const { photoPosition, photoSize, setPhotoPosition, setPhotoSize, setPhoto, sectionSpacing, setSectionSpacing } = useResumeStore();
 
   const wrapRef      = useRef<HTMLDivElement>(null);
@@ -100,9 +104,11 @@ export default function LivePreview({ resume, template, className = "", editable
 
   const scaledHeight = A4_H * scale;
 
+  const [showDownloadMenu, setShowDownloadMenu] = useState(false);
+
   return (
     <div className={`flex flex-col ${className}`}>
-      {/* Zoom controls */}
+      {/* Zoom controls + download */}
       <div className="flex items-center justify-between px-1 mb-2">
         <div className="flex items-center gap-1">
           <button
@@ -141,34 +147,47 @@ export default function LivePreview({ resume, template, className = "", editable
           {overflow && (
             <span className="text-xs text-amber-600 dark:text-amber-400 font-medium">⚠ Overflow</span>
           )}
+          {/* Download icon — shown when handlers provided */}
+          {(onDownloadPDF || onDownloadDOCX) && (
+            <div className="relative">
+              <button
+                onClick={() => setShowDownloadMenu((s) => !s)}
+                title="Download"
+                className="p-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-900/30 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition-colors"
+              >
+                {isGenerating
+                  ? <Loader2 className="w-3.5 h-3.5 text-indigo-600 animate-spin" />
+                  : <Download className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />}
+              </button>
+              {showDownloadMenu && (
+                <>
+                  <div className="fixed inset-0 z-40" onClick={() => setShowDownloadMenu(false)} />
+                  <div className="absolute right-0 top-full mt-1 z-50 bg-white dark:bg-slate-800 rounded-xl shadow-lg border border-slate-200 dark:border-slate-700 overflow-hidden min-w-[120px]">
+                    {onDownloadPDF && (
+                      <button
+                        onClick={() => { setShowDownloadMenu(false); onDownloadPDF(); }}
+                        className="w-full flex items-center gap-2 px-3 py-2.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
+                      >
+                        <Download className="w-3.5 h-3.5 text-emerald-600" />
+                        Download PDF
+                      </button>
+                    )}
+                    {onDownloadDOCX && (
+                      <button
+                        onClick={() => { setShowDownloadMenu(false); onDownloadDOCX(); }}
+                        className="w-full flex items-center gap-2 px-3 py-2.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors border-t border-slate-100 dark:border-slate-700"
+                      >
+                        <Download className="w-3.5 h-3.5 text-blue-600" />
+                        Download DOC
+                      </button>
+                    )}
+                  </div>
+                </>
+              )}
+            </div>
+          )}
         </div>
       </div>
-
-      {/* Section spacing controls — editable mode only */}
-      {editable && (
-        <div className="flex items-center gap-2 px-1 mb-2 flex-wrap">
-          <span className="text-[10px] text-slate-400 font-medium">Section gaps:</span>
-          {["summary","experience","education","skills","projects","certifications","achievements"].map(key => {
-            const val = sectionSpacing[key] ?? 0;
-            return (
-              <div key={key} className="flex items-center gap-0.5">
-                <span className="text-[9px] text-slate-400 capitalize w-[52px] truncate">{key}</span>
-                <button
-                  onClick={() => setSectionSpacing(key, -8)}
-                  disabled={val <= 0}
-                  className="w-4 h-4 rounded text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center justify-center text-xs disabled:opacity-30 leading-none"
-                >−</button>
-                <span className="text-[9px] text-slate-500 w-5 text-center font-mono">{val}</span>
-                <button
-                  onClick={() => setSectionSpacing(key, +8)}
-                  disabled={val >= 48}
-                  className="w-4 h-4 rounded text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center justify-center text-xs disabled:opacity-30 leading-none"
-                >+</button>
-              </div>
-            );
-          })}
-        </div>
-      )}
 
       {/* Scaled A4 preview */}
       <div

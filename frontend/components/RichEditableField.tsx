@@ -146,11 +146,15 @@ export function RichEditableField({
         return;
       }
       if (e.key === "Enter") {
+        e.preventDefault();
         if (!multiline) {
-          e.preventDefault();
           onEnter?.();
+        } else {
+          // Use insertLineBreak (<br>) instead of browser's default <div> insertion.
+          // This makes Backspace predictable — deleting a <br> behaves like any character.
+          document.execCommand("insertLineBreak");
+          handleInput();
         }
-        // multiline: allow default browser behaviour (inserts <br>/<div>)
         return;
       }
       if (e.key === "Backspace" && ref.current?.textContent === "") {
