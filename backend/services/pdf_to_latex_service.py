@@ -510,22 +510,23 @@ async def validate_and_fix(
     status: "success" | "fallback" | "error"
 
     Auto-fix strategy:
-      1. Compile → get LaTeX error log
+      1. Compile via external ytotech API (no local LaTeX needed)
       2. If errors: send error log + broken TeX to Gemini with a fix prompt
       3. Repeat up to max_rounds
     """
-    from services.latex_worker import compile_job
+    import base64
+    from services.latex_service import compile_latex
 
     current_tex = tex_content
     last_error  = ""
 
     for round_num in range(max_rounds):
-        result = await compile_job(job_id + f"_fix{round_num}", current_tex)
-
-        if result.status in ("success", "fallback"):
-            return current_tex, result.pdf_b64 or "", result.status
-
-        last_error = result.latex_log or result.error or "Unknown compile error"
+        try:
+            pdf_bytes = await compile_latex(current_tex)
+            pdf_b64   = base64.b64encode(pdf_bytes).decode()
+            return current_tex, pdf_b64, "success"
+        except Exception as exc:
+            last_error = str(exc)
 
         # Auto-fix: ask Gemini to repair the LaTeX
         if GEMINI_AVAILABLE and round_num < max_rounds - 1:
