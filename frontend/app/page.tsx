@@ -10,6 +10,8 @@ import {
   Target,
   Download,
   Eye,
+  Mail,
+  ScanText,
 } from "lucide-react";
 import { TEMPLATES } from "@/types/resume";
 
@@ -33,12 +35,26 @@ export default function HomePage() {
             </div>
             <span className="font-bold text-slate-900 text-lg">ResumeForge</span>
           </div>
-          <Link
-            href="/builder"
-            className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2 text-sm font-semibold text-white hover:bg-indigo-700 transition-colors shadow-sm shadow-indigo-200"
-          >
-            Build Resume <ArrowRight className="w-4 h-4" />
-          </Link>
+          <div className="flex items-center gap-2">
+            <Link
+              href="/cover-letter"
+              className="inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-medium text-slate-600 hover:text-indigo-600 hover:bg-indigo-50 transition-colors"
+            >
+              <Mail className="w-4 h-4" /> Cover Letter
+            </Link>
+            <Link
+              href="/pdf-to-latex"
+              className="inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-medium text-slate-600 hover:text-indigo-600 hover:bg-indigo-50 transition-colors"
+            >
+              <ScanText className="w-4 h-4" /> PDF → LaTeX
+            </Link>
+            <Link
+              href="/builder"
+              className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2 text-sm font-semibold text-white hover:bg-indigo-700 transition-colors shadow-sm shadow-indigo-200"
+            >
+              Build Resume <ArrowRight className="w-4 h-4" />
+            </Link>
+          </div>
         </div>
       </nav>
 

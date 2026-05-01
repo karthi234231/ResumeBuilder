@@ -88,16 +88,23 @@ async def prometheus_metrics():
 async def _startup():
     """
     Pre-load the SBERT model and build the TF-IDF corpus matrix at startup.
-    This is non-negotiable for the 1500ms latency target — a cold model load
-    takes 1.2–2s which alone would break the budget on the first request.
+    Wrapped in try/except so a failed warmup (OOM, network error on free tier)
+    never prevents uvicorn from binding — the server still starts and serves
+    requests; SBERT scoring gracefully degrades to TF-IDF-only on first call.
     """
     import asyncio
+    import logging
     from concurrent.futures import ThreadPoolExecutor
-    from services.quick_ats_service import startup_warmup
-    loop = asyncio.get_running_loop()
-    executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="startup")
-    await loop.run_in_executor(executor, startup_warmup)
-    executor.shutdown(wait=False)
+    logger = logging.getLogger("resumeforge.startup")
+    try:
+        from services.quick_ats_service import startup_warmup
+        loop = asyncio.get_running_loop()
+        executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="startup")
+        await loop.run_in_executor(executor, startup_warmup)
+        executor.shutdown(wait=False)
+        logger.info("Startup warmup complete.")
+    except Exception as exc:
+        logger.warning("Startup warmup failed (degraded mode): %s", exc)
 
 
 # ─── Core endpoints ───────────────────────────────────────────────────────────
