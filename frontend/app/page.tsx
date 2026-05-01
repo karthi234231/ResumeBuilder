@@ -12,6 +12,7 @@ import {
   Eye,
   Mail,
   ScanText,
+  Code2,
 } from "lucide-react";
 import { TEMPLATES } from "@/types/resume";
 
@@ -47,6 +48,12 @@ export default function HomePage() {
               className="inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-medium text-slate-600 hover:text-indigo-600 hover:bg-indigo-50 transition-colors"
             >
               <ScanText className="w-4 h-4" /> PDF → LaTeX
+            </Link>
+            <Link
+              href="/latex-editor"
+              className="inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-medium text-slate-600 hover:text-indigo-600 hover:bg-indigo-50 transition-colors"
+            >
+              <Code2 className="w-4 h-4" /> LaTeX Editor
             </Link>
             <Link
               href="/builder"

@@ -108,12 +108,31 @@ async def _startup():
 
 
 # ─── Core endpoints ───────────────────────────────────────────────────────────
-@app.get("/")
+@app.api_route("/", methods=["GET", "HEAD"])
 async def root():
     return {"status": "ok", "service": "ResumeForge API v3.0"}
 
 
-@app.get("/health")
+@app.api_route("/health", methods=["GET", "HEAD"])
 async def health():
-    """Dedicated health-check endpoint for uptime monitors (UptimeRobot, Render, k8s)."""
-    return {"status": "ok", "service": "ResumeForge API v3.0"}
+    """Health-check with Redis connectivity status."""
+    redis_status = "unconfigured"
+    try:
+        from services.latex_queue import get_redis, REDIS_AVAILABLE
+        if REDIS_AVAILABLE:
+            r = await get_redis()
+            await r.ping()
+            redis_status = "connected"
+        else:
+            redis_status = "unavailable (redis package missing)"
+    except Exception as exc:
+        redis_status = f"error: {exc}"
+
+    gemini_key_set = bool(os.getenv("GEMINI_API_KEY", ""))
+
+    return {
+        "status":     "ok",
+        "service":    "ResumeForge API v3.0",
+        "redis":      redis_status,
+        "gemini":     "configured" if gemini_key_set else "missing — AI features degraded",
+    }

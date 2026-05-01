@@ -85,6 +85,57 @@ class DiffRequest(BaseModel):
     version_id_b: str
 
 
+# In-memory result cache (fallback when Redis unavailable; cleared after retrieval)
+_SYNC_RESULTS: dict = {}
+
+
+# ─── Inline compile (no separate worker needed) ───────────────────────────────
+async def _compile_and_store(job_id: str, tex_content: str) -> None:
+    """
+    Compiles LaTeX using the external ytotech API (latex_service) and stores
+    the result in Redis (or _SYNC_RESULTS if Redis is down).
+
+    This replaces the Redis Stream → worker pattern for single-instance
+    deployments (e.g. Render free tier) where no separate worker process runs.
+    """
+    import base64
+    import time
+
+    from services.latex_queue import CompileResult, store_result
+
+    t0 = time.perf_counter()
+    try:
+        from services.latex_service import compile_latex
+        pdf_bytes = await compile_latex(tex_content)
+        duration  = int((time.perf_counter() - t0) * 1000)
+        result    = CompileResult(
+            job_id      = job_id,
+            status      = "success",
+            pdf_b64     = base64.b64encode(pdf_bytes).decode(),
+            error       = None,
+            compiler    = "ytotech",
+            duration_ms = duration,
+            latex_log   = "",
+        )
+    except Exception as exc:
+        duration = int((time.perf_counter() - t0) * 1000)
+        result   = CompileResult(
+            job_id      = job_id,
+            status      = "error",
+            pdf_b64     = None,
+            error       = str(exc),
+            compiler    = None,
+            duration_ms = duration,
+            latex_log   = str(exc),
+        )
+
+    # Try Redis first; fall back to in-memory
+    try:
+        await store_result(result)
+    except Exception:
+        _SYNC_RESULTS[job_id] = result
+
+
 # ─── Compile Routes ───────────────────────────────────────────────────────────
 @router.post(
     "/latex/compile",
@@ -93,36 +144,21 @@ class DiffRequest(BaseModel):
 )
 async def submit_compile(request: CompileRequest) -> CompileJobResponse:
     """
-    Submits a compile job to the Redis Stream.
-    Returns job_id immediately — compilation happens asynchronously.
-    Connect to /ws/latex/{job_id} to receive the result when ready.
+    Returns job_id immediately and compiles in the background using the
+    external LaTeX API (ytotech). No separate worker process required.
 
-    If Redis is unavailable, falls back to synchronous compilation
-    (no queue, blocks until done). Behaviour is identical from client POV.
+    Result available via:
+      - WS  /ws/latex/{job_id}         (push, ~250ms polling)
+      - GET /api/latex/result/{job_id}  (poll)
     """
+    import uuid
+
     if not request.tex_content.strip():
         raise HTTPException(status_code=400, detail="tex_content must not be empty.")
 
-    try:
-        submit_job, _, _ = _queue()
-        job_id = await submit_job(request.tex_content)
-        return CompileJobResponse(job_id=job_id)
-    except Exception:
-        # Redis unavailable — synchronous fallback
-        from services.latex_worker import compile_job as _compile_job
-        import uuid as _uuid
-        job_id = str(_uuid.uuid4())
-        result = await _compile_job(job_id, request.tex_content)
-        # Store result in memory so WebSocket handler can find it
-        _SYNC_RESULTS[job_id] = result
-        return CompileJobResponse(
-            job_id=job_id,
-            message=f"Redis unavailable — compiled synchronously. job_id={job_id}",
-        )
-
-
-# In-memory result cache for sync fallback (cleared after retrieval)
-_SYNC_RESULTS: dict = {}
+    job_id = str(uuid.uuid4())
+    asyncio.create_task(_compile_and_store(job_id, request.tex_content))
+    return CompileJobResponse(job_id=job_id)
 
 
 @router.get(

@@ -104,9 +104,13 @@ async def _run_conversion(job_id: str, pdf_bytes: bytes) -> None:
     try:
         await store_result(result)
     except Exception:
-        # Redis unavailable — result is lost, but we can't do anything more.
-        # Client will time out via the WebSocket / polling endpoint.
-        pass
+        # Redis unavailable — store in the latex_editor in-memory fallback dict
+        # so the WebSocket handler and polling endpoint can still retrieve it.
+        try:
+            from routes.latex_editor import _SYNC_RESULTS
+            _SYNC_RESULTS[job_id] = result
+        except Exception:
+            pass  # nothing more we can do
 
 
 # ─── Route ────────────────────────────────────────────────────────────────────
