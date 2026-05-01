@@ -149,7 +149,7 @@ function ProgressSteps({ status }: { status: ConvertStatus }) {
               }
             `}>
               {done && !active && <CheckCircle className="w-3 h-3 text-emerald-400" />}
-              {active && status !== "success" && status !== "error" && (
+              {active && status !== "success" && (
                 <Loader2 className="w-3 h-3 animate-spin" />
               )}
               {status === "success" && active && <CheckCircle className="w-3 h-3 text-emerald-400" />}
