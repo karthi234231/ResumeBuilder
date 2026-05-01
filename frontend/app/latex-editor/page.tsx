@@ -272,45 +272,64 @@ export default function OverleafEditorPage() {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const { job_id } = await res.json();
 
-      // WebSocket
+      // ── Result handler (shared by WS and HTTP polling) ──────────────────
+      const handleResult = (data: any) => {
+        setLatexLog(data.latex_log ?? "");
+        setCompiler(data.compiler ?? "");
+        if (data.status === "success" || data.status === "fallback") {
+          setStatus(data.status as CompileStatus);
+          setPdfB64(data.pdf_b64 ?? "");
+          setRightPanel("pdf");
+        } else {
+          setStatus("error");
+          setCompileError(data.error ?? "Compilation failed.");
+          setRightPanel("log");
+        }
+      };
+
+      // ── HTTP polling fallback (used when WS fails) ──────────────────────
+      let pollInterval: ReturnType<typeof setInterval> | null = null;
+      const startPolling = () => {
+        pollInterval = setInterval(async () => {
+          try {
+            const r = await fetch(`${API_BASE}/api/latex/result/${job_id}`);
+            if (!r.ok) return;
+            const data = await r.json();
+            if (data.status === "pending") return;
+            clearInterval(pollInterval!);
+            clearTimeout(timeout);
+            handleResult(data);
+          } catch { /* keep polling */ }
+        }, 1500);
+      };
+
+      // ── WebSocket ────────────────────────────────────────────────────────
       if (wsRef.current) wsRef.current.close();
       const ws = new WebSocket(`${WS_BASE}/api/ws/latex/${job_id}`);
       wsRef.current = ws;
 
       const timeout = setTimeout(() => {
         ws.close();
+        if (pollInterval) clearInterval(pollInterval);
         setStatus("error");
-        setCompileError("Compilation timed out after 60 seconds.");
+        setCompileError("Compilation timed out after 120 seconds.");
         setRightPanel("log");
-      }, 60_000);
+      }, 120_000);
 
       ws.onmessage = (ev) => {
         try {
           const data = JSON.parse(ev.data);
-          if (data.status === "pending") return;
+          if (data.status === "connected" || data.status === "pending") return;
           clearTimeout(timeout);
+          if (pollInterval) clearInterval(pollInterval);
           ws.close();
-
-          setLatexLog(data.latex_log ?? "");
-          setCompiler(data.compiler ?? "");
-
-          if (data.status === "success" || data.status === "fallback") {
-            setStatus(data.status as CompileStatus);
-            setPdfB64(data.pdf_b64 ?? "");
-            setRightPanel("pdf");
-          } else {
-            setStatus("error");
-            setCompileError(data.error ?? "Compilation failed.");
-            setRightPanel("log");
-          }
+          handleResult(data);
         } catch { /* ignore parse errors */ }
       };
 
       ws.onerror = () => {
-        clearTimeout(timeout);
-        setStatus("error");
-        setCompileError("WebSocket connection failed. Is the backend running?");
-        setRightPanel("log");
+        // WS failed — fall back to HTTP polling instead of immediately failing
+        startPolling();
       };
     } catch (e: any) {
       setStatus("error");

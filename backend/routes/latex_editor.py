@@ -36,6 +36,7 @@ Debounce (spec: compile.debounce_ms: 1500):
 """
 
 import asyncio
+import time
 from typing import Annotated, Optional
 
 from fastapi import (
@@ -229,17 +230,23 @@ async def websocket_compile_result(websocket: WebSocket, job_id: str):
         await websocket.close()
         return
 
+    result = None
     try:
         _, _, wait_for_result = _queue()
-        result = await wait_for_result(job_id, timeout_sec=15.0, poll_interval=0.25)
+        result = await wait_for_result(job_id, timeout_sec=90.0, poll_interval=0.25)
     except RuntimeError:
-        await websocket.send_json({
-            "status": "error",
-            "error": "Redis unavailable",
-            "job_id": job_id,
-        })
-        await websocket.close()
-        return
+        # Redis unavailable — poll _SYNC_RESULTS until compilation finishes (up to 90s)
+        deadline = time.monotonic() + 90.0
+        while time.monotonic() < deadline:
+            if job_id in _SYNC_RESULTS:
+                result = _SYNC_RESULTS.pop(job_id)
+                break
+            await asyncio.sleep(0.25)
+
+    # Last-chance check: Redis may have been flaky (connection error, not missing package),
+    # causing wait_for_result to timeout while _compile_and_store stored in _SYNC_RESULTS.
+    if result is None and job_id in _SYNC_RESULTS:
+        result = _SYNC_RESULTS.pop(job_id)
 
     if result is None:
         await websocket.send_json({"status": "timeout", "job_id": job_id})
