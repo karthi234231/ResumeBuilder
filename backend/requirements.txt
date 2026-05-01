@@ -16,10 +16,10 @@ redis[asyncio]>=5.0.0
 # Playwright — HTML-to-PDF for cover letter PDF export and fallback PDF generation.
 playwright>=1.44.0
 
-# Sentence embeddings for /api/quick-ats semantic scoring (MiniLM-L6-v2, 22 MB).
-# Kept warm in memory at startup — zero per-request cold-load cost.
-# llm: 0 means no Gemini/GPT; this is local CPU inference only.
-sentence-transformers>=2.7.0
+# Sentence embeddings for /api/quick-ats semantic scoring (MiniLM-L6-v2).
+# Disabled on Render free tier — torch (~2GB) exceeds 512MB RAM limit.
+# Re-enable on a paid instance (512MB+ free RAM) for higher ATS accuracy.
+# sentence-transformers>=2.7.0
 
 # PyYAML for loading skills_taxonomy.yaml and skill_aliases.yaml at startup
 PyYAML>=6.0.1
