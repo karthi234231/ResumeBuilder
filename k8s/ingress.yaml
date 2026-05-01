@@ -1,0 +1,160 @@
+# Ingress — spec: kubernetes.ingress: 1
+# Uses nginx ingress controller. TLS via cert-manager (Let's Encrypt).
+# Routes:
+#   /api/*       → resumeforge-api service
+#   /ws/*        → resumeforge-api service (WebSocket upgrade)
+#   /*           → frontend CDN (handled externally by Netlify/CloudFront)
+
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: resumeforge-ingress
+  namespace: resumeforge
+  annotations:
+    # nginx ingress controller
+    kubernetes.io/ingress.class: nginx
+    nginx.ingress.kubernetes.io/use-regex: "true"
+    # WebSocket support for /api/ws/* (LaTeX compile results)
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "120"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "120"
+    nginx.ingress.kubernetes.io/proxy-connect-timeout: "10"
+    nginx.ingress.kubernetes.io/enable-cors: "false"        # CORS handled by FastAPI
+    nginx.ingress.kubernetes.io/proxy-body-size: "12m"      # matches MAX_BODY_BYTES
+    # Rate limiting at ingress level (second line of defence after app-level)
+    nginx.ingress.kubernetes.io/limit-rps: "100"
+    nginx.ingress.kubernetes.io/limit-connections: "20"
+    # TLS cert via cert-manager
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+    # Security headers (belt-and-suspenders alongside FastAPI SecurityMiddleware)
+    nginx.ingress.kubernetes.io/configuration-snippet: |
+      more_set_headers "X-Content-Type-Options: nosniff";
+      more_set_headers "X-Frame-Options: SAMEORIGIN";
+spec:
+  tls:
+    - hosts:
+        - api.resumeforge.io
+      secretName: resumeforge-api-tls
+  rules:
+    - host: api.resumeforge.io
+      http:
+        paths:
+          # API routes
+          - path: /api
+            pathType: Prefix
+            backend:
+              service:
+                name: resumeforge-api
+                port:
+                  number: 80
+          # WebSocket routes (must come before /* if using exact matching)
+          - path: /api/ws
+            pathType: Prefix
+            backend:
+              service:
+                name: resumeforge-api
+                port:
+                  number: 80
+          # Health / metrics
+          - path: /health
+            pathType: Exact
+            backend:
+              service:
+                name: resumeforge-api
+                port:
+                  number: 80
+
+---
+# Redis (managed — use AWS ElastiCache or GCP Memorystore in production)
+# This deployment is for local / staging only.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redis
+  namespace: resumeforge
+  labels:
+    app: redis
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: redis
+  template:
+    metadata:
+      labels:
+        app: redis
+    spec:
+      containers:
+        - name: redis
+          image: redis:7-alpine
+          args: ["--appendonly", "yes", "--maxmemory", "256mb", "--maxmemory-policy", "noeviction"]
+          ports:
+            - containerPort: 6379
+          resources:
+            requests:
+              cpu:    "50m"
+              memory: "128Mi"
+            limits:
+              cpu:    "500m"
+              memory: "512Mi"
+          volumeMounts:
+            - name: redis-data
+              mountPath: /data
+      volumes:
+        - name: redis-data
+          emptyDir: {}   # replace with PersistentVolumeClaim in production
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+  namespace: resumeforge
+spec:
+  selector:
+    app: redis
+  ports:
+    - port: 6379
+      targetPort: 6379
+  type: ClusterIP
+
+---
+# API HPA (cpu + memory)
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: resumeforge-api-hpa
+  namespace: resumeforge
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: resumeforge-api
+  minReplicas: 2
+  maxReplicas: 20
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 60
+    - type: Resource
+      resource:
+        name: memory
+        target:
+          type: Utilization
+          averageUtilization: 75
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 60
+      policies:
+        - type: Pods
+          value: 2
+          periodSeconds: 60
+    scaleDown:
+      stabilizationWindowSeconds: 300    # 5min cooldown before scale-down
+      policies:
+        - type: Pods
+          value: 1
+          periodSeconds: 120

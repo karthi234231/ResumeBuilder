@@ -2201,7 +2201,6 @@ def _extract_with_gemini(file_bytes: bytes, filename: str) -> dict | None:
             _GEMINI_PROMPT,
         ]
         response = None
-        last_err = None
         for model_name in _GEMINI_MODELS:
             try:
                 response = _gemini_client.models.generate_content(
@@ -2209,8 +2208,7 @@ def _extract_with_gemini(file_bytes: bytes, filename: str) -> dict | None:
                     contents=contents,
                 )
                 break  # success — stop trying
-            except Exception as e:
-                last_err = e
+            except Exception:
                 continue
 
         if response is None:
@@ -2262,7 +2260,7 @@ def score_parsed_resume(result: dict, source: str = "regex") -> dict:
         conf["name"] = 0.0
 
     email = personal.get("email", "")
-    conf["email"] = 0.98 if email and EMAIL_RE.match(email) else 0.0
+    conf["email"] = 0.98 if email and EMAIL_RE.search(email) else 0.0
 
     conf["phone"] = 0.90 if personal.get("phone") else 0.0
 

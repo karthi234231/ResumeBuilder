@@ -37,7 +37,9 @@
       "WebFetch(domain:www.herohunt.ai)",
       "WebFetch(domain:jobscoutly.com)",
       "WebFetch(domain:www.washington.edu)",
-      "Bash(npm install:*)"
+      "Bash(npm install:*)",
+      "Bash(del:*)",
+      "Bash(wait:*)"
     ]
   }
 }

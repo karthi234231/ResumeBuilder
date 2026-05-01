@@ -1,0 +1,70 @@
+# LaTeX Worker Dockerfile
+# Image for: ghcr.io/resumeforge/latex-worker:3.0.0
+#
+# This image runs the Redis Stream consumer (services/latex_worker.py).
+# It must include tectonic + pdflatex for the full compile chain.
+#
+# Build:
+#   docker build -f Dockerfile.worker -t ghcr.io/resumeforge/latex-worker:3.0.0 .
+#
+# The worker connects to Redis via REDIS_URL env var.
+
+FROM python:3.11-slim
+
+# ── System deps ────────────────────────────────────────────────────────────────
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    # pdflatex + texlive essentials
+    texlive-latex-base \
+    texlive-latex-recommended \
+    texlive-latex-extra \
+    texlive-fonts-recommended \
+    texlive-fonts-extra \
+    # tectonic dependencies
+    curl \
+    ca-certificates \
+    libssl-dev \
+    libfontconfig1 \
+    # Playwright / Chromium for HTML→PDF fallback
+    chromium \
+    chromium-driver \
+    libglib2.0-0 \
+    libnss3 \
+    libnspr4 \
+    libatk1.0-0 \
+    libatk-bridge2.0-0 \
+    libcups2 \
+    libdrm2 \
+    libxcomposite1 \
+    libxdamage1 \
+    libxfixes3 \
+    libxrandr2 \
+    libgbm1 \
+    libxkbcommon0 \
+    libasound2 \
+    && rm -rf /var/lib/apt/lists/*
+
+# ── Install tectonic ──────────────────────────────────────────────────────────
+RUN curl -L https://drop.example.com/tectonic/install.sh | sh || \
+    curl -L https://github.com/tectonic-typesetting/tectonic/releases/download/tectonic%400.14.1/tectonic-0.14.1-x86_64-unknown-linux-musl.tar.gz \
+    | tar -xz -C /usr/local/bin && chmod +x /usr/local/bin/tectonic
+
+# ── Python deps ───────────────────────────────────────────────────────────────
+WORKDIR /app
+COPY backend/requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Playwright chromium (Python)
+RUN pip install playwright && playwright install chromium --with-deps || true
+
+# ── App code ──────────────────────────────────────────────────────────────────
+COPY backend/ .
+
+# ── Runtime ───────────────────────────────────────────────────────────────────
+ENV PYTHONUNBUFFERED=1
+ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+
+# Run as non-root for security
+RUN groupadd -r worker && useradd -r -g worker worker && chown -R worker:worker /app
+USER worker
+
+CMD ["python", "-m", "services.latex_worker"]

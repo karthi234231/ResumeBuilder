@@ -1,3 +1,4 @@
+import asyncio
 import base64 as _base64
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import Response
@@ -16,7 +17,8 @@ async def generate_pdf(request: GenerateRequest):
     """
     try:
         # Step 1: Render LaTeX from Jinja2 template
-        tex_content = render_template(request.resume, request.template)
+        # render_template is synchronous (Jinja2 + LaTeX escaping) — run in thread pool
+        tex_content = await asyncio.to_thread(render_template, request.resume, request.template)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
@@ -70,9 +72,11 @@ async def preview_latex(request: GenerateRequest):
     Returns the raw LaTeX source for debugging / power users.
     """
     try:
-        tex_content = render_template(request.resume, request.template)
+        tex_content = await asyncio.to_thread(render_template, request.resume, request.template)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Template rendering failed: {str(e)}")
 
     return Response(
         content=tex_content,

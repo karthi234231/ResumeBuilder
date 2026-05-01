@@ -10,7 +10,18 @@
   --font-display: 'DM Serif Display', Georgia, serif;
   --ring-track: #e2e8f0;
 
-  /* ── Design tokens ── */
+  /* ── Design tokens (spec: css_tokens) ── */
+  --bg-primary:    #0f172a;
+  --bg-secondary:  #111827;
+  --accent:        #6366f1;
+  --accent-hover:  #4f46e5;
+  --text-primary:  #e5e7eb;
+  --text-secondary:#9ca3af;
+  --radius:        1.5rem;
+  --spacing:       1vw;
+  --shadow:        0 10px 30px rgba(0,0,0,0.2);
+
+  /* ── Alias design tokens (existing system) ── */
   --color-brand:        #4F46E5;
   --color-brand-dark:   #4338CA;
   --color-brand-light:  #EEF2FF;

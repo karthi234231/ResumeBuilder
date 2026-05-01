@@ -1,0 +1,102 @@
+# ResumeForge LaTeX Worker — Redis Stream consumer
+# Spec: kubernetes.deployments: ["latex_service"]
+#       architecture.communication.async: "redis_streams"
+#       architecture.queue.retry: 1 + dead_letter_queue: 1
+#
+# Workers are stateless — they read from Redis Stream, compile, write result back.
+# HPA scales on queue_depth (custom metric via Prometheus adapter reading Redis XLEN).
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: resumeforge-latex-worker
+  namespace: resumeforge
+  labels:
+    app: resumeforge-latex-worker
+    tier: worker
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: resumeforge-latex-worker
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 1
+  template:
+    metadata:
+      labels:
+        app: resumeforge-latex-worker
+        tier: worker
+    spec:
+      terminationGracePeriodSeconds: 60    # finish any in-flight compile
+
+      containers:
+        - name: latex-worker
+          image: ghcr.io/resumeforge/latex-worker:3.0.0
+          imagePullPolicy: Always
+          command: ["python", "-m", "services.latex_worker"]
+
+          resources:
+            requests:
+              cpu:    "500m"
+              memory: "768Mi"
+            limits:
+              cpu:    "2000m"
+              memory: "2Gi"    # pdflatex can spike to 512MB per job
+
+          env:
+            - name: LOG_FORMAT
+              value: "json"
+            - name: REDIS_URL
+              valueFrom:
+                secretKeyRef:
+                  name: resumeforge-secrets
+                  key: REDIS_URL
+
+          # Workers have no HTTP port — liveness via process health
+          livenessProbe:
+            exec:
+              command: ["python", "-c", "import sys; sys.exit(0)"]
+            initialDelaySeconds: 10
+            periodSeconds: 30
+            failureThreshold: 3
+
+      # Separate workers from API pods to prevent compile spikes from starving API
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - labelSelector:
+                matchLabels:
+                  app: resumeforge-api
+              topologyKey: kubernetes.io/hostname
+
+---
+# HPA: scale workers based on Redis Stream queue depth
+# Requires prometheus-adapter configured to serve custom metric:
+#   redis_stream_length{stream="latex:compile:jobs"}
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: resumeforge-latex-worker-hpa
+  namespace: resumeforge
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: resumeforge-latex-worker
+  minReplicas: 1
+  maxReplicas: 10
+  metrics:
+    - type: External
+      external:
+        metric:
+          name: redis_stream_pending_count
+          selector:
+            matchLabels:
+              stream: "latex:compile:jobs"
+        target:
+          type: AverageValue
+          averageValue: "5"    # scale when avg pending jobs per worker > 5

@@ -9,6 +9,21 @@ PyMuPDF==1.24.3
 python-docx==1.1.2
 scikit-learn==1.4.2
 
+# Redis — async client for compile queue (Redis Streams) and version storage.
+# Falls back to synchronous compile when Redis is unavailable.
+redis[asyncio]>=5.0.0
+
+# Playwright — HTML-to-PDF for cover letter PDF export and fallback PDF generation.
+playwright>=1.44.0
+
+# Sentence embeddings for /api/quick-ats semantic scoring (MiniLM-L6-v2, 22 MB).
+# Kept warm in memory at startup — zero per-request cold-load cost.
+# llm: 0 means no Gemini/GPT; this is local CPU inference only.
+sentence-transformers>=2.7.0
+
+# PyYAML for loading skills_taxonomy.yaml and skill_aliases.yaml at startup
+PyYAML>=6.0.1
+
 # Optional: better NER for resume parsing (name, company, location, date extraction)
 # After installing, run: python -m spacy download en_core_web_sm
 # spacy>=3.7.0
@@ -17,3 +32,7 @@ scikit-learn==1.4.2
 # Only activated when GEMINI_API_KEY is set in .env — gracefully skipped otherwise.
 # Free key at https://aistudio.google.com
 google-genai>=1.5.0
+
+# Prometheus metrics — exposed at GET /metrics for k8s ServiceMonitor scraping.
+# Optional: if not installed, observability middleware falls back to logging-only.
+prometheus_client>=0.20.0

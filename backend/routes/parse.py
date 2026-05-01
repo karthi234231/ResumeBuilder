@@ -1,3 +1,5 @@
+import asyncio
+
 from fastapi import APIRouter, UploadFile, File, HTTPException
 from services.parse_service import parse_resume_file
 
@@ -27,7 +29,9 @@ async def parse_resume(file: UploadFile = File(...)):
         raise HTTPException(status_code=400, detail="Uploaded file is empty.")
 
     try:
-        result = parse_resume_file(file_bytes, filename)
+        # parse_resume_file is synchronous (regex + optional Gemini Vision) —
+        # run in thread pool to avoid blocking the async event loop
+        result = await asyncio.to_thread(parse_resume_file, file_bytes, filename)
         return {"success": True, "data": result}
     except ValueError as e:
         raise HTTPException(status_code=422, detail=str(e))

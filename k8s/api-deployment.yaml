@@ -1,0 +1,137 @@
+# ResumeForge API Service — FastAPI (ats_service + ai_service + latex_service)
+# Spec: kubernetes.deployments: ["ats_service", "parsing_service", "latex_service", "ai_service"]
+# This deployment covers: ats_service, ai_service (Gemini calls), parsing_service
+# latex_service has its own deployment (latex-worker-deployment.yaml)
+#
+# Regions: ap-south-1 + us-east-1 (use separate clusters or node affinity per region)
+# HPA triggers: cpu + memory + queue_depth (custom metric via Prometheus adapter)
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: resumeforge-api
+  namespace: resumeforge
+  labels:
+    app: resumeforge-api
+    tier: backend
+    version: "3.0.0"
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: resumeforge-api
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  template:
+    metadata:
+      labels:
+        app: resumeforge-api
+        tier: backend
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port:   "8000"
+        prometheus.io/path:   "/metrics"
+    spec:
+      # Graceful shutdown: wait for in-flight requests
+      terminationGracePeriodSeconds: 30
+
+      containers:
+        - name: api
+          image: ghcr.io/resumeforge/api:3.0.0
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8000
+              name: http
+              protocol: TCP
+
+          # Resource requests + limits (stateless service — no state stored in pod)
+          resources:
+            requests:
+              cpu:    "250m"
+              memory: "512Mi"
+            limits:
+              cpu:    "1000m"
+              memory: "1.5Gi"    # MiniLM-L6-v2 + TF-IDF matrix takes ~400MB warm
+
+          env:
+            - name: PORT
+              value: "8000"
+            - name: LOG_FORMAT
+              value: "json"
+            - name: LOG_LEVEL
+              value: "INFO"
+            - name: FORCE_HTTPS
+              value: "true"
+            - name: GEMINI_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: resumeforge-secrets
+                  key: GEMINI_API_KEY
+            - name: REDIS_URL
+              valueFrom:
+                secretKeyRef:
+                  name: resumeforge-secrets
+                  key: REDIS_URL
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: resumeforge-secrets
+                  key: DATABASE_URL
+
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 15    # SBERT model takes ~8s to load
+            periodSeconds: 10
+            failureThreshold: 3
+            successThreshold: 1
+
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 30
+            periodSeconds: 20
+            failureThreshold: 3
+
+          startupProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            failureThreshold: 12       # 60s total startup budget
+
+      # Spread across nodes for fault tolerance
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector:
+                  matchLabels:
+                    app: resumeforge-api
+                topologyKey: kubernetes.io/hostname
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: resumeforge-api
+  namespace: resumeforge
+  labels:
+    app: resumeforge-api
+spec:
+  selector:
+    app: resumeforge-api
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8000
+      protocol: TCP
+  type: ClusterIP
