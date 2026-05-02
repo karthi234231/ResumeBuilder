@@ -287,6 +287,13 @@ export default function BuilderPage() {
   const [isOnline,           setIsOnline]            = useState(true);
   const [activePanel,        setActivePanel]          = useState<PanelId | null>(null);
 
+  // ── Panel drag-resize ──────────────────────────────────────────────────────
+  const [formPct, setFormPct] = useState(50);          // form panel % of resizable area
+  const isDraggingResize = useRef(false);
+  const resizeDragStartX = useRef(0);
+  const resizeDragStartPct = useRef(50);
+  const resizeContainerRef = useRef<HTMLDivElement>(null);
+
   const handlePanelToggle = (panel: PanelId) => {
     setActivePanel(prev => prev === panel ? null : panel);
   };
@@ -347,6 +354,31 @@ export default function BuilderPage() {
     const handler = () => jsonInputRef.current?.click();
     window.addEventListener("resumeforge:open-json-import", handler);
     return () => window.removeEventListener("resumeforge:open-json-import", handler);
+  }, []);
+
+  // ── Drag-resize: attach global mousemove/mouseup ──────────────────────────
+  useEffect(() => {
+    function onMouseMove(e: MouseEvent) {
+      if (!isDraggingResize.current || !resizeContainerRef.current) return;
+      const rect = resizeContainerRef.current.getBoundingClientRect();
+      if (rect.width === 0) return;
+      const delta = e.clientX - resizeDragStartX.current;
+      const deltaPct = (delta / rect.width) * 100;
+      const next = Math.min(72, Math.max(28, resizeDragStartPct.current + deltaPct));
+      setFormPct(next);
+    }
+    function onMouseUp() {
+      if (!isDraggingResize.current) return;
+      isDraggingResize.current = false;
+      document.body.style.cursor = "";
+      document.body.style.userSelect = "";
+    }
+    window.addEventListener("mousemove", onMouseMove);
+    window.addEventListener("mouseup", onMouseUp);
+    return () => {
+      window.removeEventListener("mousemove", onMouseMove);
+      window.removeEventListener("mouseup", onMouseUp);
+    };
   }, []);
 
   // Navigate with direction tracking (for step animations)
@@ -652,7 +684,7 @@ export default function BuilderPage() {
       </header>
 
       {/* ── Main area (sidebar + form + preview) ── */}
-      <div className="flex-1 flex overflow-hidden min-w-0">
+      <div ref={resizeContainerRef} className="flex-1 flex overflow-hidden min-w-0">
 
         {/* ── Parsing overlay ── */}
         {(uploadStatus === "parsing" || uploadStatus === "filling") && (
@@ -875,7 +907,11 @@ export default function BuilderPage() {
         )}
 
         {/* ────── FORM PANEL ────── */}
-        <div aria-label="Resume form" className={`flex-1 flex flex-col overflow-hidden bg-white dark:bg-slate-800 min-w-0 ${activePanel ? "zone-passive" : ""}`}>
+        <div
+          aria-label="Resume form"
+          className={`flex flex-col overflow-hidden bg-white dark:bg-slate-800 min-w-0 ${activePanel ? "zone-passive" : ""}`}
+          style={{ width: `${formPct}%`, minWidth: 280, flexShrink: 0 }}
+        >
 
           {/* Mobile topbar step name */}
           <div className="lg:hidden flex items-center justify-between h-10 px-3 border-b border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shrink-0">
@@ -1198,8 +1234,29 @@ export default function BuilderPage() {
           </div>
         </div>
 
+        {/* ── Drag handle between form and preview ── */}
+        <div
+          className="hidden lg:flex w-1 shrink-0 cursor-col-resize items-center justify-center group relative bg-slate-200 dark:bg-slate-700 hover:bg-[var(--signal)] transition-colors"
+          onMouseDown={(e) => {
+            isDraggingResize.current = true;
+            resizeDragStartX.current = e.clientX;
+            resizeDragStartPct.current = formPct;
+            document.body.style.cursor = "col-resize";
+            document.body.style.userSelect = "none";
+            e.preventDefault();
+          }}
+          aria-hidden="true"
+        >
+          <div className="absolute inset-y-0 -left-1 -right-1" />
+          <div className="w-0.5 h-8 rounded-full bg-slate-300 dark:bg-slate-600 group-hover:bg-[var(--signal)] transition-colors" />
+        </div>
+
         {/* ────── RIGHT: Live preview + Analysis panels ────── */}
-        <div aria-label="Resume preview" className={`hidden lg:flex flex-col w-[50vw] shrink-0 bg-slate-50 dark:bg-slate-900 overflow-hidden ${activePanel ? "zone-passive" : ""}`}>
+        <div
+          aria-label="Resume preview"
+          className={`hidden lg:flex flex-col bg-slate-50 dark:bg-slate-900 overflow-hidden ${activePanel ? "zone-passive" : ""}`}
+          style={{ width: `${100 - formPct}%`, minWidth: 280, flexShrink: 0 }}
+        >
 
           {/* ── Tab bar ── */}
           <div className="flex items-center shrink-0 bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700">

@@ -43,7 +43,20 @@
       "Bash(ls -1 *.tsx)",
       "Bash(grep -l \"NavRail\\\\|CommandBar\" \"/c/Users/2395568/OneDrive - Cognizant/Documents/GitHub/ResumeBuilder/frontend/components/\"*.tsx)",
       "Bash(grep:*)",
-      "Bash(ls -1 *.py)"
+      "Bash(ls -1 *.py)",
+      "WebFetch(domain:scholar.google.com)",
+      "WebFetch(domain:www.indeed.com)",
+      "WebFetch(domain:github.com)",
+      "WebFetch(domain:hbr.org)",
+      "WebFetch(domain:www.glassdoor.com)",
+      "WebFetch(domain:www.resumeworded.com)",
+      "WebFetch(domain:www.theladders.com)",
+      "WebFetch(domain:www.shrm.org)",
+      "WebFetch(domain:purdue.edu)",
+      "WebFetch(domain:owl.purdue.edu)",
+      "WebFetch(domain:zety.com)",
+      "WebFetch(domain:careersidekick.com)",
+      "WebFetch(domain:resumelab.com)"
     ]
   }
 }

@@ -1,6 +1,7 @@
 "use client";
 import { useState, useRef, useEffect } from "react";
-import { FileText, ChevronDown, X, HelpCircle } from "lucide-react";
+import { FileText, ChevronDown, Mail, ScanText, Code2, HelpCircle, X } from "lucide-react";
+import Link from "next/link";
 import ThemeToggle from "@/components/ThemeToggle";
 
 interface CommandBarProps {
@@ -121,26 +122,58 @@ export default function CommandBar({
         </div>
       </div>
 
-      {/* Right side */}
-      <div className="flex items-center gap-1">
-        {/* Help button */}
-        <button
-          title="Keyboard shortcuts"
-          aria-label="Keyboard shortcuts"
-          className="w-11 h-11 rounded-lg flex items-center justify-center text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-[var(--ink)] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--signal)]"
+      {/* Right side — quick nav links + theme toggle */}
+      <div className="flex items-center gap-0.5">
+        <Link
+          href="/cover-letter"
+          title="Cover Letter"
+          aria-label="Cover Letter generator"
+          className="hidden sm:flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-xs font-medium text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-[var(--ink)] dark:hover:text-[var(--ink)] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--signal)]"
         >
-          <HelpCircle className="w-4 h-4" />
-        </button>
+          <Mail className="w-3.5 h-3.5 shrink-0" />
+          <span className="hidden lg:inline">Cover Letter</span>
+        </Link>
+
+        <Link
+          href="/pdf-to-latex"
+          title="PDF → LaTeX"
+          aria-label="PDF to LaTeX converter"
+          className="hidden sm:flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-xs font-medium text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-[var(--ink)] dark:hover:text-[var(--ink)] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--signal)]"
+        >
+          <ScanText className="w-3.5 h-3.5 shrink-0" />
+          <span className="hidden lg:inline">PDF → LaTeX</span>
+        </Link>
+
+        <Link
+          href="/latex-editor"
+          title="LaTeX Editor"
+          aria-label="LaTeX Editor"
+          className="hidden sm:flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-xs font-medium text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-[var(--ink)] dark:hover:text-[var(--ink)] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--signal)]"
+        >
+          <Code2 className="w-3.5 h-3.5 shrink-0" />
+          <span className="hidden lg:inline">LaTeX Editor</span>
+        </Link>
+
+        <div className="w-px h-5 bg-slate-200 dark:bg-slate-700 mx-1 hidden sm:block" />
 
         {/* Theme toggle */}
         <ThemeToggle />
 
-        {/* Close button */}
+        {/* Help button */}
+        <button
+          title="Keyboard shortcuts"
+          aria-label="Keyboard shortcuts"
+          className="w-9 h-9 rounded-lg flex items-center justify-center text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-[var(--ink)] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--signal)]"
+        >
+          <HelpCircle className="w-4 h-4" />
+        </button>
+
+        {/* Close / go home */}
         <button
           title="Close builder"
           aria-label="Close builder"
           onClick={onGoHome}
-          className="w-11 h-11 rounded-lg flex items-center justify-center text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-[var(--ink)] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--signal)]"
+          className="w-9 h-9 rounded-lg flex items-center justify-center text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-[var(--ink)] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--signal)]"
         >
           <X className="w-4 h-4" />
         </button>
