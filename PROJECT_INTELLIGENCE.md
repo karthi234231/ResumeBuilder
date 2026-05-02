@@ -54,9 +54,12 @@ ResumeForge is a zero-account, local-first resume builder that lets users:
 ResumeBuilder/
 ├── frontend/                          # Next.js static-export app
 │   ├── app/                           # Next.js App Router pages
-│   │   ├── page.tsx                   # Landing page (hero + CTAs)
+│   │   ├── page.tsx                   # Landing page (hero + CTAs) — light theme
 │   │   ├── builder/page.tsx           # Main resume builder (9-step form)
-│   │   ├── cover-letter/page.tsx      # Cover letter (WIP placeholder)
+│   │   ├── latex-editor/page.tsx      # Monaco LaTeX editor (Overleaf-like) [NEW]
+│   │   ├── pdf-to-latex/page.tsx      # 7-stage AI PDF→LaTeX converter [NEW]
+│   │   ├── cover-letter/page.tsx      # Cover letter generator (Gemini-powered) [NEW]
+│   │   ├── quick-ats/page.tsx         # Standalone ATS checker (no builder) [NEW]
 │   │   ├── dashboard/page.tsx         # Dashboard (WIP placeholder)
 │   │   ├── interview-prep/page.tsx    # Interview prep (WIP placeholder)
 │   │   ├── r/[slug]/page.tsx          # Shareable resume read-only viewer
@@ -124,11 +127,20 @@ ResumeBuilder/
 │   │   ├── parse.py                   # POST /api/parse-resume
 │   │   ├── export.py                  # POST /api/export/docx
 │   │   ├── enhance.py                 # POST /api/enhance-bullet(s) + /alternatives
-│   │   └── match.py                   # POST /api/match-jd, /api/match-jd/quick
+│   │   ├── match.py                   # POST /api/match-jd, /api/match-jd/quick
+│   │   ├── latex_editor.py            # compile/result/save/history/diff + WS [NEW]
+│   │   ├── pdf_to_latex.py            # POST /api/convert/pdf-to-latex [NEW]
+│   │   ├── cover_letter.py            # POST /api/cover-letter/generate [NEW]
+│   │   ├── quick_ats.py               # POST /api/quick-ats [NEW]
+│   │   └── feedback.py                # POST /api/feedback [NEW]
 │   ├── services/
 │   │   ├── parse_service.py           # Resume parser logic (~800 lines)
-│   │   ├── latex_service.py           # LaTeX compilation (local + API fallback)
-│   │   └── template_service.py        # Jinja2 template rendering + escaping
+│   │   ├── latex_service.py           # compile_via_api (ytotech) + compile_local (tectonic/pdflatex)
+│   │   ├── template_service.py        # Jinja2 template rendering + escaping
+│   │   ├── latex_queue.py             # Redis Streams job queue + CompileResult dataclass [NEW]
+│   │   ├── pdf_to_latex_service.py    # 7-stage PDF→LaTeX pipeline (PyMuPDF+Gemini) [NEW]
+│   │   ├── version_service.py         # LaTeX doc version history (Redis-backed) [NEW]
+│   │   └── quick_ats_service.py       # ATS scoring with SBERT+TF-IDF (degrades to TF-IDF on OOM) [NEW]
 │   ├── templates/                     # 12 LaTeX .tex.jinja2 templates
 │   │   ├── minimal.tex.jinja2
 │   │   ├── modern.tex.jinja2
@@ -158,6 +170,7 @@ ResumeBuilder/
 │   ├── PHASE2_BACKEND_FEATURES.md
 │   └── UI_DESIGN_PLAN.md
 │
+├── render.yaml                        # Render Blueprint (web service + Redis) [NEW]
 ├── README.md
 ├── PROJECT_INTELLIGENCE.md            # This file
 └── .gitignore
@@ -805,3 +818,94 @@ HTML display
 - Backend CORS must list all production domains; missing domain = silent 403 in production
 - `NEXT_PUBLIC_API_URL` must be set in Netlify environment; missing = PDF generation broken in production
 - Photo must be re-encoded as JPEG before embedding in LaTeX (PNG transparency causes compile error)
+
+---
+
+## 11. New Features Registry (post-v2)
+
+> Format: JSONL — one JSON object per line. Booleans encoded as `1`/`0`. Parse with `json.loads(line)`.
+
+```jsonl
+{"id":"latex-editor","route":"/latex-editor","active":1,"type":"page","added":"2026-04","backend_routes":["/api/latex/compile","/api/latex/result/{id}","/api/latex/save","/api/latex/history/{id}","/api/latex/version/{id}/{vid}","/api/latex/diff","/api/ws/latex/{id}"],"ws":1,"http_poll_fallback":1,"redis_queue":1,"async_compile":1,"inline_compile":1,"worker_process":0,"compiler":"tectonic|ytotech","ws_timeout_s":90,"client_timeout_s":120,"version_history":1,"diff_viewer":1}
+{"id":"pdf-to-latex","route":"/pdf-to-latex","active":1,"type":"page","added":"2026-04","backend_route":"/api/convert/pdf-to-latex","async":1,"job_reuses_latex_editor_ws":1,"pipeline_stages":7,"stage_names":["extract_blocks","detect_sections","build_tree","select_template","generate_latex_llm","validate_fix","store_result"],"gemini_required":0,"gemini_improves_quality":1,"tfidf_template_select":1,"max_pdf_mb":10,"min_pdf_bytes":64,"auto_fix_rounds":3}
+{"id":"cover-letter","route":"/cover-letter","active":1,"type":"page","added":"2026-04","backend_route":"/api/cover-letter/generate","gemini_required":1,"reads_resume_store":1,"modes":["formal","startup","technical"],"mode_customizable":1,"accent_color_picker":1,"download_txt":1,"copy_clipboard":1,"reads_jd":1}
+{"id":"quick-ats","route":"/quick-ats","active":1,"type":"page","added":"2026-04","backend_route":"/api/quick-ats","standalone":1,"no_builder_required":1,"file_upload":1,"text_paste":1,"sbert_scoring":1,"sbert_degrades_to_tfidf":1,"startup_warmup":1}
+{"id":"feedback","route":"none","active":1,"type":"backend-only","added":"2026-04","backend_route":"/api/feedback","anonymous":1,"stored":"backend-defined"}
+{"id":"redis-job-queue","type":"infrastructure","active":1,"added":"2026-04","stream_key":"latex:compile:jobs","result_prefix":"latex:compile:result:","result_ttl_s":300,"consumer_group":"latex_workers","fallback":"_SYNC_RESULTS dict in-memory","retry_limit":1,"claim_after_ms":15000}
+{"id":"version-service","type":"infrastructure","active":1,"added":"2026-04","backend":"Redis hash per version","autosave":1,"manual_save":1,"diff_unified":1,"max_versions":"unlimited","list_endpoint":"/api/latex/history/{doc_id}"}
+{"id":"observability","type":"middleware","active":1,"added":"2026-04","middleware":"ObservabilityMiddleware","request_id_header":"X-Request-Id","duration_header":"X-Duration-Ms","metrics_endpoint":"/metrics","prometheus":1}
+{"id":"security-middleware","type":"middleware","active":1,"added":"2026-04","middleware":"SecurityMiddleware","force_https_env":"FORCE_HTTPS","body_size_cap":1,"security_headers":1,"input_sanitize":1}
+{"id":"gzip-middleware","type":"middleware","active":1,"added":"2026-04","min_size_bytes":1024}
+{"id":"render-deployment","type":"infra","active":1,"added":"2026-04","file":"render.yaml","service":"resumeforge-api","runtime":"python","redis":"resumeforge-redis (free)","tectonic_install":1,"playwright_install":1,"health_check":"/health","head_method":1}
+```
+
+---
+
+## 12. Per-Page CSS Registry
+
+> Format: JSONL. One object per page. `dark_only:1` = no light mode variant. Colors are Tailwind tokens or hex literals from source.
+
+```jsonl
+{"page":"/","file":"app/page.tsx","theme":"light-only","dark_only":0,"bg":"bg-white","text":"text-slate-900","nav_bg":"bg-white/95","nav":"sticky top-0 backdrop-blur border-b border-slate-100 z-10","hero_layout":"max-w-5xl mx-auto px-6 pt-20 pb-14 text-center","cta_grid":"grid grid-cols-1 sm:grid-cols-2 gap-5","accent_primary":"indigo-600","accent_secondary":"emerald-600","card_border":"border-2 border-slate-200 border-l-4","hover_effect":"hover:shadow-xl hover:-translate-y-0.5","feature_strip_bg":"bg-slate-50 border-y border-slate-100","font":"Geist Sans","rounded":"rounded-2xl","nav_items":["Quick ATS","LaTeX Editor","PDF→LaTeX","Build Resume"]}
+{"page":"/builder","file":"app/builder/page.tsx","theme":"auto","dark_only":0,"bg":"bg-gray-50 dark:bg-gray-900","layout":"split-pane","left_pane":"form steps + BuilderSidebar","right_pane":"LivePreview + TemplatePicker","overlay_panels":["ATSScorecard","JDAnalysisPanel","ResumeHealthPanel","SkillsGapAnalyzer"],"bottom":"StatusBar","accent":"indigo-600","dark_mode":1,"responsive":"single-col on mobile"}
+{"page":"/latex-editor","file":"app/latex-editor/page.tsx","theme":"dark-only","dark_only":1,"page_bg":"#1a1a2e","header_bg":"#0f0f1e","toolbar_bg":"#12122a","sidebar_bg":"#0f0f1e","editor_area_bg":"#1e1e2e","right_panel_bg":"#1e1e2e","text":"text-slate-100","border":"border-slate-800","layout":"h-screen flex-col overflow-hidden","body_layout":"flex flex-1 overflow-hidden","sidebar_w":"w-52 shrink-0","editor_grow":"flex-1 min-w-0","right_w_split":"w-[48%]","right_w_preview":"flex-1","accent":"indigo-600","success":"emerald-400","warning":"amber-400","error":"red-400","toggle_bg_off":"bg-slate-700","toggle_bg_on":"bg-indigo-600","view_modes":["editor","split","preview"],"right_tabs":["pdf","log","shortcuts"]}
+{"page":"/pdf-to-latex","file":"app/pdf-to-latex/page.tsx","theme":"dark-only","dark_only":1,"page_bg":"#0f172a","text_color":"#e5e7eb","header_bg":"#111827","header":"sticky top-0 z-40 border-b border-slate-800","layout":"flex-col min-h-screen","content_layout":"flex-1 flex flex-col items-center justify-center p-8 gap-8","upload_zone_idle":"border-2 dashed border-slate-700 bg-slate-900/50","upload_zone_hover":"border-indigo-600 bg-indigo-950/20","upload_zone_drag":"border-indigo-500 bg-indigo-950/30","upload_icon_bg":"bg-indigo-950/60 border border-indigo-700","rounded":"rounded-2xl","accent":"indigo-600","ai_badge":"bg-indigo-900/50 border-indigo-800 text-indigo-300","progress_active":"bg-indigo-950/50 border-indigo-700 text-indigo-300","progress_done":"(same+CheckCircle text-emerald-400)","progress_error":"bg-red-950/50 border-red-700 text-red-300","progress_idle":"bg-slate-800 border-slate-700 text-slate-500","connector_done":"bg-indigo-700","connector_idle":"bg-slate-700"}
+{"page":"/cover-letter","file":"app/cover-letter/page.tsx","theme":"dark","dark_only":1,"page_bg":"bg-slate-900","layout":"2-col (sidebar left + output right) or stacked mobile","form_bg":"bg-slate-800","input_bg":"bg-slate-800 border-slate-600","input_focus":"focus:ring-2 focus:ring-indigo-500","accent":"indigo-600","warn_banner":"bg-amber-950/30 border-amber-700 text-amber-300","success_banner":"bg-emerald-950/30 border-emerald-700 text-emerald-300","error_banner":"bg-red-950/40 border-red-700 text-red-300","mode_formal":"bg-blue-950/40 text-blue-300 border-blue-700","mode_startup":"bg-emerald-950/40 text-emerald-300 border-emerald-700","mode_technical":"bg-violet-950/40 text-violet-300 border-violet-700","mode_tab_active":"bg-indigo-600 text-white","mode_tab_idle":"bg-slate-800 text-slate-400","output_border":"border border-slate-700 rounded-xl","copy_success":"text-emerald-400"}
+{"page":"/quick-ats","file":"app/quick-ats/page.tsx","theme":"dark","dark_only":1,"notes":"Refer to source for exact classes; SBERT-scored standalone ATS page"}
+{"page":"/r/[slug]","file":"app/r/[slug]/page.tsx","theme":"auto","dark_only":0,"layout":"read-only ResumePreview","contact_hideable":1,"local_storage_keyed_by_slug":1}
+```
+
+---
+
+## 13. Per-Component CSS Registry (New Components)
+
+> JSONL. Covers components added in v3+ not present in original sections 3.x above.
+
+```jsonl
+{"component":"MonacoEditor (dynamic)","file":"app/latex-editor/page.tsx","library":"@monaco-editor/react","ssr":0,"theme":"vs-dark","bg":"#1e1e2e","language":"latex","font_family":"Geist Mono / monospace","line_numbers":1,"word_wrap":0,"minimap":1,"mount_options":"defaultLanguage=latex height=100%"}
+{"component":"LaTeX formatting toolbar","file":"app/latex-editor/page.tsx","bg":"#12122a","border":"border-b border-slate-800","overflow":"overflow-x-auto","btn_idle":"text-slate-300 hover:bg-slate-700 hover:text-white rounded text-xs px-2 py-1","btn_active":"bg-slate-700 text-white","group_separator":"w-px h-5 bg-slate-700","groups":["text-format:B/I/U","structure:\\section\\subsection\\item","environments:itemize/enumerate/tabular","symbols:math+special"],"symbol_picker_bg":"bg-[#0f0f1e] border-b border-slate-800","symbol_btn":"bg-slate-800 hover:bg-slate-700 rounded text-xs font-mono text-slate-200 px-2 py-0.5"}
+{"component":"Document outline sidebar","file":"app/latex-editor/page.tsx","bg":"#0f0f1e","border":"border-r border-slate-800","w":"w-52 shrink-0","header":"text-xs font-semibold text-slate-400 uppercase tracking-wider","section_icon_l1":"indigo-400 Hash","section_icon_l2":"slate-500 ChevronRight","section_icon_l3":"slate-600 ChevronRight","item_hover":"bg-slate-800 text-white","stats_border":"border-t border-slate-800","stats_text":"text-xs text-slate-500","stats_value":"text-slate-300","collapsible":1,"toggle_btn_bg":"bg-slate-800 hover:bg-slate-700 rounded-r text-slate-400"}
+{"component":"Compile status badge","file":"app/latex-editor/page.tsx","idle":"text-slate-400","compiling":"text-yellow-400 animate-spin icon","success":"text-emerald-400","fallback":"text-amber-400","error":"text-red-400","font":"text-xs font-medium"}
+{"component":"View mode switcher","file":"app/latex-editor/page.tsx","container":"bg-slate-800 rounded-lg p-0.5 flex items-center","btn_active":"bg-slate-600 text-white rounded text-xs px-2 py-1","btn_idle":"text-slate-400 hover:text-white text-xs px-2 py-1","modes":["editor","split","preview"]}
+{"component":"Auto-compile toggle","file":"app/latex-editor/page.tsx","label":"text-xs text-slate-400","track_off":"w-8 h-4 rounded-full bg-slate-700","track_on":"w-8 h-4 rounded-full bg-indigo-600","thumb":"w-3 h-3 rounded-full bg-white absolute top-0.5 transition-all","thumb_off":"left-0.5","thumb_on":"left-4"}
+{"component":"Compile button","file":"app/latex-editor/page.tsx","idle":"bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold px-4 py-1.5 rounded-lg","disabled":"disabled:opacity-50","shortcut_hint":"text-xs text-emerald-200 hidden sm:inline"}
+{"component":"Right panel tabs (PDF/Log/Shortcuts)","file":"app/latex-editor/page.tsx","container":"border-b border-slate-800 bg-[#0f0f1e]","tab_active":"border-b-2 border-indigo-500 text-white","tab_idle":"border-b-2 border-transparent text-slate-400 hover:text-slate-200","error_badge":"bg-red-600 text-white text-[10px] rounded-full px-1"}
+{"component":"Log viewer","file":"app/latex-editor/page.tsx","container":"flex-1 overflow-y-auto p-3 font-mono text-xs","error_line":"text-red-400","warning_line":"text-amber-400","info_line":"text-slate-400","connection_error_bg":"bg-red-950/40 border-l-2 border-red-500 text-red-300","connection_error_label":"font-semibold text-[10px] uppercase"}
+{"component":"PDF iframe viewer","file":"app/latex-editor/page.tsx","idle_bg":"bg-slate-900 text-slate-500","success_bg":"bg-white","iframe":"w-full h-full border-0","loading_icon":"Loader2 w-8 h-8 text-indigo-400 animate-spin","error_icon":"AlertCircle w-8 h-8 text-red-400"}
+{"component":"Upload dropzone","file":"app/pdf-to-latex/page.tsx","base":"w-full max-w-xl mx-auto border-2 border-dashed rounded-2xl p-12 flex flex-col items-center gap-4 cursor-pointer transition-all","idle":"border-slate-700 bg-slate-900/50 hover:border-indigo-600 hover:bg-indigo-950/20","drag":"border-indigo-500 bg-indigo-950/30","icon_container":"w-16 h-16 rounded-2xl bg-indigo-950/60 border border-indigo-700 flex items-center justify-center","icon":"w-8 h-8 text-indigo-400","tag_pill":"text-xs bg-indigo-950/50 text-indigo-300 border border-indigo-800 px-2.5 py-1 rounded-full"}
+{"component":"Progress steps strip","file":"app/pdf-to-latex/page.tsx","layout":"flex items-center gap-2 flex-wrap justify-center","step_active_compiling":"bg-indigo-950/50 border-indigo-700 text-indigo-300 rounded-full px-3 py-1.5 text-xs font-medium","step_active_error":"bg-red-950/50 border-red-700 text-red-300","step_done":"same as active_compiling + CheckCircle text-emerald-400","step_idle":"bg-slate-800 border-slate-700 text-slate-500","connector_done":"w-6 h-px bg-indigo-700","connector_idle":"w-6 h-px bg-slate-700","loader":"animate-spin w-3 h-3"}
+{"component":"CoverLetter output card","file":"app/cover-letter/page.tsx","container":"border border-slate-700 rounded-xl overflow-hidden","header_bg_formal":"bg-blue-950/40","header_bg_startup":"bg-emerald-950/40","header_bg_technical":"bg-violet-950/40","copy_btn":"text-xs text-slate-400 hover:text-white flex items-center gap-1","body":"px-4 py-3 bg-slate-900/60 text-sm text-slate-300 whitespace-pre-wrap font-serif","mode_tab_container":"flex rounded-xl overflow-hidden border border-slate-700","mode_tab_active":"flex-1 py-2.5 text-xs font-semibold bg-indigo-600 text-white","mode_tab_idle":"flex-1 py-2.5 text-xs font-semibold bg-slate-800 text-slate-400 hover:bg-slate-700"}
+```
+
+---
+
+## 14. API Endpoints Registry
+
+> JSONL. Complete list including new routes. `auth:0` = no authentication required. `async:1` = returns job_id immediately.
+
+```jsonl
+{"method":"POST","path":"/api/generate-pdf","auth":0,"async":0,"input":"ResumeData JSON","output":"PDF bytes download","compiler":"tectonic|ytotech"}
+{"method":"POST","path":"/api/preview-latex","auth":0,"async":0,"input":"ResumeData JSON","output":"{tex_content:str}"}
+{"method":"POST","path":"/api/parse-resume","auth":0,"async":0,"input":"multipart PDF|DOCX (max 5MB)","output":"ResumeData JSON","max_mb":5}
+{"method":"POST","path":"/api/export/docx","auth":0,"async":0,"input":"ResumeData JSON","output":"DOCX bytes download"}
+{"method":"POST","path":"/api/enhance-bullet","auth":0,"async":0,"input":"{bullet,domain?}","output":"{enhanced,score}","fallback":"local heuristic"}
+{"method":"POST","path":"/api/enhance-bullets","auth":0,"async":0,"input":"{bullets[],domain?}","output":"{results[]}"}
+{"method":"POST","path":"/api/enhance-bullet/alternatives","auth":0,"async":0,"input":"{bullet,domain?}","output":"{impact,leadership,technical}"}
+{"method":"POST","path":"/api/match-jd","auth":0,"async":0,"input":"{resume_text,jd_text}","output":"{score,matched_keywords,missing_keywords,suggestion}"}
+{"method":"POST","path":"/api/match-jd/quick","auth":0,"async":0,"input":"{resume_text,jd_text}","output":"{score}","algo":"keyword count only"}
+{"method":"POST","path":"/api/latex/compile","auth":0,"async":1,"input":"{tex_content,doc_id?}","output":"{job_id}","poll":"/api/latex/result/{id}","ws":"/api/ws/latex/{id}"}
+{"method":"GET","path":"/api/latex/result/{job_id}","auth":0,"async":0,"output":"{status,pdf_b64,error,compiler,duration_ms,latex_log,tex_content,template}"}
+{"method":"WS","path":"/api/ws/latex/{job_id}","auth":0,"push":1,"sends_connected_frame":1,"timeout_s":90,"fallback":"status=timeout"}
+{"method":"POST","path":"/api/latex/save","auth":0,"async":0,"input":"{doc_id,tex_content,compiler,label,is_autosave}","output":"{version_id,doc_id}"}
+{"method":"GET","path":"/api/latex/history/{doc_id}","auth":0,"async":0,"output":"{doc_id,versions[],count}"}
+{"method":"GET","path":"/api/latex/version/{doc_id}/{version_id}","auth":0,"async":0,"output":"version object with tex_content"}
+{"method":"DELETE","path":"/api/latex/version/{doc_id}/{version_id}","auth":0,"async":0,"output":"{deleted,version_id}"}
+{"method":"POST","path":"/api/latex/diff","auth":0,"async":0,"input":"{doc_id,version_id_a,version_id_b}","output":"{doc_id,diff:{hunks[]}}"}
+{"method":"POST","path":"/api/convert/pdf-to-latex","auth":0,"async":1,"input":"multipart PDF (max 10MB)","output":"{job_id,message}","poll":"/api/convert/pdf-to-latex/status/{id}","ws":"/api/ws/latex/{id}"}
+{"method":"GET","path":"/api/convert/pdf-to-latex/status/{job_id}","auth":0,"async":0,"output":"same as /api/latex/result/{id}"}
+{"method":"POST","path":"/api/cover-letter/generate","auth":0,"async":0,"input":"{resume_data,job_description,tone,accent_color?}","output":"{cover_letter,word_count}","gemini_required":1}
+{"method":"POST","path":"/api/quick-ats","auth":0,"async":0,"input":"multipart PDF|text","output":"{score,rules[],suggestions[]}"}
+{"method":"POST","path":"/api/feedback","auth":0,"async":0,"input":"{message,rating?,page?}","output":"{received:1}"}
+{"method":"GET","path":"/health","auth":0,"output":"{status,service,redis,gemini}","head_supported":1}
+{"method":"GET","path":"/metrics","auth":0,"output":"Prometheus text format","schema":"hidden from OpenAPI"}
+```
