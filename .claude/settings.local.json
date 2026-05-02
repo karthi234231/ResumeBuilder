@@ -39,7 +39,11 @@
       "WebFetch(domain:www.washington.edu)",
       "Bash(npm install:*)",
       "Bash(del:*)",
-      "Bash(wait:*)"
+      "Bash(wait:*)",
+      "Bash(ls -1 *.tsx)",
+      "Bash(grep -l \"NavRail\\\\|CommandBar\" \"/c/Users/2395568/OneDrive - Cognizant/Documents/GitHub/ResumeBuilder/frontend/components/\"*.tsx)",
+      "Bash(grep:*)",
+      "Bash(ls -1 *.py)"
     ]
   }
 }

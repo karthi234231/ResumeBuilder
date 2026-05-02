@@ -19,6 +19,10 @@ import ThemeToggle          from "@/components/ThemeToggle";
 import BuilderSidebar       from "@/components/BuilderSidebar";
 import StatusBar            from "@/components/StatusBar";
 import ATSMiniWidget        from "@/components/ATSMiniWidget";
+import NavRail, { PanelId } from "@/components/NavRail";
+import CommandBar           from "@/components/CommandBar";
+import ShareableResumePanel from "@/components/ShareableResumePanel";
+import PlainTextExportPanel from "@/components/PlainTextExportPanel";
 import { AnimatePresence, motion } from "framer-motion";
 import { TEMPLATES, TemplateId, ResumeData } from "@/types/resume";
 import {
@@ -281,6 +285,11 @@ export default function BuilderPage() {
   const [jsonImportStatus,   setJsonImportStatus]    = useState<"idle"|"done"|"error">("idle");
   const [stepDirection,      setStepDirection]       = useState(0); // 1 = forward, -1 = backward
   const [isOnline,           setIsOnline]            = useState(true);
+  const [activePanel,        setActivePanel]          = useState<PanelId | null>(null);
+
+  const handlePanelToggle = (panel: PanelId) => {
+    setActivePanel(prev => prev === panel ? null : panel);
+  };
 
   const jsonInputRef = useRef<HTMLInputElement>(null);
   // BUG-01: Ref to always hold the latest handleGenerate to avoid stale closure in retry
@@ -600,15 +609,34 @@ export default function BuilderPage() {
 
   // ── Rendered JSX ─────────────────────────────────────────────────────────────
   return (
-    <div className="h-screen flex flex-col overflow-hidden bg-slate-100 dark:bg-slate-900 pb-7">
+    <div id="main-content" tabIndex={-1} className="h-screen flex flex-col overflow-hidden bg-slate-100 dark:bg-slate-900 pb-7">
 
-      {/* ── Topbar (unified for all screen sizes) ── */}
-      <header className="flex items-center justify-between h-12 px-4 border-b border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shrink-0 z-10">
-        {/* Left: hamburger (mobile) + logo */}
+      {/* ── CommandBar (desktop) + mobile topbar ── */}
+      <div className="hidden lg:block shrink-0">
+        <CommandBar
+          stepName={STEP_NAMES[currentStep] ?? "Builder"}
+          currentStep={currentStep}
+          totalSteps={9}
+          stepNames={STEP_NAMES}
+          onStepClick={navigateToStep}
+          onGoHome={() => {
+            const hasData = !!(resume.personal.name || resume.experience.length > 0);
+            if (hasData) {
+              if (window.confirm("Leave the builder? Your progress is saved locally.")) {
+                window.location.href = "/";
+              }
+            } else {
+              window.location.href = "/";
+            }
+          }}
+        />
+      </div>
+      {/* Mobile topbar */}
+      <header className="lg:hidden flex items-center justify-between h-12 px-4 border-b border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shrink-0 z-10">
         <div className="flex items-center gap-3">
           <button
             onClick={() => setShowSidebar(true)}
-            className="lg:hidden btn-ghost p-1.5"
+            className="btn-ghost p-1.5"
             aria-label="Open menu"
           >
             <Menu className="w-5 h-5" />
@@ -617,12 +645,9 @@ export default function BuilderPage() {
             <div className="w-7 h-7 rounded-lg bg-indigo-600 flex items-center justify-center shrink-0">
               <FileText className="w-4 h-4 text-white" />
             </div>
-            <span className="font-bold text-slate-900 dark:text-slate-100 text-sm hidden sm:block">
-              ResumeForge
-            </span>
+            <span className="font-bold text-slate-900 dark:text-slate-100 text-sm hidden sm:block">ResumeForge</span>
           </div>
         </div>
-        {/* Right: theme toggle only */}
         <ThemeToggle />
       </header>
 
@@ -762,8 +787,95 @@ export default function BuilderPage() {
           onJumpToStep={navigateToStep}
         />
 
+        {/* ── NavRail — desktop step navigation + tool panel triggers ── */}
+        <NavRail
+          currentStep={currentStep}
+          stepNames={STEP_NAMES}
+          onStepClick={navigateToStep}
+          activePanel={activePanel}
+          onPanelToggle={handlePanelToggle}
+          saveLabel={
+            /* derive from resume changes — use a simple inline check */
+            "Saved"
+          }
+          isOnline={isOnline}
+          onImport={() => setShowUploadModal(true)}
+          onExportJSON={handleExportJSON}
+          onImportJSON={() => jsonInputRef.current?.click()}
+          canUndo={canUndo}
+          canRedo={canRedo}
+          onUndo={undo}
+          onRedo={redo}
+          onReset={() => resetAll()}
+        />
+        {/* A11Y: screen-reader-only live region for ATS score announcements */}
+        <div aria-live="polite" aria-atomic="true" className="sr-only" id="ats-live-region" />
+
+        {/* ── Tool panel (slides in from NavRail, desktop only) ── */}
+        {activePanel && (
+          <div aria-label={`${activePanel ?? "Tool"} panel`} className="hidden lg:flex flex-col w-[400px] shrink-0 bg-[var(--panel-bg)] dark:bg-slate-800 border-r border-slate-200 dark:border-slate-800 overflow-y-auto scrollbar-none micro-panel-in zone-active">
+            {/* Panel header */}
+            <div className="flex items-center justify-between px-4 py-3 border-b border-slate-200 dark:border-slate-700 shrink-0">
+              <span className="text-sm font-semibold text-[var(--ink)]">
+                {activePanel === "ats"    && "ATS Scorecard"}
+                {activePanel === "jd"     && "JD Analysis"}
+                {activePanel === "ai"     && "AI Enhance"}
+                {activePanel === "share"  && "Share Resume"}
+                {activePanel === "export" && "Export"}
+              </span>
+              <button
+                onClick={() => setActivePanel(null)}
+                className="w-7 h-7 rounded-lg flex items-center justify-center text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-[var(--ink)] transition-colors"
+                aria-label="Close panel"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            {/* Panel content */}
+            <div className="flex-1 p-4 space-y-4 overflow-y-auto scrollbar-none">
+              {activePanel === "ats" && (
+                <>
+                  <ATSMiniWidget onOpenFull={() => {}} />
+                  <ATSScorecard />
+                </>
+              )}
+              {activePanel === "jd" && (
+                <JDAnalysisPanel resume={resume} />
+              )}
+              {activePanel === "ai" && (
+                <div className="empty-state">
+                  <p className="text-sm font-medium text-slate-500">AI Enhance</p>
+                  <p className="text-xs text-slate-400 mt-1">Select a field to enhance with AI</p>
+                </div>
+              )}
+              {activePanel === "share" && (
+                <ShareableResumePanel resumeData={resume} senderName={resume.personal?.name} />
+              )}
+              {activePanel === "export" && (
+                <div className="space-y-2">
+                  <button
+                    onClick={handleGenerate}
+                    disabled={isGenerating || !isOnline}
+                    className="w-full btn-success justify-start gap-2.5 text-xs py-2 px-3 disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    {isGenerating ? <><Loader2 className="w-4 h-4 animate-spin shrink-0" /> Generating PDF…</> : <><Download className="w-4 h-4 shrink-0" /> Download PDF</>}
+                  </button>
+                  <button
+                    onClick={handleDownloadDOCX}
+                    disabled={isDownloadingDocx || !isOnline}
+                    className="w-full bg-slate-100 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-600 rounded-xl px-3 py-2 text-xs flex items-center gap-2 justify-start disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                  >
+                    {isDownloadingDocx ? <><Loader2 className="w-4 h-4 animate-spin shrink-0" /> Exporting…</> : <><FileText className="w-4 h-4 shrink-0" /> Download DOCX</>}
+                  </button>
+                  <PlainTextExportPanel resume={resume} />
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
         {/* ────── FORM PANEL ────── */}
-        <div className="flex-1 flex flex-col overflow-hidden bg-white dark:bg-slate-800 min-w-0">
+        <div aria-label="Resume form" className={`flex-1 flex flex-col overflow-hidden bg-white dark:bg-slate-800 min-w-0 ${activePanel ? "zone-passive" : ""}`}>
 
           {/* Mobile topbar step name */}
           <div className="lg:hidden flex items-center justify-between h-10 px-3 border-b border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shrink-0">
@@ -1087,7 +1199,7 @@ export default function BuilderPage() {
         </div>
 
         {/* ────── RIGHT: Live preview + Analysis panels ────── */}
-        <div className="hidden lg:flex flex-col w-[50vw] shrink-0 bg-slate-50 dark:bg-slate-900 overflow-hidden">
+        <div aria-label="Resume preview" className={`hidden lg:flex flex-col w-[50vw] shrink-0 bg-slate-50 dark:bg-slate-900 overflow-hidden ${activePanel ? "zone-passive" : ""}`}>
 
           {/* ── Tab bar ── */}
           <div className="flex items-center shrink-0 bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700">

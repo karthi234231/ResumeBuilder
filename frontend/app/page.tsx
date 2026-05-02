@@ -95,7 +95,7 @@ export default function HomePage() {
             </div>
             <div className="mt-auto pt-2">
               <Link
-                href="/builder"
+                href="/quick-ats"
                 className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700 transition-colors shadow-sm"
               >
                 <Upload className="w-4 h-4" /> Upload &amp; Score →
@@ -352,7 +352,7 @@ export default function HomePage() {
         </p>
         <div className="flex flex-col sm:flex-row gap-3 justify-center">
           <Link
-            href="/builder"
+            href="/quick-ats"
             className="inline-flex items-center justify-center gap-2 rounded-xl bg-white px-8 py-3.5 text-base font-semibold text-indigo-600 hover:bg-indigo-50 transition-colors shadow-lg shadow-indigo-800/20"
           >
             <Upload className="w-5 h-5" /> Upload &amp; Score

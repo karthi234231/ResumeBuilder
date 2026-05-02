@@ -299,7 +299,7 @@ export default function BuilderSidebar({
 
   const desktopSidebar = (
     <aside
-      className={`hidden lg:flex flex-col h-full bg-slate-900 border-r border-slate-800 shrink-0 overflow-hidden transition-all duration-200 ${
+      className={`hidden flex-col h-full bg-slate-900 border-r border-slate-800 shrink-0 overflow-hidden transition-all duration-200 ${
         collapsed ? "w-14" : "w-[280px]"
       }`}
     >

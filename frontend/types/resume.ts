@@ -51,6 +51,7 @@ export interface Skills {
   tools: string[];
   databases: string[];
   cloud: string[];
+  skillLevels?: Record<string, string>;
 }
 
 export interface ProjectEntry {

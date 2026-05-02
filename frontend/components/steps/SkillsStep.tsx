@@ -1,27 +1,33 @@
 "use client";
 import { useState, useMemo } from "react";
 import { useResumeStore } from "@/store/resumeStore";
-import { Skills } from "@/types/resume";
 import { RotateCcw } from "lucide-react";
 import SkillTagInput from "@/components/ui/SkillTagInput";
 
+// Explicit array of the 5 skill categories — avoids iterating skillLevels
+// (a Record<string,string>) when Skills grows new non-array fields.
+const SKILL_ARRAY_KEYS = ["languages", "frameworks", "tools", "databases", "cloud"] as const;
+type SkillArrayKey = typeof SKILL_ARRAY_KEYS[number];
+
 export default function SkillsStep() {
-  const { resume, setSkillCategory, clearSkills } = useResumeStore();
+  const { resume, setSkillCategory, clearSkills, setSkillLevel } = useResumeStore();
   const { skills } = resume;
+  const skillLevels = skills.skillLevels ?? {};
   const [confirmClear, setConfirmClear] = useState(false);
 
-  const update = (key: keyof Skills) => (values: string[]) => setSkillCategory(key, values);
+  const update = (key: SkillArrayKey) => (values: string[]) => setSkillCategory(key, values);
 
   // PERF-07: Build a reverse lookup map so handleSuggest is O(1) instead of O(C*N)
+  // Only iterate the 5 array keys — skips skillLevels (Record<string,string>).
   const skillToCategory = useMemo(() => {
-    const map = new Map<string, keyof Skills>();
-    for (const [cat, list] of Object.entries(skills)) {
-      for (const s of list) map.set(s.toLowerCase(), cat as keyof Skills);
+    const map = new Map<string, SkillArrayKey>();
+    for (const key of SKILL_ARRAY_KEYS) {
+      for (const s of skills[key]) map.set(s.toLowerCase(), key);
     }
     return map;
   }, [skills]);
 
-  const handleSuggest = (skill: string, targetCategory: keyof Skills) => {
+  const handleSuggest = (skill: string, targetCategory: SkillArrayKey) => {
     // BUG-02: Apply both changes atomically via a single setState call to avoid
     // reading stale state across two separate setSkillCategory calls.
     // PERF-07: Use the memoized reverse lookup map instead of iterating all categories.
@@ -41,7 +47,7 @@ export default function SkillsStep() {
     });
   };
 
-  const totalSkills = Object.values(skills).flat().length;
+  const totalSkills = [skills.languages, skills.frameworks, skills.tools, skills.databases, skills.cloud].flat().length;
 
   return (
     <div className="animate-fade-in">
@@ -81,20 +87,25 @@ export default function SkillsStep() {
         <SkillTagInput category="languages" label="Languages" placeholder="Java, Python, SQL, TypeScript..."
           values={skills.languages} onChange={update("languages")}
           hint="Programming languages you code in"
-          onSuggest={handleSuggest} />
+          onSuggest={handleSuggest}
+          levels={skillLevels} onLevelChange={setSkillLevel} />
         <SkillTagInput category="frameworks" label="Frameworks & Libraries" placeholder="Spring Boot, React, Next.js..."
           values={skills.frameworks} onChange={update("frameworks")}
-          onSuggest={handleSuggest} />
+          onSuggest={handleSuggest}
+          levels={skillLevels} onLevelChange={setSkillLevel} />
         <SkillTagInput category="databases" label="Databases" placeholder="PostgreSQL, MySQL, Redis, MongoDB..."
           values={skills.databases} onChange={update("databases")}
-          onSuggest={handleSuggest} />
+          onSuggest={handleSuggest}
+          levels={skillLevels} onLevelChange={setSkillLevel} />
         <SkillTagInput category="cloud" label="Cloud & DevOps" placeholder="AWS, Docker, CI/CD, Kubernetes..."
           values={skills.cloud} onChange={update("cloud")}
-          onSuggest={handleSuggest} />
+          onSuggest={handleSuggest}
+          levels={skillLevels} onLevelChange={setSkillLevel} />
         <SkillTagInput category="tools" label="Tools & Practices" placeholder="Git, Jira, Agile, JUnit, Scrum..."
           values={skills.tools} onChange={update("tools")}
           hint="Version control, project management, testing, IDEs"
-          onSuggest={handleSuggest} />
+          onSuggest={handleSuggest}
+          levels={skillLevels} onLevelChange={setSkillLevel} />
       </div>
     </div>
   );

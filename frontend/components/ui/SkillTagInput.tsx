@@ -4,6 +4,8 @@ import { X } from "lucide-react";
 import { searchSkills, SKILLS_LIST } from "@/data/skillsList";
 import type { SkillEntry } from "@/data/skillsList";
 
+const EXPERIENCE_LEVELS = ["< 1 year", "1-2 years", "2-3 years", "3-5 years", "5+ years"] as const;
+
 type SkillCategory = "languages" | "frameworks" | "databases" | "cloud" | "tools";
 
 const CATEGORY_LABELS: Record<SkillCategory, string> = {
@@ -38,6 +40,8 @@ interface SkillTagInputProps {
   onChange: (values: string[]) => void;
   hint?: string;
   onSuggest?: (skill: string, suggestedCategory: SkillCategory) => void;
+  levels?: Record<string, string>;
+  onLevelChange?: (skill: string, level: string) => void;
 }
 
 export default function SkillTagInput({
@@ -48,6 +52,8 @@ export default function SkillTagInput({
   onChange,
   hint,
   onSuggest,
+  levels,
+  onLevelChange,
 }: SkillTagInputProps) {
   const [draft, setDraft] = useState("");
   const [suggestions, setSuggestions] = useState<SkillEntry[]>([]);
@@ -224,8 +230,37 @@ export default function SkillTagInput({
         onClick={() => inputRef.current?.focus()}
       >
         {values.map((v, i) => (
-          <span key={i} className="tag-pill">
+          <span key={i} className="tag-pill relative group/skill overflow-visible">
             {v}
+            {levels?.[v] && (
+              <span className="text-[9px] font-normal opacity-50 ml-1">· {levels[v]}</span>
+            )}
+            {onLevelChange && (
+              <div
+                className="absolute bottom-full left-0 mb-1 z-50
+                           opacity-0 pointer-events-none scale-95 origin-bottom-left
+                           group-hover/skill:opacity-100 group-hover/skill:pointer-events-auto group-hover/skill:scale-100
+                           transition-all duration-100"
+              >
+                <div className="bg-white dark:bg-slate-800 rounded-lg shadow-md border border-slate-200 dark:border-slate-700 py-1 min-w-[112px]">
+                  <p className="px-2.5 pt-0.5 pb-1 text-[10px] font-semibold text-slate-400 uppercase tracking-wider">Experience</p>
+                  {EXPERIENCE_LEVELS.map((lvl) => (
+                    <button
+                      key={lvl}
+                      type="button"
+                      onMouseDown={(e) => { e.preventDefault(); onLevelChange(v, lvl); }}
+                      className={`w-full text-left px-2.5 py-1 text-xs transition-colors
+                        ${levels?.[v] === lvl
+                          ? "bg-indigo-50 text-indigo-600 font-semibold dark:bg-indigo-900/30 dark:text-indigo-300"
+                          : "text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-700/60"
+                        }`}
+                    >
+                      {lvl}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
             <button
               type="button"
               onClick={(e) => { e.stopPropagation(); removeTag(i); }}

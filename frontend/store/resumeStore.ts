@@ -86,6 +86,7 @@ interface ResumeStore {
   // Skills
   setSkillCategory: (category: keyof Skills, values: string[]) => void;
   clearSkills: () => void;
+  setSkillLevel: (skill: string, level: string) => void;
 
   // Projects
   addProject: () => void;
@@ -316,7 +317,18 @@ export const useResumeStore = create<ResumeStore>()(
         })),
 
       clearSkills: () =>
-        set((s) => ({ resume: { ...s.resume, skills: defaultSkills } })),
+        set((s) => ({ resume: { ...s.resume, skills: { ...defaultSkills, skillLevels: {} } } })),
+
+      setSkillLevel: (skill, level) =>
+        set((s) => ({
+          resume: {
+            ...s.resume,
+            skills: {
+              ...s.resume.skills,
+              skillLevels: { ...s.resume.skills.skillLevels, [skill]: level },
+            },
+          },
+        })),
 
       // ── Projects ──
       addProject: () =>

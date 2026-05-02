@@ -514,7 +514,8 @@ function renderEducation(resume: ResumeData, cfg: TC, accent: string, title: str
 }
 
 // ── Skills — each category row editable as comma-separated text ───────────────
-const SKILL_ROWS: Array<{ label: string; key: keyof Skills }> = [
+type SkillArrayKey = "languages" | "frameworks" | "databases" | "cloud" | "tools";
+const SKILL_ROWS: Array<{ label: string; key: SkillArrayKey }> = [
   { label: "Languages",      key: "languages"  },
   { label: "Frameworks",     key: "frameworks" },
   { label: "Databases",      key: "databases"  },
