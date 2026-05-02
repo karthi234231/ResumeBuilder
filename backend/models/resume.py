@@ -10,6 +10,7 @@ class Personal(BaseModel):
     linkedin: Optional[str] = ""
     github: Optional[str] = ""
     portfolio: Optional[str] = ""
+    photo: Optional[str] = None   # base64 data-URL, stripped before LaTeX compilation
 
 
 class ExperienceEntry(BaseModel):

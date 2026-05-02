@@ -192,7 +192,7 @@ export default function LivePreview({ resume, template, className = "", editable
       {/* Scaled A4 preview */}
       <div
         ref={wrapRef}
-        className="w-full relative"
+        className="w-full overflow-x-hidden"
         style={{ paddingLeft: "16px", paddingRight: "16px" }}
       >
         {/* Paper shadow frame — IMP-07: opacity reduces during debounce window (skipped in editable mode) */}
@@ -206,7 +206,7 @@ export default function LivePreview({ resume, template, className = "", editable
             borderRadius: "2px",
           }}
         >
-          {/* Inner real-size A4, scaled down */}
+          {/* Inner real-size A4, scaled down and horizontally centered */}
           <div
             ref={contentRef}
             style={{
@@ -216,7 +216,8 @@ export default function LivePreview({ resume, template, className = "", editable
               transformOrigin: "top left",
               position: "absolute",
               top: 0,
-              left: 0,
+              /* Center the scaled paper: offset = 50% of frame - 50% of scaled width */
+              left: `max(0px, calc(50% - ${(A4_W * scale) / 2}px))`,
               WebkitFontSmoothing: "antialiased",
               MozOsxFontSmoothing: "grayscale",
             } as React.CSSProperties}

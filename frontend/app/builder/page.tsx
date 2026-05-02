@@ -1321,6 +1321,28 @@ export default function BuilderPage() {
           style={{ width: `${100 - formPct}%`, minWidth: 280, flexShrink: 0 }}
         >
 
+          {/* ── Sticky download bar at top of preview panel ── */}
+          <div className="shrink-0 flex items-center gap-2 px-3 py-2 bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700">
+            <button
+              onClick={handleGenerate}
+              disabled={isGenerating || !isOnline}
+              className="flex-1 flex items-center justify-center gap-1.5 h-8 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-semibold transition-colors"
+            >
+              {isGenerating
+                ? <><Loader2 className="w-3.5 h-3.5 animate-spin" /> Generating…</>
+                : <><Download className="w-3.5 h-3.5" /> Download PDF</>}
+            </button>
+            <button
+              onClick={handleDownloadDOCX}
+              disabled={isDownloadingDocx || !isOnline}
+              className="flex items-center justify-center gap-1.5 h-8 px-3 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 hover:bg-slate-50 dark:hover:bg-slate-600 disabled:opacity-50 disabled:cursor-not-allowed text-slate-600 dark:text-slate-200 text-xs font-medium transition-colors"
+            >
+              {isDownloadingDocx
+                ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                : <><FileText className="w-3.5 h-3.5" /> DOCX</>}
+            </button>
+          </div>
+
           {/* ── Tab bar ── */}
           <div className="flex items-center shrink-0 bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700">
             <button
