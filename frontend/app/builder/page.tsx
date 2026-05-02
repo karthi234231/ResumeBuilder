@@ -278,6 +278,7 @@ export default function BuilderPage() {
   const [uploadError,        setUploadError]         = useState("");
   const [fillStages,         setFillStages]          = useState<{label: string; count?: number; done: boolean}[]>([]);
   const [parseConfidence,    setParseConfidence]     = useState<number | null>(null);
+  const [fakePercent,        setFakePercent]         = useState(0);
   const [retryCount,         setRetryCount]          = useState(0);
   const [pdfFailCount,       setPdfFailCount]        = useState(0);
   const [retryCountdown,     setRetryCountdown]      = useState(0);
@@ -286,6 +287,29 @@ export default function BuilderPage() {
   const [stepDirection,      setStepDirection]       = useState(0); // 1 = forward, -1 = backward
   const [isOnline,           setIsOnline]            = useState(true);
   const [activePanel,        setActivePanel]          = useState<PanelId | null>(null);
+
+  // ── Fake parse progress: animates 0 → 33% during the API call ───────────────
+  useEffect(() => {
+    if (uploadStatus !== "parsing") { setFakePercent(0); return; }
+    const start = Date.now();
+    const DURATION = 9000; // 9 s to reach 33% — covers most parse times
+    let raf: number;
+    const tick = () => {
+      const pct = Math.min(33, Math.round((Date.now() - start) / DURATION * 33));
+      setFakePercent(pct);
+      if (pct < 33) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [uploadStatus]);
+
+  // ── Derived import percentage ─────────────────────────────────────────────
+  const doneStages  = fillStages.filter(s => s.done).length;
+  const totalStages = fillStages.length;
+  const importPercent =
+    uploadStatus === "parsing" ? fakePercent :
+    uploadStatus === "filling" ? (totalStages === 0 ? 35 : Math.round(35 + (doneStages / totalStages) * 63)) :
+    uploadStatus === "done"    ? 100 : 0;
 
   // ── Panel drag-resize ──────────────────────────────────────────────────────
   const [formPct, setFormPct] = useState(50);          // form panel % of resizable area
@@ -688,44 +712,83 @@ export default function BuilderPage() {
 
         {/* ── Parsing overlay ── */}
         {(uploadStatus === "parsing" || uploadStatus === "filling") && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
-            <div className="card p-8 flex flex-col items-center gap-4 animate-fade-in min-w-[260px]">
-              {uploadStatus === "parsing" ? (
-                <>
-                  <Loader2 className="w-10 h-10 text-indigo-600 animate-spin" />
-                  <div className="text-center">
-                    <p className="font-semibold text-slate-900 dark:text-slate-100">Analysing your resume…</p>
-                    <p className="text-sm text-slate-400 dark:text-slate-500 mt-1">Extracting your details from the file</p>
-                  </div>
-                </>
-              ) : (
-                <>
-                  <div className="text-center">
-                    <p className="font-semibold text-slate-900 dark:text-slate-100">Filling your resume…</p>
-                    <p className="text-sm text-slate-400 dark:text-slate-500 mt-1">Populating each section</p>
-                  </div>
-                  {fillStages.length > 0 && (
-                    <div className="w-full space-y-1.5">
-                      {fillStages.map((stage, i) => (
-                        <div key={i} className="flex items-center gap-2 text-sm">
-                          {stage.done ? (
-                            <svg className="w-4 h-4 text-emerald-500 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-                              <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-                            </svg>
-                          ) : (
-                            <div className="w-4 h-4 border-2 border-indigo-400 border-t-transparent rounded-full animate-spin flex-shrink-0" />
-                          )}
-                          <span className={stage.done ? "text-slate-700 dark:text-slate-300" : "text-slate-400 dark:text-slate-500"}>
-                            {stage.label}
-                            {stage.count != null && stage.count > 0 && (
-                              <span className="ml-1 text-xs text-slate-400 dark:text-slate-500">({stage.count})</span>
-                            )}
-                          </span>
-                        </div>
-                      ))}
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
+            <div className="card p-7 flex flex-col items-center gap-5 animate-fade-in w-[320px]">
+
+              {/* Percentage ring + number */}
+              <div className="relative flex items-center justify-center">
+                <svg className="w-20 h-20 -rotate-90" viewBox="0 0 80 80">
+                  {/* Track */}
+                  <circle cx="40" cy="40" r="34" fill="none" stroke="currentColor"
+                    className="text-slate-200 dark:text-slate-700" strokeWidth="6" />
+                  {/* Progress arc */}
+                  <circle cx="40" cy="40" r="34" fill="none"
+                    stroke="url(#parse-grad)" strokeWidth="6"
+                    strokeLinecap="round"
+                    strokeDasharray={`${2 * Math.PI * 34}`}
+                    strokeDashoffset={`${2 * Math.PI * 34 * (1 - importPercent / 100)}`}
+                    style={{ transition: "stroke-dashoffset 0.4s ease" }}
+                  />
+                  <defs>
+                    <linearGradient id="parse-grad" x1="1" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#6366f1" />
+                      <stop offset="100%" stopColor="#818cf8" />
+                    </linearGradient>
+                  </defs>
+                </svg>
+                <span className="absolute text-xl font-bold text-slate-900 dark:text-slate-100 tabular-nums">
+                  {importPercent}%
+                </span>
+              </div>
+
+              {/* Title + subtitle */}
+              <div className="text-center">
+                <p className="font-semibold text-slate-900 dark:text-slate-100">
+                  {uploadStatus === "parsing" ? "Analysing your resume…" : "Filling your resume…"}
+                </p>
+                <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">
+                  {uploadStatus === "parsing"
+                    ? "Running 3-layer NLP parser on your file"
+                    : `${doneStages} of ${totalStages} sections populated`}
+                </p>
+              </div>
+
+              {/* Progress bar */}
+              <div className="w-full h-1.5 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-violet-500"
+                  style={{ width: `${importPercent}%`, transition: "width 0.4s ease" }}
+                />
+              </div>
+
+              {/* Stage checklist — only during filling */}
+              {uploadStatus === "filling" && fillStages.length > 0 && (
+                <div className="w-full space-y-1.5">
+                  {fillStages.map((stage, i) => (
+                    <div key={i} className="flex items-center gap-2 text-sm">
+                      {stage.done ? (
+                        <svg className="w-4 h-4 text-emerald-500 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                        </svg>
+                      ) : (
+                        <div className="w-4 h-4 border-2 border-indigo-400 border-t-transparent rounded-full animate-spin flex-shrink-0" />
+                      )}
+                      <span className={stage.done ? "text-slate-700 dark:text-slate-300" : "text-slate-400 dark:text-slate-500"}>
+                        {stage.label}
+                        {stage.count != null && stage.count > 0 && (
+                          <span className="ml-1 text-xs text-slate-400">({stage.count})</span>
+                        )}
+                      </span>
                     </div>
-                  )}
-                </>
+                  ))}
+                </div>
+              )}
+
+              {/* Parsing phase hint */}
+              {uploadStatus === "parsing" && (
+                <p className="text-xs text-slate-400 dark:text-slate-500 text-center">
+                  Typically takes 3 – 10 seconds
+                </p>
               )}
             </div>
           </div>
