@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useResumeStore } from "@/store/resumeStore";
 import { TEMPLATES, TemplateId } from "@/types/resume";
 import { CheckCircle2, ArrowRight, Upload, FileText, Edit3 } from "lucide-react";
+import Link from "next/link";
 import SectionArchitect from "@/components/SectionArchitect";
 
 // ── Tiny template thumbnail previews ──
@@ -210,12 +211,12 @@ export default function TemplateGate({ onUpload }: Props) {
     <div className="min-h-screen bg-gradient-to-br from-slate-50 dark:from-slate-900 to-indigo-50/40 dark:to-indigo-950/20 flex flex-col items-center justify-center px-4 py-10">
 
       {/* Logo + headline */}
-      <div className="flex items-center gap-3 mb-2">
+      <Link href="/" className="flex items-center gap-3 mb-2 hover:opacity-80 transition-opacity">
         <div className="w-9 h-9 rounded-xl bg-indigo-600 flex items-center justify-center shadow-md shadow-indigo-600/30">
           <FileText className="w-5 h-5 text-white" />
         </div>
         <span className="font-display text-2xl font-bold text-slate-900 dark:text-slate-100">ResumeForge</span>
-      </div>
+      </Link>
       <p className="text-slate-500 dark:text-slate-400 text-sm mb-8 text-center max-w-sm">
         Professional resumes — faster than Word, smarter than plain text.
       </p>

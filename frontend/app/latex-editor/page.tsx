@@ -12,7 +12,8 @@ import {
   AlertCircle, CheckCircle2, Loader2, RefreshCw,
   X, BookOpen, Keyboard, FileCode2, BarChart3,
   ArrowLeft, Maximize2, Minimize2, PanelLeftClose,
-  PanelLeftOpen, ChevronUp,
+  PanelLeftOpen, ChevronUp, MessageSquare, Send, Sparkles,
+  KeyRound, Trash2,
 } from "lucide-react";
 
 const MonacoEditor = dynamic(() => import("@monaco-editor/react"), { ssr: false });
@@ -74,7 +75,7 @@ A brief professional summary highlighting your key skills and experience.
 // ─── Types ────────────────────────────────────────────────────────────────────
 type CompileStatus = "idle" | "compiling" | "success" | "error" | "fallback";
 type ViewMode      = "editor" | "split" | "preview";
-type RightPanel    = "pdf" | "log" | "shortcuts";
+type RightPanel    = "pdf" | "log" | "shortcuts" | "chat";
 
 interface OutlineItem {
   level:  1 | 2 | 3;
@@ -86,6 +87,13 @@ interface LogEntry {
   type:    "error" | "warning" | "info";
   message: string;
   line?:   number;
+}
+
+interface ChatMessage {
+  id:        string;
+  role:      "user" | "assistant";
+  content:   string;
+  timestamp: number;
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -208,6 +216,27 @@ const SHORTCUTS = [
   { keys: "Ctrl + [",       desc: "Outdent" },
 ];
 
+// ─── AI Response Parser — splits text and ```latex code blocks ───────────────
+function parseAIResponse(text: string): Array<{ type: "text" | "code"; content: string }> {
+  const parts: Array<{ type: "text" | "code"; content: string }> = [];
+  const regex = /```(?:latex|tex)?\n?([\s\S]*?)```/g;
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+  while ((match = regex.exec(text)) !== null) {
+    if (match.index > lastIndex) {
+      const t = text.slice(lastIndex, match.index).trim();
+      if (t) parts.push({ type: "text", content: t });
+    }
+    parts.push({ type: "code", content: match[1].trim() });
+    lastIndex = match.index + match[0].length;
+  }
+  if (lastIndex < text.length) {
+    const t = text.slice(lastIndex).trim();
+    if (t) parts.push({ type: "text", content: t });
+  }
+  return parts.length ? parts : [{ type: "text", content: text }];
+}
+
 // ─── Main Page ────────────────────────────────────────────────────────────────
 export default function OverleafEditorPage() {
   const editorRef  = useRef<any>(null);
@@ -234,6 +263,23 @@ export default function OverleafEditorPage() {
   const [docTitle,     setDocTitle]     = useState("Untitled Document");
   const [titleEditing, setTitleEditing] = useState(false);
 
+  // ── Chat state ──────────────────────────────────────────────────────────────
+  const [chatMessages, setChatMessages] = useState<ChatMessage[]>(() => {
+    if (typeof window !== "undefined") {
+      try { return JSON.parse(localStorage.getItem("rf_latex_chat") ?? "[]"); }
+      catch { return []; }
+    }
+    return [];
+  });
+  const [chatInput,      setChatInput]      = useState("");
+  const [isAiLoading,    setIsAiLoading]    = useState(false);
+  const [geminiKey,      setGeminiKey]      = useState<string>(() => {
+    if (typeof window !== "undefined") return localStorage.getItem("rf_gemini_key") ?? "";
+    return "";
+  });
+  const [geminiKeyInput, setGeminiKeyInput] = useState("");
+  const chatEndRef = useRef<HTMLDivElement>(null);
+
   // Derived
   const outline  = useMemo(() => parseOutline(content), [content]);
   const words    = useMemo(() => wordCount(content),    [content]);
@@ -245,6 +291,95 @@ export default function OverleafEditorPage() {
     const id = setTimeout(() => localStorage.setItem("rf_latex_doc", content), 1000);
     return () => clearTimeout(id);
   }, [content]);
+
+  // Persist chat history
+  useEffect(() => {
+    localStorage.setItem("rf_latex_chat", JSON.stringify(chatMessages));
+  }, [chatMessages]);
+
+  // Auto-scroll chat to bottom
+  useEffect(() => {
+    chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [chatMessages, isAiLoading]);
+
+  // ── Gemini API call ─────────────────────────────────────────────────────────
+  const sendChatMessage = useCallback(async () => {
+    const msg = chatInput.trim();
+    if (!msg || isAiLoading || !geminiKey) return;
+
+    const userMsg: ChatMessage = {
+      id: `u-${Date.now()}`,
+      role: "user",
+      content: msg,
+      timestamp: Date.now(),
+    };
+    setChatMessages(prev => [...prev, userMsg]);
+    setChatInput("");
+    setIsAiLoading(true);
+
+    try {
+      const systemInstruction = `You are a LaTeX expert assistant embedded in a resume builder.
+Help users write, generate, and fix LaTeX code for resumes and documents.
+Always provide clean, compilable LaTeX code inside \`\`\`latex code blocks.
+Be concise and direct. When generating resume sections, use standard LaTeX formatting.
+
+Current document in the editor:
+\`\`\`latex
+${content}
+\`\`\``;
+
+      // Build conversation history (Gemini alternates user/model)
+      const history = chatMessages.map(m => ({
+        role: m.role === "user" ? "user" : "model",
+        parts: [{ text: m.content }],
+      }));
+
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${geminiKey}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            system_instruction: { parts: [{ text: systemInstruction }] },
+            contents: [...history, { role: "user", parts: [{ text: msg }] }],
+            generationConfig: { temperature: 0.4, maxOutputTokens: 2048 },
+          }),
+        }
+      );
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error?.message ?? `API error ${res.status}`);
+      const aiText = data.candidates?.[0]?.content?.parts?.[0]?.text ?? "No response.";
+      setChatMessages(prev => [...prev, {
+        id: `a-${Date.now()}`,
+        role: "assistant",
+        content: aiText,
+        timestamp: Date.now(),
+      }]);
+    } catch (err) {
+      setChatMessages(prev => [...prev, {
+        id: `err-${Date.now()}`,
+        role: "assistant",
+        content: `Error: ${err instanceof Error ? err.message : "Request failed"}`,
+        timestamp: Date.now(),
+      }]);
+    } finally {
+      setIsAiLoading(false);
+    }
+  }, [chatInput, chatMessages, content, geminiKey, isAiLoading]);
+
+  // ── Insert AI-generated code into editor ────────────────────────────────────
+  const insertToEditor = useCallback((code: string) => {
+    if (!editorRef.current) return;
+    const editor = editorRef.current;
+    const selection = editor.getSelection();
+    editor.executeEdits("ai-insert", [{
+      identifier: { major: 1, minor: 1 },
+      range: selection,
+      text: code,
+      forceMoveMarkers: true,
+    }]);
+    editor.focus();
+  }, []);
 
   // Auto-compile debounce
   useEffect(() => {
@@ -685,7 +820,7 @@ export default function OverleafEditorPage() {
 
             {/* Panel tab bar */}
             <div className="flex items-center border-b border-slate-800 bg-[#0f0f1e] shrink-0">
-              {(["pdf","log","shortcuts"] as RightPanel[]).map(p => (
+              {(["pdf","log","shortcuts","chat"] as RightPanel[]).map(p => (
                 <button
                   key={p}
                   onClick={() => setRightPanel(p)}
@@ -695,15 +830,16 @@ export default function OverleafEditorPage() {
                       : "border-transparent text-slate-400 hover:text-slate-200"
                   }`}
                 >
-                  {p === "pdf"       && <span className="flex items-center gap-1"><Eye      className="w-3 h-3" /> PDF</span>}
-                  {p === "log"       && <span className="flex items-center gap-1"><BarChart3 className="w-3 h-3" />
+                  {p === "pdf"       && <span className="flex items-center gap-1"><Eye           className="w-3 h-3" /> PDF</span>}
+                  {p === "log"       && <span className="flex items-center gap-1"><BarChart3      className="w-3 h-3" />
                     Log {logItems.filter(l => l.type==="error").length > 0 && (
                       <span className="bg-red-600 text-white text-[10px] rounded-full px-1">
                         {logItems.filter(l => l.type==="error").length}
                       </span>
                     )}
                   </span>}
-                  {p === "shortcuts" && <span className="flex items-center gap-1"><Keyboard className="w-3 h-3" /> Keys</span>}
+                  {p === "shortcuts" && <span className="flex items-center gap-1"><Keyboard       className="w-3 h-3" /> Keys</span>}
+                  {p === "chat"      && <span className="flex items-center gap-1"><MessageSquare  className="w-3 h-3" /> AI</span>}
                 </button>
               ))}
 
@@ -806,6 +942,167 @@ export default function OverleafEditorPage() {
                     </div>
                   ))}
                 </div>
+              </div>
+            )}
+
+            {/* ── AI Chat panel ── */}
+            {rightPanel === "chat" && (
+              <div className="flex-1 flex flex-col overflow-hidden">
+
+                {/* Header */}
+                <div className="flex items-center justify-between px-4 py-2.5 border-b border-slate-800 shrink-0">
+                  <div className="flex items-center gap-2">
+                    <Sparkles className="w-3.5 h-3.5 text-indigo-400" />
+                    <span className="text-xs font-semibold text-slate-200">LaTeX AI</span>
+                    <span className="text-[10px] text-slate-500 bg-slate-800 px-1.5 py-0.5 rounded-full">Gemini Flash</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {geminiKey && (
+                      <button
+                        onClick={() => { setGeminiKey(""); localStorage.removeItem("rf_gemini_key"); }}
+                        title="Remove API key"
+                        className="text-slate-600 hover:text-amber-400 transition-colors"
+                      >
+                        <KeyRound className="w-3 h-3" />
+                      </button>
+                    )}
+                    {chatMessages.length > 0 && (
+                      <button
+                        onClick={() => setChatMessages([])}
+                        title="Clear chat"
+                        className="text-slate-600 hover:text-red-400 transition-colors"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {/* API key setup */}
+                {!geminiKey && (
+                  <div className="p-4 border-b border-slate-800 bg-slate-900/60 shrink-0">
+                    <p className="text-xs text-slate-400 mb-2.5 flex items-center gap-1.5">
+                      <KeyRound className="w-3 h-3 text-indigo-400" /> Enter your Gemini API key
+                    </p>
+                    <div className="flex gap-2">
+                      <input
+                        type="password"
+                        value={geminiKeyInput}
+                        onChange={e => setGeminiKeyInput(e.target.value)}
+                        onKeyDown={e => {
+                          if (e.key === "Enter") {
+                            const k = geminiKeyInput.trim();
+                            if (k) { setGeminiKey(k); localStorage.setItem("rf_gemini_key", k); setGeminiKeyInput(""); }
+                          }
+                        }}
+                        placeholder="AIza..."
+                        className="flex-1 text-xs bg-slate-800 text-slate-200 border border-slate-700 rounded-lg px-3 py-1.5 focus:outline-none focus:border-indigo-500 placeholder:text-slate-600"
+                      />
+                      <button
+                        onClick={() => {
+                          const k = geminiKeyInput.trim();
+                          if (k) { setGeminiKey(k); localStorage.setItem("rf_gemini_key", k); setGeminiKeyInput(""); }
+                        }}
+                        className="text-xs bg-indigo-600 hover:bg-indigo-500 text-white px-3 py-1.5 rounded-lg transition-colors shrink-0"
+                      >
+                        Save
+                      </button>
+                    </div>
+                    <p className="text-[10px] text-slate-600 mt-1.5">Stored locally · Free key at aistudio.google.com</p>
+                  </div>
+                )}
+
+                {/* Messages area */}
+                <div className="flex-1 overflow-y-auto p-3 space-y-3">
+                  {chatMessages.length === 0 && (
+                    <div className="text-center py-10">
+                      <Sparkles className="w-7 h-7 text-indigo-400/30 mx-auto mb-3" />
+                      <p className="text-xs text-slate-500">Ask anything about LaTeX</p>
+                      <p className="text-[10px] text-slate-600 mt-1">Paste resume text to get LaTeX code</p>
+                    </div>
+                  )}
+
+                  {chatMessages.map(msg => (
+                    <div key={msg.id} className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
+                      <div className={`max-w-[88%] rounded-2xl px-3 py-2 text-xs leading-relaxed ${
+                        msg.role === "user"
+                          ? "bg-indigo-600 text-white rounded-br-sm"
+                          : "bg-slate-800 text-slate-200 rounded-bl-sm"
+                      }`}>
+                        {msg.role === "assistant" ? (
+                          <div className="space-y-2">
+                            {parseAIResponse(msg.content).map((part, i) =>
+                              part.type === "code" ? (
+                                <div key={i} className="mt-1">
+                                  <div className="flex items-center justify-between mb-1">
+                                    <span className="text-[10px] text-slate-500 font-mono">LaTeX</span>
+                                    <button
+                                      onClick={() => insertToEditor(part.content)}
+                                      className="text-[10px] text-indigo-400 hover:text-indigo-300 transition-colors font-medium"
+                                    >
+                                      Insert ↗
+                                    </button>
+                                  </div>
+                                  <pre className="bg-slate-900/80 border border-slate-700/50 rounded-lg p-2.5 overflow-x-auto text-emerald-300 text-[10px] leading-relaxed font-mono whitespace-pre-wrap">
+                                    {part.content}
+                                  </pre>
+                                </div>
+                              ) : (
+                                <p key={i} className="whitespace-pre-wrap">{part.content}</p>
+                              )
+                            )}
+                          </div>
+                        ) : (
+                          <p className="whitespace-pre-wrap">{msg.content}</p>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+
+                  {/* Typing indicator */}
+                  {isAiLoading && (
+                    <div className="flex justify-start">
+                      <div className="bg-slate-800 rounded-2xl rounded-bl-sm px-4 py-3">
+                        <div className="flex items-center gap-1">
+                          <div className="w-1.5 h-1.5 bg-indigo-400 rounded-full animate-bounce" style={{ animationDelay: "0ms" }} />
+                          <div className="w-1.5 h-1.5 bg-indigo-400 rounded-full animate-bounce" style={{ animationDelay: "150ms" }} />
+                          <div className="w-1.5 h-1.5 bg-indigo-400 rounded-full animate-bounce" style={{ animationDelay: "300ms" }} />
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  <div ref={chatEndRef} />
+                </div>
+
+                {/* Input area */}
+                {geminiKey && (
+                  <div className="p-3 border-t border-slate-800 shrink-0">
+                    <div className="flex items-end gap-2">
+                      <textarea
+                        value={chatInput}
+                        onChange={e => setChatInput(e.target.value)}
+                        onKeyDown={e => {
+                          if (e.key === "Enter" && !e.shiftKey) {
+                            e.preventDefault();
+                            sendChatMessage();
+                          }
+                        }}
+                        placeholder="Ask for LaTeX, paste resume text…"
+                        rows={2}
+                        className="flex-1 text-xs bg-slate-800 text-slate-200 border border-slate-700 rounded-xl px-3 py-2 focus:outline-none focus:border-indigo-500 resize-none placeholder:text-slate-600"
+                      />
+                      <button
+                        onClick={sendChatMessage}
+                        disabled={!chatInput.trim() || isAiLoading}
+                        className="p-2.5 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed text-white rounded-xl transition-colors shrink-0"
+                      >
+                        {isAiLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+                      </button>
+                    </div>
+                    <p className="text-[10px] text-slate-600 mt-1.5">Enter to send · Shift+Enter for newline</p>
+                  </div>
+                )}
               </div>
             )}
           </div>

@@ -1,4 +1,5 @@
 "use client";
+import { useState } from "react";
 import Link from "next/link";
 import {
   FileText,
@@ -13,6 +14,8 @@ import {
   Mail,
   ScanText,
   Code2,
+  X,
+  Edit3,
 } from "lucide-react";
 import { TEMPLATES } from "@/types/resume";
 
@@ -23,19 +26,73 @@ const templates = TEMPLATES.map((t) => ({
   tags: t.tags,
 }));
 
+function BuildResumeModal({ onClose }: { onClose: () => void }) {
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm"
+      onClick={onClose}
+    >
+      <div
+        className="bg-white rounded-2xl shadow-2xl p-6 w-full max-w-md mx-4"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between mb-5">
+          <h2 className="text-xl font-bold text-slate-900">Build Your Resume</h2>
+          <button
+            onClick={onClose}
+            className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+        <div className="flex flex-col gap-3">
+          <Link
+            href="/builder?import=1"
+            onClick={onClose}
+            className="flex items-center gap-4 rounded-xl border-2 border-emerald-100 bg-emerald-50 p-4 hover:border-emerald-300 hover:bg-emerald-100 transition-colors"
+          >
+            <div className="w-10 h-10 rounded-xl bg-emerald-600 flex items-center justify-center shrink-0">
+              <Upload className="w-5 h-5 text-white" />
+            </div>
+            <div>
+              <p className="font-semibold text-slate-900">Import Resume</p>
+              <p className="text-sm text-slate-500">Upload PDF or DOCX — auto-fill in ~15s</p>
+            </div>
+          </Link>
+          <Link
+            href="/builder"
+            onClick={onClose}
+            className="flex items-center gap-4 rounded-xl border-2 border-indigo-100 bg-indigo-50 p-4 hover:border-indigo-300 hover:bg-indigo-100 transition-colors"
+          >
+            <div className="w-10 h-10 rounded-xl bg-indigo-600 flex items-center justify-center shrink-0">
+              <Edit3 className="w-5 h-5 text-white" />
+            </div>
+            <div>
+              <p className="font-semibold text-slate-900">Build Existing Resume</p>
+              <p className="text-sm text-slate-500">Continue from scratch or load a saved draft</p>
+            </div>
+          </Link>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function HomePage() {
+  const [showBuildModal, setShowBuildModal] = useState(false);
   return (
     <main className="min-h-screen bg-white">
+      {showBuildModal && <BuildResumeModal onClose={() => setShowBuildModal(false)} />}
 
       {/* ── Nav ── */}
       <nav className="border-b border-slate-100 px-6 py-4 sticky top-0 bg-white/95 backdrop-blur z-10">
         <div className="max-w-5xl mx-auto flex items-center justify-between">
-          <div className="flex items-center gap-2">
+          <Link href="/" className="flex items-center gap-2 hover:opacity-90 transition-opacity">
             <div className="w-7 h-7 rounded-lg bg-indigo-600 flex items-center justify-center shadow-sm">
               <FileText className="w-4 h-4 text-white" />
             </div>
             <span className="font-bold text-slate-900 text-lg">ResumeForge</span>
-          </div>
+          </Link>
           <div className="flex items-center gap-2">
             <Link
               href="/cover-letter"
@@ -56,11 +113,17 @@ export default function HomePage() {
               <Code2 className="w-4 h-4" /> LaTeX Editor
             </Link>
             <Link
-              href="/builder"
+              href="/builder?import=1"
+              className="inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-medium text-slate-600 hover:text-indigo-600 hover:bg-indigo-50 transition-colors"
+            >
+              <Upload className="w-4 h-4" /> Import
+            </Link>
+            <button
+              onClick={() => setShowBuildModal(true)}
               className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2 text-sm font-semibold text-white hover:bg-indigo-700 transition-colors shadow-sm shadow-indigo-200"
             >
               Build Resume <ArrowRight className="w-4 h-4" />
-            </Link>
+            </button>
           </div>
         </div>
       </nav>

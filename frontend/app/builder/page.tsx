@@ -287,17 +287,44 @@ export default function BuilderPage() {
   const [stepDirection,      setStepDirection]       = useState(0); // 1 = forward, -1 = backward
   const [isOnline,           setIsOnline]            = useState(true);
   const [activePanel,        setActivePanel]          = useState<PanelId | null>(null);
+  const [parsingMessageIdx,  setParsingMessageIdx]    = useState(0);
 
-  // ── Fake parse progress: animates 0 → 33% during the API call ───────────────
+  // ── Cycling parsing status messages ──────────────────────────────────────
+  const PARSING_MESSAGES = [
+    "Running 3-layer NLP parser on your file",
+    "Extracting work history & companies",
+    "Identifying technical skills",
+    "Parsing education & certifications",
+    "Mapping contact information",
+    "Cleaning and structuring content",
+  ];
+  useEffect(() => {
+    if (uploadStatus !== "parsing") { setParsingMessageIdx(0); return; }
+    const interval = setInterval(() => {
+      setParsingMessageIdx(prev => (prev + 1) % PARSING_MESSAGES.length);
+    }, 2000);
+    return () => clearInterval(interval);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [uploadStatus]);
+
+  // ── Fake parse progress: keeps animating the full time, never freezes ────
   useEffect(() => {
     if (uploadStatus !== "parsing") { setFakePercent(0); return; }
     const start = Date.now();
-    const DURATION = 9000; // 9 s to reach 33% — covers most parse times
     let raf: number;
     const tick = () => {
-      const pct = Math.min(33, Math.round((Date.now() - start) / DURATION * 33));
+      const elapsed = Date.now() - start;
+      let pct: number;
+      if (elapsed < 8000) {
+        // Phase 1: 0 → 30% in 8 s (fast ramp)
+        pct = Math.round((elapsed / 8000) * 30);
+      } else {
+        // Phase 2: 30 → 48% as a slow crawl — always moving, never stuck
+        const extra = Math.min(18, ((elapsed - 8000) / 70000) * 18);
+        pct = Math.round(30 + extra);
+      }
       setFakePercent(pct);
-      if (pct < 33) raf = requestAnimationFrame(tick);
+      raf = requestAnimationFrame(tick); // RAF never stops while parsing
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
@@ -327,6 +354,15 @@ export default function BuilderPage() {
   const handleGenerateRef = useRef<() => void>(() => {});
   // A11Y-12: Ref for the mobile preview close button — focus it when sheet opens
   const mobilePreviewCloseRef = useRef<HTMLButtonElement>(null);
+
+  // ── Auto-open upload modal when navigated with ?import=1 ──────────────────
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("import") === "1") {
+      setShowUploadModal(true);
+      window.history.replaceState({}, "", "/builder");
+    }
+  }, []);
 
   // Warn before leaving
   useEffect(() => {
@@ -410,6 +446,18 @@ export default function BuilderPage() {
     setStepDirection(newStep > currentStep ? 1 : -1);
     setStep(newStep);
   }, [currentStep, setStep]);
+
+  // ── Go home (shared between CommandBar and mobile topbar) ──────────────
+  const handleGoHome = useCallback(() => {
+    const hasData = !!(resume.personal.name || resume.experience.length > 0);
+    if (hasData) {
+      if (window.confirm("Leave the builder? Your progress is saved locally.")) {
+        window.location.href = "/";
+      }
+    } else {
+      window.location.href = "/";
+    }
+  }, [resume]);
 
   // ── Progressive fill animation helper ──
   const runProgressiveFill = useCallback(async (data: Record<string, unknown>) => {
@@ -675,16 +723,7 @@ export default function BuilderPage() {
           totalSteps={9}
           stepNames={STEP_NAMES}
           onStepClick={navigateToStep}
-          onGoHome={() => {
-            const hasData = !!(resume.personal.name || resume.experience.length > 0);
-            if (hasData) {
-              if (window.confirm("Leave the builder? Your progress is saved locally.")) {
-                window.location.href = "/";
-              }
-            } else {
-              window.location.href = "/";
-            }
-          }}
+          onGoHome={handleGoHome}
         />
       </div>
       {/* Mobile topbar */}
@@ -697,12 +736,16 @@ export default function BuilderPage() {
           >
             <Menu className="w-5 h-5" />
           </button>
-          <div className="flex items-center gap-2">
+          <button
+            onClick={handleGoHome}
+            aria-label="ResumeForge — go to homepage"
+            className="flex items-center gap-2 hover:opacity-80 transition-opacity"
+          >
             <div className="w-7 h-7 rounded-lg bg-indigo-600 flex items-center justify-center shrink-0">
               <FileText className="w-4 h-4 text-white" />
             </div>
             <span className="font-bold text-slate-900 dark:text-slate-100 text-sm hidden sm:block">ResumeForge</span>
-          </div>
+          </button>
         </div>
         <ThemeToggle />
       </header>
@@ -746,9 +789,9 @@ export default function BuilderPage() {
                 <p className="font-semibold text-slate-900 dark:text-slate-100">
                   {uploadStatus === "parsing" ? "Analysing your resume…" : "Filling your resume…"}
                 </p>
-                <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">
+                <p className="text-xs text-slate-400 dark:text-slate-500 mt-1 transition-all duration-500">
                   {uploadStatus === "parsing"
-                    ? "Running 3-layer NLP parser on your file"
+                    ? PARSING_MESSAGES[parsingMessageIdx]
                     : `${doneStages} of ${totalStages} sections populated`}
                 </p>
               </div>
@@ -756,9 +799,11 @@ export default function BuilderPage() {
               {/* Progress bar */}
               <div className="w-full h-1.5 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
                 <div
-                  className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-violet-500"
+                  className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-violet-500 relative overflow-hidden"
                   style={{ width: `${importPercent}%`, transition: "width 0.4s ease" }}
-                />
+                >
+                  <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/30 to-transparent animate-shimmer" />
+                </div>
               </div>
 
               {/* Stage checklist — only during filling */}
