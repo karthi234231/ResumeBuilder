@@ -180,12 +180,12 @@ export default function HomePage() {
               </p>
             </div>
             <div className="mt-auto pt-2">
-              <Link
-                href="/builder"
+              <button
+                onClick={() => setShowBuildModal(true)}
                 className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 transition-colors shadow-sm"
               >
                 Start Building →
-              </Link>
+              </button>
               <p className="mt-3 text-xs text-slate-400">Takes ~8 minutes</p>
             </div>
           </div>

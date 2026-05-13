@@ -1,6 +1,6 @@
 "use client";
 import { useState, useRef, useEffect } from "react";
-import { FileText, ChevronDown, Mail, ScanText, Code2, HelpCircle, X } from "lucide-react";
+import { FileText, ChevronDown, Mail, ScanText, Code2, HelpCircle, X, Upload } from "lucide-react";
 import Link from "next/link";
 import ThemeToggle from "@/components/ThemeToggle";
 
@@ -11,6 +11,7 @@ interface CommandBarProps {
   stepNames: Record<number, string>;
   onStepClick: (step: number) => void;
   onGoHome: () => void;
+  onImport?: () => void;
 }
 
 export default function CommandBar({
@@ -20,6 +21,7 @@ export default function CommandBar({
   stepNames,
   onStepClick,
   onGoHome,
+  onImport,
 }: CommandBarProps) {
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -153,6 +155,18 @@ export default function CommandBar({
           <Code2 className="w-3.5 h-3.5 shrink-0" />
           <span className="hidden lg:inline">LaTeX Editor</span>
         </Link>
+
+        {onImport && (
+          <button
+            onClick={onImport}
+            title="Import Resume"
+            aria-label="Import existing resume"
+            className="hidden sm:flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-xs font-medium text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-[var(--ink)] dark:hover:text-[var(--ink)] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--signal)]"
+          >
+            <Upload className="w-3.5 h-3.5 shrink-0" />
+            <span className="hidden lg:inline">Import</span>
+          </button>
+        )}
 
         <div className="w-px h-5 bg-slate-200 dark:bg-slate-700 mx-1 hidden sm:block" />
 

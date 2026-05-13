@@ -724,6 +724,7 @@ export default function BuilderPage() {
           stepNames={STEP_NAMES}
           onStepClick={navigateToStep}
           onGoHome={handleGoHome}
+          onImport={() => setShowUploadModal(true)}
         />
       </div>
       {/* Mobile topbar */}
